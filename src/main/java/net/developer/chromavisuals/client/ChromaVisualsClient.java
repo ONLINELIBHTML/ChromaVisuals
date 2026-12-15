@@ -1,0 +1,363 @@
+package net.developer.chromavisuals.client;
+
+import net.developer.chromavisuals.client.HudStyle;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.api.module.ModuleManager;
+import net.developer.chromavisuals.client.gui.MyModMenuScreen;
+import net.developer.chromavisuals.client.HudEditor;
+import net.developer.chromavisuals.config.LegacyConfigIO;
+import net.developer.chromavisuals.config.ModuleConfigStore;
+import net.developer.chromavisuals.module.assist.AssistPanelRenderer;
+import net.developer.chromavisuals.module.assist.BiomeModule;
+import net.developer.chromavisuals.module.assist.ChunkCoordinatesModule;
+import net.developer.chromavisuals.module.assist.CoordinatesModule;
+import net.developer.chromavisuals.module.assist.DeathCoordinatesModule;
+import net.developer.chromavisuals.module.assist.DeathTracker;
+import net.developer.chromavisuals.module.assist.DimensionModule;
+import net.developer.chromavisuals.module.assist.DirectionModule;
+import net.developer.chromavisuals.module.assist.DistanceToDeathModule;
+import net.developer.chromavisuals.module.assist.InfoModules;
+import net.developer.chromavisuals.module.assist.RegionCoordinatesModule;
+import net.developer.chromavisuals.module.assist.ExtraInfoModules;
+import net.developer.chromavisuals.module.assist.SessionTimeModule;
+import net.developer.chromavisuals.module.assist.SpawnDistanceModule;
+import net.developer.chromavisuals.module.assist.TimeModule;
+import net.developer.chromavisuals.module.assist.WeatherModule;
+import net.developer.chromavisuals.module.effects.FogModule;
+import net.developer.chromavisuals.module.hud.AirHudModule;
+import net.developer.chromavisuals.module.hud.ArmorHudModule;
+import net.developer.chromavisuals.module.hud.HealthHudModule;
+import net.developer.chromavisuals.module.hud.HungerHudModule;
+import net.developer.chromavisuals.module.hud.KeystrokesHudModule;
+import net.developer.chromavisuals.module.hud.MusicWidgetModule;
+import net.developer.chromavisuals.module.hud.SaturationHudModule;
+import net.developer.chromavisuals.module.hud.XpHudModule;
+import net.developer.chromavisuals.module.overview.CameraTweaksModule;
+import net.developer.chromavisuals.module.overview.FreeLookModule;
+import net.developer.chromavisuals.module.overview.ZoomModule;
+import net.developer.chromavisuals.module.pvp.AttackCooldownModule;
+import net.developer.chromavisuals.module.pvp.ClickTracker;
+import net.developer.chromavisuals.module.pvp.CpsCounterModule;
+import net.developer.chromavisuals.module.visuals.CustomCrosshairModule;
+import net.developer.chromavisuals.module.visuals.FullbrightModule;
+import net.developer.chromavisuals.module.visuals.JumpEffectModule;
+import net.developer.chromavisuals.module.visuals.LandingEffectModule;
+import net.developer.chromavisuals.module.visuals.ScreenVignetteModule;
+import net.developer.chromavisuals.module.world.WaypointModule;
+import net.developer.chromavisuals.waypoint.WaypointManager;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+
+public class ChromaVisualsClient implements ClientModInitializer {
+
+    private static KeyMapping openMenuKey;
+
+    private static final KeyMapping.Category KEY_CATEGORY =
+            KeyMapping.Category.register(
+                    Identifier.fromNamespaceAndPath("chromavisuals", "general")
+            );
+
+    private static final Identifier HUD_ID =
+            Identifier.fromNamespaceAndPath("chromavisuals", "hud");
+
+    private static int autosaveTicks = 0;
+    private static final int AUTOSAVE_INTERVAL_TICKS = 20 * 30; // раз в 30 секунд
+
+    private static Method hudElementMethod;
+    private static Object lastConnection;
+
+    @Override
+    public void onInitializeClient() {
+
+        registerModules();
+
+        // Загрузка конфига - после регистрации, иначе нечего заполнять
+        // Любая проблема с файлами конфигов не должна ронять игру: при ошибке остаются значения по умолчанию
+        safely("legacy config", LegacyConfigIO::load);
+        ModConfig.sanitize();
+        safely("module config", ModuleConfigStore::load);
+        // Автопилот никогда не стартует включённым (на старте игрок ещё не на Гасте)
+        safely("waypoints", WaypointManager::load);
+        safely("hud layout", net.developer.chromavisuals.config.HudLayout::load);
+
+        openMenuKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping(
+                        "key.chromavisuals.open_menu",
+                        InputConstants.Type.KEYSYM,
+                        GLFW.GLFW_KEY_J,
+                        KEY_CATEGORY
+                )
+        );
+
+        ZoomModule.zoomKey = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping(
+                        "key.chromavisuals.zoom",
+                        InputConstants.Type.KEYSYM,
+                        GLFW.GLFW_KEY_C,
+                        KEY_CATEGORY
+                )
+        );
+
+        ClientTickEvents.END_CLIENT_TICK.register(ChromaVisualsClient::onClientTick);
+
+        // При закрытии игры сохраняем конфиг и возвращаем изменённые настройки игры (FOV, гамма и т.д.)
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            saveAll();
+            ModuleManager.shutdownAll();
+            net.developer.chromavisuals.media.MediaSession.shutdown();
+            net.developer.chromavisuals.media.AudioMeter.release();
+        });
+
+        // Ванильный прицел скрывается, пока включён Custom Crosshair (без миксина).
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (graphics, deltaTracker) -> {
+            CustomCrosshairModule crosshair = CustomCrosshairModule.INSTANCE;
+
+            // Ванильный прицел прячем только если свой действительно нарисуется (HUD включён)
+            if (crosshair != null && crosshair.isEnabled() && ModConfig.hudEnabled) {
+                return;
+            }
+
+            invokeHudElement(original, graphics, deltaTracker);
+        });
+
+        // Ванильные значки эффектов прячутся, пока Potion Rings заменяет их своей панелью.
+        HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, original -> (graphics, deltaTracker) -> {
+            net.developer.chromavisuals.module.hud.PotionRingsModule rings = net.developer.chromavisuals.module.hud.PotionRingsModule.INSTANCE;
+            if (rings != null && rings.hidesVanilla()) {
+                return;
+            }
+            invokeHudElement(original, graphics, deltaTracker);
+        });
+
+        HudElementRegistry.addLast(HUD_ID, ChromaVisualsClient::renderHud);
+
+        // Мировой рендер снежного покрова и следов (функция Winter)
+        safely("winter renderer", net.developer.chromavisuals.module.effects.WinterRenderer::register);
+    }
+
+    /**
+     * Вызывает единственный абстрактный метод HudElement. Имя этого метода
+     * менялось между версиями (render / extractRenderState), поэтому
+     * находим его один раз через рефлексию, а не привязываемся к имени.
+     */
+    private static void invokeHudElement(HudElement element, Object graphics, Object deltaTracker) {
+        try {
+            if (hudElementMethod == null) {
+                for (Method method : HudElement.class.getMethods()) {
+                    if (Modifier.isAbstract(method.getModifiers())) {
+                        hudElementMethod = method;
+                        break;
+                    }
+                }
+            }
+
+            if (hudElementMethod != null) {
+                hudElementMethod.invoke(element, graphics, deltaTracker);
+            }
+        } catch (ReflectiveOperationException ignored) {
+            // Если вызвать не удалось - просто не рисуем ванильный прицел в этот кадр.
+        }
+    }
+
+    private void registerModules() {
+        // ВИЗУАЛЬНЫЕ
+        ModuleManager.register(new FullbrightModule());
+        ModuleManager.register(new CustomCrosshairModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.BlockOutlineModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.HitColorModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.DamageNumbersModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.CustomHandModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.CustomSkyModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.MotionBlurModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.BloomModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.MusicVisualizerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ShadersLiteModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.CloudsHazeModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticleThemeModule());
+
+        // ВСПОМОГАТЕЛЬНЫЕ (информационная панель)
+        ModuleManager.register(new CoordinatesModule());
+        ModuleManager.register(new DirectionModule());
+        ModuleManager.register(new DimensionModule());
+        ModuleManager.register(new BiomeModule());
+        ModuleManager.register(new TimeModule());
+        ModuleManager.register(new WeatherModule());
+        ModuleManager.register(new ChunkCoordinatesModule());
+        ModuleManager.register(new RegionCoordinatesModule());
+        ModuleManager.register(new SpawnDistanceModule());
+        ModuleManager.register(new DeathCoordinatesModule());
+        ModuleManager.register(new DistanceToDeathModule());
+        ModuleManager.register(new SessionTimeModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.PlayerBarsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.TargetHudModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.TrailsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.AmbientMistModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.WinterModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.OptimizationModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.ShulkerPreviewModule());
+        ModuleManager.register(new ExtraInfoModules.ClockModule());
+        ModuleManager.register(new ExtraInfoModules.WorldDayModule());
+        ModuleManager.register(new ExtraInfoModules.MoonPhaseModule());
+        ModuleManager.register(new ExtraInfoModules.EntityCountModule());
+        ModuleManager.register(new ExtraInfoModules.PlayersOnlineModule());
+        ModuleManager.register(new ExtraInfoModules.ServerModule());
+        ModuleManager.register(new ExtraInfoModules.FallDistanceModule());
+        ModuleManager.register(new ExtraInfoModules.VerticalSpeedModule());
+        ModuleManager.register(new ExtraInfoModules.ArmorPointsModule());
+        ModuleManager.register(new ExtraInfoModules.ArmorDurabilityModule());
+        ModuleManager.register(new ExtraInfoModules.PotionEffectsModule());
+        ModuleManager.register(new ExtraInfoModules.ItemCountersModule());
+        ModuleManager.register(new ExtraInfoModules.NearbyPlayersModule());
+
+        // PvP (только ваши собственные данные)
+        ModuleManager.register(new CpsCounterModule());
+        ModuleManager.register(new AttackCooldownModule());
+
+        // ОБЗОР
+        ModuleManager.register(new ZoomModule());
+        ModuleManager.register(new CameraTweaksModule());
+        ModuleManager.register(new FreeLookModule());
+        ModuleManager.register(new InfoModules.LightLevelModule());
+
+        // HUD
+        ModuleManager.register(new HealthHudModule());
+        ModuleManager.register(new ArmorHudModule());
+        ModuleManager.register(new HungerHudModule());
+        ModuleManager.register(new SaturationHudModule());
+        ModuleManager.register(new AirHudModule());
+        ModuleManager.register(new XpHudModule());
+        ModuleManager.register(new KeystrokesHudModule());
+        ModuleManager.register(new MusicWidgetModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.LyricsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.NotificationsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.DurabilityWarningModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.PotionRingsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.DamageDirectionModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.ScreenshotsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.media.VideoRecorderModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.media.DiscordRpcModule());
+
+        // WORLD
+        ModuleManager.register(new WaypointModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.ProfileHotkeysModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.ChatTranslatorModule());
+
+        // BUILD (строителям)
+        ModuleManager.register(new net.developer.chromavisuals.module.build.PlacementPreviewModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.build.RulerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.build.ShapeGuideModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.build.BlockPaletteModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.build.SpawnOverlayModule());
+
+        // PLAYER
+        ModuleManager.register(new InfoModules.SpeedModule());
+        ModuleManager.register(new InfoModules.RotationModule());
+        ModuleManager.register(new InfoModules.PlayerStateModule());
+
+        // ENTITIES
+        ModuleManager.register(new InfoModules.EntityInfoModule());
+
+        // BLOCKS
+        ModuleManager.register(new InfoModules.BlockInfoModule());
+
+        // ITEMS
+        ModuleManager.register(new InfoModules.HeldItemModule());
+        ModuleManager.register(new InfoModules.FreeSlotsModule());
+
+        // EFFECTS
+        ModuleManager.register(new FogModule());
+        ModuleManager.register(new ScreenVignetteModule());
+        ModuleManager.register(new JumpEffectModule());
+        ModuleManager.register(new LandingEffectModule());
+
+        // PERFORMANCE
+        ModuleManager.register(new InfoModules.FpsModule());
+        ModuleManager.register(new InfoModules.PingModule());
+        ModuleManager.register(new InfoModules.MemoryModule());
+    }
+
+    private static void onClientTick(Minecraft client) {
+        while (openMenuKey.consumeClick()) {
+            if (client.player != null && client.screen == null) {
+                client.setScreen(new MyModMenuScreen());
+            }
+        }
+
+        // Скрытая комбинация клавиш секретного меню и замер скорости Гаста
+        net.developer.chromavisuals.module.effects.OptimizationModule.clientTick(client);
+
+        if (client.player == null) {
+            lastConnection = null;
+            return;
+        }
+
+        // Новое подключение (вход в мир/на сервер) - сбрасываем время сессии
+        Object connection = client.getConnection();
+        if (connection != lastConnection) {
+            lastConnection = connection;
+            SessionTimeModule.reset();
+        }
+
+        ModuleManager.tickAll();
+        KeybindManager.tick();
+        DeathTracker.tick();
+
+        autosaveTicks++;
+        if (autosaveTicks >= AUTOSAVE_INTERVAL_TICKS) {
+            autosaveTicks = 0;
+            saveAll();
+        }
+    }
+
+    /** Нажата ли клавиша открытия меню (чтобы закрывать меню той же клавишей). */
+    public static boolean isMenuKey(net.minecraft.client.input.KeyEvent event) {
+        return openMenuKey != null && openMenuKey.matches(event);
+    }
+
+    /** Сохраняет всё: глобальные настройки, настройки модулей и waypoint'ы. */
+    public static void saveAll() {
+        safely("legacy config save", LegacyConfigIO::save);
+        safely("module config save", ModuleConfigStore::save);
+        safely("waypoints save", WaypointManager::save);
+        safely("hud layout save", net.developer.chromavisuals.config.HudLayout::save);
+    }
+
+    private static void safely(String what, Runnable action) {
+        try {
+            action.run();
+        } catch (Exception e) {
+            System.err.println("[ChromaVisuals] " + what + " failed: " + e);
+        }
+    }
+
+    private static void renderHud(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+        Minecraft client = Minecraft.getInstance();
+
+        // Клики считаем каждый кадр - так быстрые клики не пропадают между тиками
+        ClickTracker.poll();
+
+        if (client.player == null || client.options.hideGui || !ModConfig.hudEnabled) {
+            return;
+        }
+
+        HudStyle.beginFrame(client);
+        ModuleManager.renderHudAll(graphics, deltaTracker);
+        HudEditor.render(graphics, client);
+        AssistPanelRenderer.render(graphics, deltaTracker);
+    }
+}

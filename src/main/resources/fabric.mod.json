@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "chromavisuals",
+  "version": "${version}",
+  "name": "ChromaVisuals",
+  "description": "Visual and HUD mod: custom menu, info panels, effects, lyrics in the world, optimization for weak PCs.",
+  "authors": [ "STRAXVDUSHE", "x3demco" ],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/chromavisuals",
+    "sources": "https://github.com/ONLINELIBHTML/ChromaVisuals",
+    "issues": "https://github.com/ONLINELIBHTML/ChromaVisuals/issues"
+  },
+  "license": "LicenseRef-All-Rights-Reserved",
+  "icon": "assets/chromavisuals/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "net.developer.chromavisuals.client.ChromaVisualsClient"
+    ]
+  },
+  "mixins": [
+    "chromavisuals.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "sodium": "*",
+    "sodium-extra": "*"
+  }
+}

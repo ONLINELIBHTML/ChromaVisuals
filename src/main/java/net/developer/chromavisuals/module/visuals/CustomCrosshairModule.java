@@ -1,0 +1,82 @@
+package net.developer.chromavisuals.module.visuals;
+
+import net.developer.chromavisuals.api.module.BooleanSetting;
+import net.developer.chromavisuals.api.module.Category;
+import net.developer.chromavisuals.api.module.ColorSetting;
+import net.developer.chromavisuals.api.module.Module;
+import net.developer.chromavisuals.api.module.NumberSetting;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+/**
+ * Свой прицел. Ванильный прицел скрывается через замену HUD-элемента
+ * CROSSHAIR в ChromaVisualsClient (миксин не нужен).
+ */
+public class CustomCrosshairModule extends Module {
+
+    public static CustomCrosshairModule INSTANCE;
+
+    public final NumberSetting size = register(new NumberSetting("Size", "Base crosshair size", 2, 20, 1, 6, " px"));
+    public final NumberSetting offsetX = register(new NumberSetting("Offset X", "Horizontal crosshair center offset", -300, 300, 1, 0, " px"));
+    public final NumberSetting offsetY = register(new NumberSetting("Offset Y", "Vertical crosshair center offset", -300, 300, 1, 0, " px"));
+    public final NumberSetting lenLeft = register(new NumberSetting("Left Length", "Left arm length", 0, 40, 1, 8, " px"));
+    public final NumberSetting lenRight = register(new NumberSetting("Right Length", "Right arm length", 0, 40, 1, 6, " px"));
+    public final NumberSetting lenUp = register(new NumberSetting("Top Length", "Top arm length", 0, 40, 1, 8, " px"));
+    public final NumberSetting lenDown = register(new NumberSetting("Bottom Length", "Bottom arm length", 0, 40, 1, 6, " px"));
+    public final NumberSetting thickness = register(new NumberSetting("Thickness", "Line thickness", 1, 6, 1, 2, " px"));
+    public final NumberSetting gap = register(new NumberSetting("Gap", "Gap from the center", 0, 20, 1, 3, " px"));
+    public final ColorSetting color = register(new ColorSetting("Color", "Crosshair color", 255, 255, 255, 255).hud());
+    public final BooleanSetting outline = register(new BooleanSetting("Outline", "Black outline for contrast", true));
+    public final BooleanSetting dynamic = register(new BooleanSetting("Dynamic Mode", "Expands while moving", true));
+
+    public CustomCrosshairModule() {
+        super("Custom Crosshair", "Customizable crosshair instead of the default one", Category.VISUALS, false);
+        INSTANCE = this;
+    }
+
+    @Override
+    public void renderHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+        Minecraft client = Minecraft.getInstance();
+
+        if (client.player == null || client.options.hideGui || client.screen != null) {
+            return;
+        }
+
+        int cx = client.getWindow().getGuiScaledWidth() / 2;
+        int cy = client.getWindow().getGuiScaledHeight() / 2;
+
+        int th = Math.round(this.thickness.get());
+        int gp = Math.round(this.gap.get());
+
+        if (this.dynamic.get()) {
+            float speed = (float) client.player.getDeltaMovement().horizontalDistance();
+            gp += Math.round(Math.min(6f, speed * 40f));
+        }
+
+        int ccx = cx + Math.round(this.offsetX.get());
+        int ccy = cy + Math.round(this.offsetY.get());
+
+        int left = Math.round(this.lenLeft.get());
+        int right = Math.round(this.lenRight.get());
+        int up = Math.round(this.lenUp.get());
+        int down = Math.round(this.lenDown.get());
+
+        if (this.outline.get()) {
+            this.drawCross(graphics, ccx, ccy, th + 2, Math.max(0, gp - 1),
+                    left + 1, right + 1, up + 1, down + 1, 0xC0000000);
+        }
+
+        this.drawCross(graphics, ccx, ccy, th, gp, left, right, up, down, this.color.argb());
+    }
+
+    private void drawCross(GuiGraphicsExtractor g, int cx, int cy, int th, int gap, int left, int right, int up, int down, int color) {
+        int a = th / 2;
+        int b = th - a;
+
+        g.fill(cx - a, cy - gap - up, cx + b, cy - gap, color);
+        g.fill(cx - a, cy + gap, cx + b, cy + gap + down, color);
+        g.fill(cx - gap - left, cy - a, cx - gap, cy + b, color);
+        g.fill(cx + gap, cy - a, cx + gap + right, cy + b, color);
+    }
+}

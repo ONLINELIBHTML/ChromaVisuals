@@ -1,0 +1,29 @@
+{
+  "required": true,
+  "package": "net.developer.chromavisuals.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "FogMixin",
+    "PlayerFreeLookMixin",
+    "CameraFreeLookMixin",
+    "ContainerTooltipMixin",
+    "EntityCullingMixin",
+    "BlockEntityCullingMixin",
+    "ParticleLimitMixin",
+    "BackgroundFpsMixin",
+    "OverlayTextureAccessor",
+    "HandRenderMixin",
+    "SwingSpeedMixin",
+    "SkyRenderMixin",
+    "GameRendererAccessor",
+    "PostEffectMixin",
+    "RecordCaptureMixin",
+    "DamageDirectionMixin",
+    "ParticleTintMixin",
+    "CloudsMixin",
+    "WorldFxMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

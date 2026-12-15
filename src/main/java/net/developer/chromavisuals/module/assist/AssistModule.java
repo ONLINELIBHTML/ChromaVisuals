@@ -1,0 +1,55 @@
+package net.developer.chromavisuals.module.assist;
+
+import net.developer.chromavisuals.api.module.Category;
+import net.developer.chromavisuals.api.module.ModeSetting;
+import net.developer.chromavisuals.api.module.Module;
+
+import java.util.List;
+
+/**
+ * Базовый класс информационных модулей (строки текста в общей панели).
+ * Категория может быть любой - панель собирает строки со всех включённых
+ * AssistModule независимо от вкладки, в которой они лежат.
+ */
+public abstract class AssistModule extends Module {
+
+    public static final String[] PANELS = {"Standalone", "Group 1", "Group 2", "Group 3", "Group 4"};
+
+    /** В какой панели показывается функция: отдельно или в общей группе-столбике. */
+    public final ModeSetting panel = register(new ModeSetting(
+            "Panel", "Standalone: its own movable panel. Group 1-4: stacked in a column with the other features of that group",
+            PANELS, 1));
+
+    protected AssistModule(String name, String description, boolean defaultEnabled) {
+        this(name, description, Category.ASSIST, defaultEnabled);
+    }
+
+    protected AssistModule(String name, String description, Category category, boolean defaultEnabled) {
+        super(name, description, category, defaultEnabled);
+    }
+
+    /** 0 - отдельная панель, 1...4 - номер общей группы. */
+    public final int group() {
+        return this.panel.index();
+    }
+
+    /** Одна строка текста. null - нечего показывать. */
+    public String line() {
+        return null;
+    }
+
+    /** Добавляет строки модуля в панель. Модули с несколькими строками переопределяют этот метод. */
+    public void collectLines(List<String> out) {
+        String text = this.line();
+
+        if (text != null && !text.isEmpty()) {
+            out.add(text);
+        }
+    }
+
+    /** Цвет строк модуля в панели. */
+    public int color() {
+        // Современные стили: значение белое, метка приглушённая; Classic - прежний сиреневый
+        return net.developer.chromavisuals.ModConfig.hudStyle == 2 ? 0xFFD8B4FE : 0xFFF4F5FA;
+    }
+}

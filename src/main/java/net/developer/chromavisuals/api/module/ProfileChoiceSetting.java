@@ -1,0 +1,51 @@
+package net.developer.chromavisuals.api.module;
+
+import net.developer.chromavisuals.client.gui.ConfigsScreen;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Выбор сохранённого профиля настроек (выпадающий список). Хранит имя профиля, а не номер,
+ * поэтому появление новых профилей не сбивает выбор. Список обновляется через {@link #refresh()}.
+ */
+public class ProfileChoiceSetting extends ModeSetting {
+
+    public static final String NONE = "—";
+
+    private String selected = NONE;
+
+    public ProfileChoiceSetting(String name, String description) {
+        super(name, description, new String[]{NONE}, 0);
+    }
+
+    public void refresh() {
+        List<String> names = new ArrayList<>();
+        names.add(NONE);
+        names.addAll(ConfigsScreen.profileNames());
+        int idx = Math.max(0, names.indexOf(this.selected));
+        this.replaceModes(names.toArray(new String[0]), idx);
+    }
+
+    /** Имя выбранного профиля или null. */
+    public String profile() {
+        return NONE.equals(this.selected) ? null : this.selected;
+    }
+
+    @Override
+    public void setIndex(int index) {
+        super.setIndex(index);
+        this.selected = this.get();
+    }
+
+    @Override
+    public String serialize() {
+        return this.selected;
+    }
+
+    @Override
+    public void deserialize(String raw) {
+        this.selected = raw == null || raw.isBlank() ? NONE : raw;
+        this.refresh();
+    }
+}

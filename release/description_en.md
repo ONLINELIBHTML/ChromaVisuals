@@ -1,0 +1,50 @@
+# ChromaVisuals
+
+**A client-side visual & HUD mod for Minecraft 26.1.2 (Fabric).** Modern menu, clean HUD, light "shaders"
+without OptiFine or Iris, song lyrics floating in the world, video recording that runs even on weak laptops,
+and an optimization mode for low-end PCs.
+
+> ⚠️ **Beta.** Things may break — please report bugs on [GitHub Issues](https://github.com/ONLINELIBHTML/ChromaVisuals/issues).
+
+## Highlights
+- **Menu (J)** — compact, searchable, favourites, dropdowns, settings profiles with hotkeys,
+  descriptions in English or Russian.
+- **HUD** — health, hunger, armor, air, XP and saturation bars with icons; coordinates, biome,
+  direction, FPS, ping, CPS, keystrokes, potion rings, item counters, target HUD, notifications,
+  durability warnings and more. Drag everything with the mouse in open chat.
+- **Effects** — Shaders Lite (soft shadows, sun rays, color filters), Bloom, cinematic Motion Blur,
+  Clouds & Haze, Custom Sky (sunsets, northern lights, stars), Winter (snowfall, snow cover, footprints),
+  Trails, Particle Theme, Hit Color, Damage Numbers, Custom Hand, Block Outline, Custom Crosshair.
+- **Music** — the track playing on your PC: widget with album art, in-world visualizer and
+  **synced lyrics floating 1–5 blocks around you** (Windows).
+- **Video Recorder** — record or "save the last 30 seconds", tuned for weak PCs and integrated GPUs
+  (uses FFmpeg).
+- **Discord Rich Presence** — server or world, dimension or music, time played. Works out of the box.
+- **Builders** — Block Palette (find blocks of the same color, gradients), Placement Preview, Ruler,
+  Shape Guide (circles, spheres…), Spawn Overlay, Shulker Preview.
+- **Optimization** — presets from Balanced to Potato, adaptive render distance, entity / block-entity /
+  particle culling, background FPS limit; tunes **Sodium** and **Sodium Extra** automatically.
+  Never switches off a feature you turned on.
+
+## Requirements
+- Minecraft **26.1.2**, Fabric Loader **0.19.5+**, **Fabric API**, Java **25**
+- Optional: Sodium, Sodium Extra
+
+## Controls
+- **J** — open/close the menu · **C** — zoom · drag HUD elements with the mouse while the chat is open
+
+## Network use (transparency)
+The mod only connects to the internet for features you turn on:
+- **Chat Translator** — sends chat messages you translate to Google Translate;
+- **Lyrics** — looks up lyrics of the current track on lrclib.net;
+- **Discord RPC** — your skin head picture is loaded by Discord from mc-heads.net;
+- **Video Recorder** — on Windows it can download FFmpeg (~90 MB) from the official BtbN builds on GitHub,
+  **only if you allow it** in its settings.
+No analytics, no telemetry, no accounts.
+
+## Multiplayer note
+Some features (e.g. Free Look, Fullbright) are not allowed on certain servers. Check the server's rules.
+
+## License
+© 2026 STRAXVDUSHE, x3demco. **All Rights Reserved.** You may download it from the official pages and use it;
+re-uploading, modifying or reusing the code/assets is not allowed. Modpacks: only by linking to Modrinth/CurseForge.

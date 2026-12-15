@@ -1,0 +1,135 @@
+package net.developer.chromavisuals.module.overview;
+
+import net.developer.chromavisuals.api.module.Category;
+import net.developer.chromavisuals.api.module.KeybindSetting;
+import net.developer.chromavisuals.api.module.ModeSetting;
+import net.developer.chromavisuals.api.module.Module;
+import net.developer.chromavisuals.api.module.NumberSetting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+
+/**
+ * Свободный обзор: мышь вращает только камеру, а тело и направление взгляда
+ * персонажа остаются прежними (на сервер уходит настоящий поворот игрока).
+ *
+ * Дельты мыши перехватывает {@code PlayerFreeLookMixin} (Entity.turn), а к
+ * камере смещение добавляет {@code CameraFreeLookMixin}. После выключения
+ * камера плавно возвращается к направлению тела.
+ */
+public class FreeLookModule extends Module {
+
+    public static FreeLookModule INSTANCE;
+
+    /** true - мышь управляет только камерой, даже если Free Look не включён (например, во время автопилота). */
+    public static boolean externalHold;
+
+    private static final float DEGREES_PER_UNIT = 0.15f;
+
+    public final ModeSetting activation = register(new ModeSetting(
+            "Key Mode", "Hold: active while the key is held. Toggle: switched on and off by pressing",
+            new String[]{"Hold", "Toggle"}, 0));
+
+    public final NumberSetting sensitivity = register(new NumberSetting(
+            "Sensitivity", "Free look sensitivity", 0.1f, 5.0f, 0.1f, 1.0f, ""));
+
+    private float yawOffset;
+    private float pitchOffset;
+    private long lastNanos;
+
+    public FreeLookModule() {
+        super("Free Look", "Free look around the player with the mouse (the character's body does not turn)",
+                Category.OVERVIEW, false, KeybindSetting.NONE);
+        INSTANCE = this;
+    }
+
+    @Override
+    public boolean holdToActivate() {
+        return this.activation.index() == 0;
+    }
+
+    @Override
+    protected void onEnable() {
+        // Камера стартует ровно по направлению тела
+        this.yawOffset = 0f;
+        this.pitchOffset = 0f;
+        this.lastNanos = 0L;
+    }
+
+    /** Мгновенно возвращает камеру к направлению тела. */
+    public static void resetOffsets() {
+        if (INSTANCE != null) {
+            INSTANCE.yawOffset = 0f;
+            INSTANCE.pitchOffset = 0f;
+        }
+    }
+
+    /** Накапливает движение мыши (вызывается из миксина вместо поворота тела). */
+    public void addMouse(double yawDelta, double pitchDelta) {
+        float k = DEGREES_PER_UNIT * this.sensitivity.get();
+        this.yawOffset = wrapDegrees(this.yawOffset + (float) yawDelta * k);
+        this.pitchOffset = Math.max(-180f, Math.min(180f, this.pitchOffset + (float) pitchDelta * k));
+    }
+
+    private void step() {
+        long now = System.nanoTime();
+        float dt = this.lastNanos == 0L ? 0f : Math.min(0.1f, (now - this.lastNanos) / 1_000_000_000f);
+        this.lastNanos = now;
+
+        if (this.isEnabled() || externalHold || (this.yawOffset == 0f && this.pitchOffset == 0f)) {
+            return;
+        }
+
+        float k = 1f - (float) Math.exp(-12.0 * dt);
+        this.yawOffset -= this.yawOffset * k;
+        this.pitchOffset -= this.pitchOffset * k;
+
+        if (Math.abs(this.yawOffset) < 0.05f) {
+            this.yawOffset = 0f;
+        }
+
+        if (Math.abs(this.pitchOffset) < 0.05f) {
+            this.pitchOffset = 0f;
+        }
+    }
+
+    private static boolean isLocalPlayer(Entity entity) {
+        return entity != null && entity == Minecraft.getInstance().player;
+    }
+
+    /** Смещение рыскания камеры для указанной сущности (ненулевое только для локального игрока). */
+    public static float cameraYawOffset(Entity entity) {
+        FreeLookModule m = INSTANCE;
+
+        if (m == null || !isLocalPlayer(entity)) {
+            return 0f;
+        }
+
+        m.step();
+        return m.yawOffset;
+    }
+
+    /** Смещение тангажа камеры; итоговый угол не выходит за ±90°. */
+    public static float cameraPitchOffset(Entity entity, float basePitch) {
+        FreeLookModule m = INSTANCE;
+
+        if (m == null || !isLocalPlayer(entity)) {
+            return 0f;
+        }
+
+        m.step();
+        float target = Math.max(-90f, Math.min(90f, basePitch + m.pitchOffset));
+        return target - basePitch;
+    }
+
+    private static float wrapDegrees(float v) {
+        v %= 360f;
+
+        if (v > 180f) {
+            v -= 360f;
+        } else if (v < -180f) {
+            v += 360f;
+        }
+
+        return v;
+    }
+}
