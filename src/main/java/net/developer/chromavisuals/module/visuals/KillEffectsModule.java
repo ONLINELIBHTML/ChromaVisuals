@@ -32,7 +32,7 @@ public class KillEffectsModule extends Module {
     private final Random random = new Random();
 
     public KillEffectsModule() {
-        super("Kill Effects", "A visual effect where the mob or player you killed was", Category.VISUALS, false);
+        super("Kill Effects", "Effect where your target died", Category.VISUALS, false);
         CombatTracker.onKill(this::play);
     }
 

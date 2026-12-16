@@ -33,7 +33,7 @@ public class FreeLookModule extends Module {
             "Sensitivity", "Free look sensitivity", 0.1f, 5.0f, 0.1f, 1.0f, ""));
 
     public final ModeSetting view = register(new ModeSetting(
-            "View", "Third Person: switches to the camera behind you while free looking and back after. Current: keeps your view",
+            "View", "Third Person: camera goes behind you while looking. Current: view stays",
             new String[]{"Third Person", "Current"}, 0));
 
     public final NumberSetting distance = register(new NumberSetting(
@@ -45,7 +45,7 @@ public class FreeLookModule extends Module {
     private long lastNanos;
 
     public FreeLookModule() {
-        super("Free Look", "Free look around the player with the mouse (the character's body does not turn)",
+        super("Free Look", "Look around without turning",
                 Category.OVERVIEW, false, KeybindSetting.NONE);
         INSTANCE = this;
     }

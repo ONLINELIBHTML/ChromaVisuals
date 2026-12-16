@@ -38,9 +38,7 @@ public class LyricsModule extends Module {
     public final ModeSetting source = register(new ModeSetting(
             "Source", "Which player to follow. \"Any player\" picks whatever is playing", SOURCES, 3));
     public final ModeSetting placement = register(new ModeSetting(
-            "Placement", "Front: in front of you, follows your view smoothly. Left / Right: off to the side. "
-            + "Above: over your head. Orbit: slowly circles you. World: stays where it appeared. "
-            + "Screen: on the screen like subtitles",
+            "Placement", "Where the lyrics float: in front, at the side, above, around you, in place or on screen",
             new String[]{"Front", "Left", "Right", "Above", "Orbit", "World", "Screen"}, 0));
     public final NumberSetting distance = register(new NumberSetting(
             "Distance", "How far from you the text floats", 1, 5, 0.25f, 2.5f, " blocks"));
@@ -49,8 +47,7 @@ public class LyricsModule extends Module {
     public final NumberSetting size = register(new NumberSetting(
             "Text Size", "Height of a line of text in the world", 0.1f, 0.6f, 0.02f, 0.2f, " blocks"));
     public final ModeSetting style = register(new ModeSetting(
-            "Style", "Reveal: letters appear left to right as they are sung. "
-            + "Karaoke: the whole line is visible faintly and fills with color as it is sung",
+            "Style", "Reveal: letters appear as sung. Karaoke: the line fills with color",
             new String[]{"Reveal", "Karaoke"}, 0));
     public final ColorSetting textColor = register(new ColorSetting(
             "Text Color", "Color of sung text", 255, 255, 255, 255));
@@ -83,8 +80,7 @@ public class LyricsModule extends Module {
     private final double[] proj = new double[3];
 
     public LyricsModule() {
-        super("Lyrics", "Song lyrics floating 1-5 blocks from you, revealed word by word in time with the music "
-                + "(Windows: Spotify, Yandex Music, YouTube Music in a browser and others)", Category.MEDIA, false);
+        super("Lyrics", "Synced song lyrics in the world", Category.MEDIA, false);
         INSTANCE = this;
     }
 

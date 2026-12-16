@@ -27,7 +27,7 @@ public class HitMarkerModule extends Module {
     private boolean crit;
 
     public HitMarkerModule() {
-        super("Hit Marker", "A small cross near the crosshair when your hit lands", Category.VISUALS, false);
+        super("Hit Marker", "Cross near the crosshair on hit", Category.VISUALS, false);
         CombatTracker.onHit((target, isCrit) -> {
             if (!this.isEnabled()) {
                 return;

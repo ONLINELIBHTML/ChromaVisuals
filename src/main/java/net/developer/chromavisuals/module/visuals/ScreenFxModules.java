@@ -47,7 +47,7 @@ public final class ScreenFxModules {
         private boolean blocked;
 
         public LensFlareModule() {
-            super("Lens Flare", "A soft camera flare when you look at the sun", Category.VISUALS, false);
+            super("Lens Flare", "Flare when looking at the sun", Category.VISUALS, false);
         }
 
         private static Vec3 sunDirection(ClientLevel level, float partial) {
@@ -126,7 +126,7 @@ public final class ScreenFxModules {
         private float intensity;
 
         public SpeedLinesModule() {
-            super("Speed Lines", "Anime style speed lines when you move very fast", Category.VISUALS, false);
+            super("Speed Lines", "Speed lines when moving fast", Category.VISUALS, false);
             for (int i = 0; i < this.angle.length; i++) {
                 this.angle[i] = RANDOM.nextFloat() * Mth.TWO_PI;
                 this.phase[i] = RANDOM.nextFloat();
@@ -176,7 +176,7 @@ public final class ScreenFxModules {
         private final List<float[]> drops = new ArrayList<>();
 
         public RainOnScreenModule() {
-            super("Rain on Screen", "Water drops run down the screen while you stand in the rain", Category.VISUALS, false);
+            super("Rain on Screen", "Raindrops on the screen", Category.VISUALS, false);
         }
 
         private static boolean inRain(Minecraft mc) {
@@ -246,7 +246,7 @@ public final class ScreenFxModules {
         private float shown;
 
         public CinematicBarsModule() {
-            super("Cinematic Bars", "Black bars at the top and bottom for a movie look", Category.VISUALS, false);
+            super("Cinematic Bars", "Black movie bars", Category.VISUALS, false);
         }
 
         @Override

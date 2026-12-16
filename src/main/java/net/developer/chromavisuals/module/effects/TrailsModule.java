@@ -67,7 +67,7 @@ public class TrailsModule extends Module {
     private int ticks;
 
     public TrailsModule() {
-        super("Trails", "A glowing ribbon trail behind you (or the classic particle trail)", Category.EFFECTS, false);
+        super("Trails", "Glowing ribbon behind you", Category.EFFECTS, false);
         WorldDraw.add(this::renderRibbons);
     }
 

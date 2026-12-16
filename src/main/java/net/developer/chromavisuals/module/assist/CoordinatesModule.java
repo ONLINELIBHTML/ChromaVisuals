@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class CoordinatesModule extends AssistModule {
 
     public CoordinatesModule() {
-        super("Coordinates", "Shows the player's XYZ", true);
+        super("Coordinates", "Your XYZ", true);
     }
 
     @Override

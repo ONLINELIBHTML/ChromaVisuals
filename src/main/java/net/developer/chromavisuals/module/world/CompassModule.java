@@ -29,7 +29,7 @@ public class CompassModule extends Module implements HudDraggable {
     private final BooleanSetting waypoints = register(new BooleanSetting("Waypoints", "Show your waypoints on the strip", true));
 
     public CompassModule() {
-        super("Compass", "A horizontal compass strip with directions and waypoints", Category.WORLD, false);
+        super("Compass", "Compass bar with waypoints", Category.WORLD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

@@ -24,10 +24,10 @@ public class DangerWarningsModule extends Module {
     private final BooleanSetting fall = register(new BooleanSetting("Deadly Fall", "Warn when the fall will kill you (or almost)", true));
     private final BooleanSetting air = register(new BooleanSetting("Low Air", "Warn when you are about to drown", true));
     private final BooleanSetting fire = register(new BooleanSetting("Burning", "Warn while you burn without fire resistance", true));
-    private final BooleanSetting totem = register(new BooleanSetting("No Totem", "Warn at low health when there is no totem in your off hand but you carry one", true));
+    private final BooleanSetting totem = register(new BooleanSetting("No Totem", "Warn at low health if your totem is not in the off hand", true));
 
     public DangerWarningsModule() {
-        super("Danger Warnings", "Big warnings for a deadly fall, drowning, burning and a missing totem", Category.HUD, false);
+        super("Danger Warnings", "Warns about deadly falls, drowning, fire", Category.HUD, false);
     }
 
     private String warning(LocalPlayer p) {

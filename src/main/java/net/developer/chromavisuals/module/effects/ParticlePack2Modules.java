@@ -28,7 +28,7 @@ public final class ParticlePack2Modules {
         private final NumberSetting density = register(new NumberSetting("Density", "How many embers", 1, 10, 1, 4, ""));
 
         public LavaEmbersModule() {
-            super("Lava Embers", "Glowing embers rise from lava around you", Category.EFFECTS, false);
+            super("Lava Embers", "Embers rising from lava", Category.EFFECTS, false);
         }
 
         @Override
@@ -57,7 +57,7 @@ public final class ParticlePack2Modules {
         private float lastHealth = -1;
 
         public HealHeartsModule() {
-            super("Heal Hearts", "Little hearts float up when you regain health", Category.EFFECTS, false);
+            super("Heal Hearts", "Hearts when you heal", Category.EFFECTS, false);
         }
 
         @Override
@@ -82,7 +82,7 @@ public final class ParticlePack2Modules {
     /** Блёстки вокруг выпавших зачарованных и редких предметов. */
     public static final class EnchantedSparklesModule extends Module {
         public EnchantedSparklesModule() {
-            super("Enchanted Sparkles", "Dropped enchanted and rare items sparkle so you notice them", Category.EFFECTS, false);
+            super("Enchanted Sparkles", "Dropped rare items sparkle", Category.EFFECTS, false);
         }
 
         @Override
@@ -114,7 +114,7 @@ public final class ParticlePack2Modules {
         private final NumberSetting density = register(new NumberSetting("Density", "How much sand in the air", 1, 10, 1, 4, ""));
 
         public DesertWindModule() {
-            super("Desert Wind", "Sand dust blown by the wind in deserts and badlands", Category.EFFECTS, false);
+            super("Desert Wind", "Blowing sand in deserts", Category.EFFECTS, false);
         }
 
         @Override

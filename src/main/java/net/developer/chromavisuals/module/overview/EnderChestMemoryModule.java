@@ -42,7 +42,7 @@ public class EnderChestMemoryModule extends Module {
     private String lastSaved = "";
 
     public EnderChestMemoryModule() {
-        super("Ender Chest Memory", "Remembers what is in your ender chest and shows it in the ender chest tooltip", Category.OVERVIEW, false);
+        super("Ender Chest Memory", "Shows ender chest contents anywhere", Category.OVERVIEW, false);
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             if (this.isEnabled() && stack.is(Items.ENDER_CHEST)) {
                 this.appendTooltip(lines);

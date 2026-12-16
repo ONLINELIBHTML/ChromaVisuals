@@ -14,7 +14,7 @@ public final class PvpInfoModules {
 
     public static final class ComboCounterModule extends AssistModule {
         public ComboCounterModule() {
-            super("Combo Counter", "How many hits in a row you landed without getting hit", Category.PVP, false);
+            super("Combo Counter", "Hits in a row without being hit", Category.PVP, false);
             this.panel.setIndex(0);
         }
 
@@ -29,7 +29,7 @@ public final class PvpInfoModules {
         private final NumberSetting keep = register(new NumberSetting("Show For", "How long the last value stays visible", 1, 10, 1, 3, " s"));
 
         public ReachDisplayModule() {
-            super("Reach Display", "Distance of your last hit, in blocks", Category.PVP, false);
+            super("Reach Display", "Distance of your last hit", Category.PVP, false);
             this.panel.setIndex(0);
         }
 

@@ -13,7 +13,7 @@ public class WeatherChangerModule extends Module {
             new String[]{"Clear", "Rain", "Thunder"}, 0));
 
     public WeatherChangerModule() {
-        super("Weather Changer", "Choose the weather you see (only on your screen)", Category.VISUALS, false);
+        super("Weather Changer", "Choose your own weather", Category.VISUALS, false);
         INSTANCE = this;
     }
 

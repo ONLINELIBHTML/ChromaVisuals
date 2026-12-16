@@ -25,7 +25,7 @@ public class ChatMentionsModule extends Module {
     private long lastSound;
 
     public ChatMentionsModule() {
-        super("Chat Mentions", "Highlights chat messages with your name or your own words and plays a sound", Category.OVERVIEW, false);
+        super("Chat Mentions", "Highlights messages with your nick", Category.OVERVIEW, false);
         INSTANCE = this;
     }
 

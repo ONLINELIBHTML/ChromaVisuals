@@ -27,7 +27,7 @@ public class BiomeTitleModule extends Module {
     private String candidate;
 
     public BiomeTitleModule() {
-        super("Biome Title", "Shows the biome name on screen when you enter a new biome", Category.HUD, false);
+        super("Biome Title", "Biome name when you enter it", Category.HUD, false);
     }
 
     @Override

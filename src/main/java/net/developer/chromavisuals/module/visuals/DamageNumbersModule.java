@@ -51,7 +51,7 @@ public class DamageNumbersModule extends Module {
     private final double[] proj = new double[3];
 
     public DamageNumbersModule() {
-        super("Damage Numbers", "Floating numbers show how much damage a mob or player took", Category.VISUALS, false);
+        super("Damage Numbers", "Floating damage numbers", Category.VISUALS, false);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide()) {
                 this.myHits.put(entity.getId(), System.currentTimeMillis());

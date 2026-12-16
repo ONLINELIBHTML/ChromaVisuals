@@ -26,7 +26,7 @@ public class FpsGraphModule extends Module implements HudDraggable {
     private long lastSample;
 
     public FpsGraphModule() {
-        super("FPS Graph", "A small graph of your FPS to spot stutters and drops", Category.PERFORMANCE, false);
+        super("FPS Graph", "FPS graph to spot lag spikes", Category.PERFORMANCE, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

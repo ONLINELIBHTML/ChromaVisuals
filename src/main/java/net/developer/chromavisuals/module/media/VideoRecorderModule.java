@@ -38,14 +38,11 @@ public class VideoRecorderModule extends Module implements HudDraggable {
     private final KeybindSetting recordKey = register(new KeybindSetting("Record Key", GLFW.GLFW_KEY_F9));
     private final KeybindSetting replayKey = register(new KeybindSetting("Save Replay Key", GLFW.GLFW_KEY_F10));
     private final BooleanSetting replayBuffer = register(new BooleanSetting("Replay Buffer",
-            "Keep recording the last seconds in the background, so you can save what just happened with the Save "
-                    + "Replay Key (F10). Uses the same preset as normal recording", false));
+            "Keep the last seconds in memory to save them with F10", false));
     private final ModeSetting replayLength = register(new ModeSetting("Replay Length",
             "How many last seconds the Save Replay Key saves", new String[]{"15 s", "30 s", "60 s", "120 s"}, 1));
     private final ModeSetting preset = register(new ModeSetting("Preset",
-            "Auto picks settings for your PC and video card. Weak PC: 480p 30 FPS (720p with a video card encoder) and the "
-                    + "fastest compression. Integrated GPU: for built-in Intel HD/UHD/Iris and AMD Vega/Radeon Graphics, "
-                    + "720p 30 FPS through the built-in encoder. Custom: use FPS, Resolution and Quality below",
+            "Auto fits your PC. Weak PC: 480p 30 FPS. Integrated GPU: 720p 30 FPS. Custom: settings below",
             new String[]{"Auto", "Weak PC", "Integrated GPU", "Balanced", "Quality", "Custom"}, 0));
     private final ModeSetting fps = register(new ModeSetting("FPS", "Frames per second of the video (Custom preset)",
             new String[]{"24", "30", "60"}, 1));
@@ -55,13 +52,12 @@ public class VideoRecorderModule extends Module implements HudDraggable {
     private final ModeSetting quality = register(new ModeSetting("Quality",
             "Higher quality means bigger files (Custom preset)", new String[]{"Low", "Medium", "High"}, 1));
     private final ModeSetting encoder = register(new ModeSetting("Encoder",
-            "Auto picks your video card's encoder (NVIDIA, AMD, Intel, or the Windows one that works on almost any PC) "
-                    + "and falls back to the CPU",
+            "Auto uses your video card (NVIDIA, AMD, Intel) or the CPU",
             new String[]{"Auto", "NVIDIA", "AMD", "Intel", "Windows", "CPU"}, 0));
     private final BooleanSetting sound = register(new BooleanSetting("System Sound",
             "Record everything you hear: game, music, voice chat (Windows)", true));
     private final BooleanSetting download = register(new BooleanSetting("Auto-download FFmpeg",
-            "Allow downloading FFmpeg once (about 90 MB) from the official BtbN builds on GitHub if it is missing", false));
+            "Download FFmpeg once (about 90 MB) if it is missing", false));
     private final BooleanSetting indicator = register(new BooleanSetting("REC Indicator",
             "Show the red REC mark with the time (it is also visible in the video)", true));
     private final NumberSetting x = register(new NumberSetting("Indicator X", "Horizontal position (-1 = centered)", -1, 4000, 1, -1, " px"));
@@ -75,8 +71,7 @@ public class VideoRecorderModule extends Module implements HudDraggable {
     private long lastVideoAt;
 
     public VideoRecorderModule() {
-        super("Video Recorder", "Record videos right in the game with the Record Key (F9), or save the last 30 seconds "
-                + "with F10 (Replay Buffer). Uses your video card, saves to the videos folder, with system sound on Windows",
+        super("Video Recorder", "Record video (F9) or the last 30 s (F10)",
                 Category.MEDIA, true);
         this.x.setVisible(false);
         this.y.setVisible(false);

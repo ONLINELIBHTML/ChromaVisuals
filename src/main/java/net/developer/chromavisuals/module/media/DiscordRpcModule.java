@@ -37,17 +37,17 @@ public class DiscordRpcModule extends Module {
     private static final String DEFAULT_IMAGE = "logo";
 
     private final TextSetting appId = register(new TextSetting("Application ID",
-            "Optional: ID of your own app from discord.com/developers/applications. Empty = ChromaVisuals",
+            "Your own Discord app ID. Empty = ChromaVisuals",
             "", "empty = ChromaVisuals", 24));
     private final TextSetting largeImage = register(new TextSetting("Large Image",
-            "Name of an image from Art Assets of your own app, or an https link. Empty = ChromaVisuals logo",
+            "Image name from your app or an https link. Empty = logo",
             "", "empty = skin head", 200));
     private final BooleanSetting showServer = register(new BooleanSetting("Show Server Address",
             "Show which server you play on (off: just \"Multiplayer\")", false));
     private final BooleanSetting showWorld = register(new BooleanSetting("Show World Name",
             "Show the name of your singleplayer world", true));
     private final ModeSetting secondLine = register(new ModeSetting("Second Line",
-            "What the second line shows. Music: the track playing on your PC (Windows), otherwise the dimension",
+            "Second line: the playing track or the dimension",
             new String[]{"Dimension", "Health", "Music", "Off"}, 0));
     private final BooleanSetting head = register(new BooleanSetting("Skin Head",
             "Small picture of your skin's head with your nickname", true));
@@ -71,8 +71,7 @@ public class DiscordRpcModule extends Module {
     private boolean askForId;
 
     public DiscordRpcModule() {
-        super("Discord RPC", "Shows your game in your Discord profile: server or world, dimension or music, "
-                + "time played and your skin's head", Category.MEDIA, false);
+        super("Discord RPC", "Show your game in Discord", Category.MEDIA, false);
     }
 
     @Override
@@ -207,11 +206,15 @@ public class DiscordRpcModule extends Module {
         }
 
         JsonObject assets = new JsonObject();
-        String name = mc.getUser().getName();
+        boolean hideName = net.developer.chromavisuals.module.overview.StreamerModeModule.hideName();
+        String name = hideName ? net.developer.chromavisuals.module.overview.StreamerModeModule.fakeName() : mc.getUser().getName();
         String headUrl = "https://mc-heads.net/avatar/" + mc.getUser().getProfileId().toString().replace("-", "") + "/128";
         String large = this.largeImage.get().trim();
         if (large.isEmpty() && this.appId.get().isBlank() && !DEFAULT_APP_ID.isEmpty()) {
             large = DEFAULT_IMAGE; // логотип мода из встроенного приложения
+        }
+        if (large.isEmpty() && hideName) {
+            large = DEFAULT_IMAGE; // голову скина на стриме не показываем
         }
         if (large.isEmpty()) {
             assets.addProperty("large_image", headUrl);
@@ -219,7 +222,7 @@ public class DiscordRpcModule extends Module {
         } else {
             assets.addProperty("large_image", large);
             assets.addProperty("large_text", "Minecraft " + SharedConstants.getCurrentVersion().name());
-            if (this.head.get()) {
+            if (this.head.get() && !hideName) {
                 assets.addProperty("small_image", headUrl);
                 assets.addProperty("small_text", name);
             }

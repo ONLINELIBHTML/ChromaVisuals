@@ -21,7 +21,7 @@ public class ChatTweaksModule extends Module {
     private final BooleanSetting stack = register(new BooleanSetting("Stack Repeats", "Merge the same message repeated in a row into one with (x2), (x3)...", true));
 
     public ChatTweaksModule() {
-        super("Chat Tweaks", "Timestamps in chat and merging of repeated messages", Category.OVERVIEW, false);
+        super("Chat Tweaks", "Timestamps and merged repeats in chat", Category.OVERVIEW, false);
         INSTANCE = this;
     }
 

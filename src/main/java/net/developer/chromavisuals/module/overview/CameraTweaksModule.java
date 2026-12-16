@@ -22,7 +22,7 @@ public class CameraTweaksModule extends Module {
     private final OptionOverride<Double> distortion = new OptionOverride<>();
 
     public CameraTweaksModule() {
-        super("Camera", "Removes view bobbing, hurt shake and distortion", Category.OVERVIEW, false);
+        super("Camera", "No view bobbing or hurt shake", Category.OVERVIEW, false);
     }
 
     /** Запоминает исходное значение опции и подменяет/возвращает его. */

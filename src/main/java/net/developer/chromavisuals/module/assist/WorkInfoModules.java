@@ -37,7 +37,7 @@ public final class WorkInfoModules {
     /** Сила сигнала, задержка повторителя и режим компаратора у блока под прицелом. */
     public static final class RedstoneInfoModule extends AssistModule {
         public RedstoneInfoModule() {
-            super("Redstone Info", "Signal power, repeater delay and comparator mode of the block you look at", false);
+            super("Redstone Info", "Redstone power and modes", false);
         }
 
         @Override
@@ -73,7 +73,7 @@ public final class WorkInfoModules {
     /** Насколько выросло растение под прицелом. */
     public static final class CropGrowthModule extends AssistModule {
         public CropGrowthModule() {
-            super("Crop Growth", "How grown the crop you look at is", false);
+            super("Crop Growth", "How grown a crop is", false);
         }
 
         @Override
@@ -123,7 +123,7 @@ public final class WorkInfoModules {
         private long started;
 
         public MiningStatsModule() {
-            super("Mining Stats", "Ores and blocks you mined since turning it on", false);
+            super("Mining Stats", "Ores and blocks you mined", false);
             instance = this;
             if (!registered) {
                 registered = true;
@@ -241,7 +241,7 @@ public final class WorkInfoModules {
     /** Каким инструментом лучше ломать блок под прицелом и какой нужен уровень. */
     public static final class BestToolModule extends AssistModule {
         public BestToolModule() {
-            super("Best Tool", "Which tool breaks the block you look at and what tier it needs", false);
+            super("Best Tool", "Best tool for the aimed block", false);
         }
 
         @Override
@@ -279,7 +279,7 @@ public final class WorkInfoModules {
     /** Уровень опыта и сколько осталось до следующего. */
     public static final class XpInfoModule extends AssistModule {
         public XpInfoModule() {
-            super("XP Info", "Your level and how much experience is left until the next one", false);
+            super("XP Info", "XP until the next level", false);
         }
 
         @Override
@@ -300,7 +300,7 @@ public final class WorkInfoModules {
         private int age;
 
         public RangefinderModule() {
-            super("Rangefinder", "Distance to the block in the middle of the screen, up to 256 blocks", false);
+            super("Rangefinder", "Distance to the aimed block", false);
         }
 
         @Override

@@ -25,7 +25,7 @@ public class WorldAlertsModule extends Module {
     private Object world;
 
     public WorldAlertsModule() {
-        super("World Alerts", "Notifications when night is coming, morning comes, or rain and storms start", Category.OVERVIEW, false);
+        super("World Alerts", "Alerts for night, morning, rain, storms", Category.OVERVIEW, false);
     }
 
     @Override

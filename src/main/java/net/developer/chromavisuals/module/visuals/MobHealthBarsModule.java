@@ -38,7 +38,7 @@ public class MobHealthBarsModule extends Module {
     private final double[] proj = new double[3];
 
     public MobHealthBarsModule() {
-        super("Mob Health Bars", "A small health bar above mobs you can see", Category.VISUALS, false);
+        super("Mob Health Bars", "Health bars above mobs", Category.VISUALS, false);
     }
 
     @Override

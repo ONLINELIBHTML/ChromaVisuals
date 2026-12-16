@@ -18,7 +18,7 @@ public class DeathRecapModule extends Module {
     private long aliveSince = System.currentTimeMillis();
 
     public DeathRecapModule() {
-        super("Death Recap", "After you die: where, what killed you, how long you lived and how many items dropped", Category.OVERVIEW, false);
+        super("Death Recap", "Where and how you died", Category.OVERVIEW, false);
     }
 
     @Override

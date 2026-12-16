@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class DistanceToDeathModule extends AssistModule {
 
     public DistanceToDeathModule() {
-        super("Distance to Death", "Shows the distance to your last death location", false);
+        super("Distance to Death", "Distance to your last death", false);
     }
 
     @Override

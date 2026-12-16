@@ -73,7 +73,7 @@ public final class InfoModules {
 
     public static final class LightLevelModule extends AssistModule {
         public LightLevelModule() {
-            super("Light Level", "Block and sky light at your position", Category.OVERVIEW, false);
+            super("Light Level", "Light level where you stand", Category.OVERVIEW, false);
         }
 
         @Override

@@ -34,7 +34,7 @@ public class HitColorModule extends Module {
     private int applied = VANILLA;
 
     public HitColorModule() {
-        super("Hit Color", "Hurt mobs flash with your color instead of the usual red, with optional sparks",
+        super("Hit Color", "Hurt mobs flash in your color",
                 Category.VISUALS, false);
     }
 

@@ -31,7 +31,7 @@ public class SessionStatsModule extends AssistModule {
     private Object connection;
 
     public SessionStatsModule() {
-        super("Session Stats", "Kills, deaths, mined blocks and distance for this session", Category.PLAYER, false);
+        super("Session Stats", "Kills, deaths and blocks this session", Category.PLAYER, false);
         CombatTracker.onKill(victim -> {
             this.kills++;
             if (victim instanceof Player) {

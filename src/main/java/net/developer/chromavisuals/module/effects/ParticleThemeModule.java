@@ -48,7 +48,7 @@ public class ParticleThemeModule extends Module {
     private int trailTick;
 
     public ParticleThemeModule() {
-        super("Particle Theme", "Your own hit, crit, sprint and landing particles in the theme color", Category.EFFECTS, false);
+        super("Particle Theme", "Hit and move particles in your color", Category.EFFECTS, false);
         INSTANCE = this;
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && this.isEnabled()) {

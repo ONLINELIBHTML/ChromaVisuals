@@ -19,7 +19,7 @@ public class OverlayTweaksModule extends Module {
     private final NumberSetting totemSize = register(new NumberSetting("Totem Animation", "Size of the totem pop animation (0 = hidden)", 0, 1, 0.05f, 1, "x"));
 
     public OverlayTweaksModule() {
-        super("Overlay Tweaks", "Lower fire, clear water view, no pumpkin blur, smaller totem animation", Category.VISUALS, false);
+        super("Overlay Tweaks", "Lower fire, clearer water and more", Category.VISUALS, false);
         INSTANCE = this;
     }
 

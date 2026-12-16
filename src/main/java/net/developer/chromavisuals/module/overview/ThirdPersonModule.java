@@ -12,7 +12,7 @@ public class ThirdPersonModule extends Module {
     private final NumberSetting distance = register(new NumberSetting("Distance", "Camera distance in blocks (vanilla is 4)", 1, 16, 0.5f, 6, " bl."));
 
     public ThirdPersonModule() {
-        super("Third Person Camera", "Change how far the F5 camera is from you", Category.OVERVIEW, false);
+        super("Third Person Camera", "F5 camera distance", Category.OVERVIEW, false);
         INSTANCE = this;
     }
 

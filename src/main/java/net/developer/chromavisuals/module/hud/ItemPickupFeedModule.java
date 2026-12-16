@@ -49,7 +49,7 @@ public class ItemPickupFeedModule extends Module implements HudDraggable {
     }
 
     public ItemPickupFeedModule() {
-        super("Item Pickup Feed", "A list of items you just picked up: +12 Cobblestone", Category.HUD, false);
+        super("Item Pickup Feed", "List of picked up items", Category.HUD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

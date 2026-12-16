@@ -43,7 +43,7 @@ public class CloudsHazeModule extends Module {
     private final NumberSetting horizon = register(new NumberSetting("Horizon Glow", "Light haze over the sky near the horizon", 0f, 1f, 0.05f, 0.35f, ""));
 
     public CloudsHazeModule() {
-        super("Clouds & Haze", "Cloud height, color, style and speed plus a soft haze in the distance", Category.EFFECTS, false);
+        super("Clouds & Haze", "Cloud style, color and distant haze", Category.EFFECTS, false);
         INSTANCE = this;
     }
 

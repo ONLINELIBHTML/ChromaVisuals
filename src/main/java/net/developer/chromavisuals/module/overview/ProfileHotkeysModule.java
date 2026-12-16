@@ -23,7 +23,7 @@ public class ProfileHotkeysModule extends Module {
     private int refreshTicks;
 
     public ProfileHotkeysModule() {
-        super("Profile Hotkeys", "Switch between saved config profiles with a key, e.g. PvP and Building",
+        super("Profile Hotkeys", "Switch config profiles with a key",
                 Category.WORLD, false);
         for (int i = 0; i < SLOTS; i++) {
             this.profiles[i] = register(new ProfileChoiceSetting("Profile " + (i + 1),

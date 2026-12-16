@@ -17,7 +17,7 @@ public class HeartbeatModule extends Module {
     private int cooldown;
 
     public HeartbeatModule() {
-        super("Heartbeat", "A heartbeat sound when your health is low, faster as it drops", Category.OVERVIEW, false);
+        super("Heartbeat", "Heartbeat sound at low health", Category.OVERVIEW, false);
     }
 
     @Override

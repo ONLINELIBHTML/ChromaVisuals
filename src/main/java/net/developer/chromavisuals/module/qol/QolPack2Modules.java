@@ -56,7 +56,7 @@ public final class QolPack2Modules {
         }
 
         public ChatEmojisModule() {
-            super("Chat Emojis", "Turns :heart:, :star:, :shrug: and other codes into symbols in your messages", Category.OVERVIEW, false);
+            super("Chat Emojis", ":heart: and other codes become symbols", Category.OVERVIEW, false);
             ClientSendMessageEvents.MODIFY_CHAT.register(message -> {
                 if (!this.isEnabled() || message.indexOf(':') < 0) {
                     return message;
@@ -73,7 +73,7 @@ public final class QolPack2Modules {
     /** Сообщение, начатое с «=», считается как пример и не уходит на сервер. */
     public static final class ChatCalculatorModule extends Module {
         public ChatCalculatorModule() {
-            super("Chat Calculator", "Type =2*64+15 in chat to count, the message is not sent to the server", Category.OVERVIEW, false);
+            super("Chat Calculator", "Type =2*64 in chat to calculate", Category.OVERVIEW, false);
             ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
                 if (!this.isEnabled() || !message.startsWith("=") || message.length() < 2) {
                     return true;
@@ -200,7 +200,7 @@ public final class QolPack2Modules {
     /** Очищает чат по клавише. */
     public static final class ClearChatModule extends Module {
         public ClearChatModule() {
-            super("Clear Chat", "Bind a key: clears the chat on your screen", Category.OVERVIEW, false);
+            super("Clear Chat", "Key to clear the chat", Category.OVERVIEW, false);
         }
 
         @Override
@@ -219,7 +219,7 @@ public final class QolPack2Modules {
         private int delay = -1;
 
         public DeathScreenshotModule() {
-            super("Death Screenshot", "Takes a screenshot when you die so you remember what happened", Category.OVERVIEW, false);
+            super("Death Screenshot", "Screenshot when you die", Category.OVERVIEW, false);
         }
 
         @Override
@@ -249,7 +249,7 @@ public final class QolPack2Modules {
         private final BooleanSetting colors = register(new BooleanSetting("Colors", "Color the number by how good the ping is", true));
 
         public TabPingModule() {
-            super("Tab Ping Numbers", "Shows ping in milliseconds in the Tab player list instead of bars", Category.OVERVIEW, false);
+            super("Tab Ping Numbers", "Ping in ms in the Tab list", Category.OVERVIEW, false);
             instance = this;
         }
 
@@ -267,19 +267,19 @@ public final class QolPack2Modules {
 
     public static final class VolumeUpModule extends QolPackModules.MediaKeyModule {
         public VolumeUpModule() {
-            super("Volume Up", "Bind a key: turns your computer volume up (Windows)", 0xAF);
+            super("Volume Up", "Key: PC volume up (Windows)", 0xAF);
         }
     }
 
     public static final class VolumeDownModule extends QolPackModules.MediaKeyModule {
         public VolumeDownModule() {
-            super("Volume Down", "Bind a key: turns your computer volume down (Windows)", 0xAE);
+            super("Volume Down", "Key: PC volume down (Windows)", 0xAE);
         }
     }
 
     public static final class MutePcModule extends QolPackModules.MediaKeyModule {
         public MutePcModule() {
-            super("Mute PC", "Bind a key: mutes or unmutes your computer (Windows)", 0xAD);
+            super("Mute PC", "Key: mute your PC (Windows)", 0xAD);
         }
     }
 
@@ -289,7 +289,7 @@ public final class QolPack2Modules {
         private int wait;
 
         public ShareTrackModule() {
-            super("Share Track", "Bind a key: opens chat with the song that is playing now, just press Enter", Category.MEDIA, false);
+            super("Share Track", "Key: send the current song to chat", Category.MEDIA, false);
         }
 
         @Override
@@ -325,7 +325,7 @@ public final class QolPack2Modules {
         private int timer;
 
         public PingAlertModule() {
-            super("Ping Alert", "A notification when your ping jumps up, so you know lag is coming from the network", Category.PERFORMANCE, false);
+            super("Ping Alert", "Alert when your ping spikes", Category.PERFORMANCE, false);
         }
 
         @Override
@@ -354,7 +354,7 @@ public final class QolPack2Modules {
         private long lastDay = -1;
 
         public NewDayToastModule() {
-            super("New Day Toast", "A notification with the day number every in-game morning", Category.WORLD, false);
+            super("New Day Toast", "Day number every morning", Category.WORLD, false);
         }
 
         @Override

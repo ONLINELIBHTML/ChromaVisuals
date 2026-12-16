@@ -39,7 +39,7 @@ public final class InfoPack2Modules {
     /** Прогноз погоды (одиночная игра: мод видит таймеры погоды сервера). */
     public static final class WeatherForecastModule extends AssistModule {
         public WeatherForecastModule() {
-            super("Weather Forecast", "When rain starts or stops (singleplayer only)", false);
+            super("Weather Forecast", "When rain starts or stops", false);
         }
 
         @Override
@@ -66,7 +66,7 @@ public final class InfoPack2Modules {
         private String cached;
 
         public CpuUsageModule() {
-            super("CPU Usage", "How much CPU the game and the whole PC use", Category.PERFORMANCE, false);
+            super("CPU Usage", "CPU load of the game and PC", Category.PERFORMANCE, false);
         }
 
         @Override
@@ -88,7 +88,7 @@ public final class InfoPack2Modules {
     /** Сколько пакетов в секунду приходит и уходит. */
     public static final class PacketsModule extends AssistModule {
         public PacketsModule() {
-            super("Packets", "Network packets per second, in and out", Category.PERFORMANCE, false);
+            super("Packets", "Network packets per second", Category.PERFORMANCE, false);
         }
 
         @Override
@@ -124,7 +124,7 @@ public final class InfoPack2Modules {
         private double swum;
 
         public OdometerModule() {
-            super("Odometer", "How far you walked, swam and flew since turning it on", false);
+            super("Odometer", "Distance walked, swum and flown", false);
         }
 
         @Override
@@ -177,7 +177,7 @@ public final class InfoPack2Modules {
     /** Когда начнут появляться фантомы (одиночная игра). */
     public static final class PhantomTimerModule extends AssistModule {
         public PhantomTimerModule() {
-            super("Phantom Timer", "Time until phantoms can appear if you do not sleep (singleplayer only)", false);
+            super("Phantom Timer", "Time until phantoms appear", false);
         }
 
         @Override
@@ -206,7 +206,7 @@ public final class InfoPack2Modules {
     /** Сколько не хватает до полной сытости и чем это лучше закрыть. */
     public static final class FoodNeededModule extends AssistModule {
         public FoodNeededModule() {
-            super("Food Needed", "How much hunger is missing and which of your food fills it best", false);
+            super("Food Needed", "Hunger missing and the best food", false);
         }
 
         @Override
@@ -248,7 +248,7 @@ public final class InfoPack2Modules {
     /** Куда будет повёрнут блок, который вы ставите. */
     public static final class PlacementFacingModule extends AssistModule {
         public PlacementFacingModule() {
-            super("Placement Facing", "Which side you click and which way the placed block will face", Category.BUILD, false);
+            super("Placement Facing", "Which way a placed block will face", Category.BUILD, false);
         }
 
         @Override

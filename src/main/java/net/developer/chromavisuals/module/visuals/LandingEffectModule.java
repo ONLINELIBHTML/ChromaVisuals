@@ -22,7 +22,7 @@ public class LandingEffectModule extends Module {
     private double fallStartY = -1;
 
     public LandingEffectModule() {
-        super("Landing Effect", "Particles under your feet when landing", Category.EFFECTS, false);
+        super("Landing Effect", "Particles when you land", Category.EFFECTS, false);
     }
 
     @Override

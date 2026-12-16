@@ -28,7 +28,7 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
     private int shown = 1;
 
     public ItemCooldownsModule() {
-        super("Item Cooldowns", "Cooldown bars for ender pearls, shields, chorus fruit, wind charges and more", Category.HUD, false);
+        super("Item Cooldowns", "Cooldowns of pearls, shields and more", Category.HUD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

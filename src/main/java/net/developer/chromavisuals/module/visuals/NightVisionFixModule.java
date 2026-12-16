@@ -9,7 +9,7 @@ public class NightVisionFixModule extends Module {
     public static NightVisionFixModule INSTANCE;
 
     public NightVisionFixModule() {
-        super("Night Vision Fix", "Night vision fades out smoothly instead of flashing at the end", Category.VISUALS, false);
+        super("Night Vision Fix", "No flashing when night vision ends", Category.VISUALS, false);
         INSTANCE = this;
     }
 

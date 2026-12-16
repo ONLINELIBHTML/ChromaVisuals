@@ -40,7 +40,7 @@ public final class SkyExtrasModules {
         private long rainEnded = -1;
 
         public RainbowModule() {
-            super("Rainbow", "A rainbow in the sky after the rain, opposite the sun", Category.EFFECTS, false);
+            super("Rainbow", "Rainbow after the rain", Category.EFFECTS, false);
             WorldDraw.addSky(this::render);
         }
 
@@ -146,7 +146,7 @@ public final class SkyExtrasModules {
         private final Random random = new Random();
 
         public ShootingStarsModule() {
-            super("Shooting Stars", "Shooting stars streak across the night sky", Category.EFFECTS, false);
+            super("Shooting Stars", "Shooting stars at night", Category.EFFECTS, false);
             WorldDraw.addSky(this::render);
         }
 

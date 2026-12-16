@@ -33,7 +33,7 @@ public class InventorySearchModule extends Module {
     private String query = "";
 
     public InventorySearchModule() {
-        super("Inventory Search", "Search box above chests and your inventory: items that don't match are dimmed", Category.OVERVIEW, false);
+        super("Inventory Search", "Search box for chests and inventory", Category.OVERVIEW, false);
         INSTANCE = this;
         ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
             if (!this.isEnabled() || !(screen instanceof AbstractContainerScreen<?> cs) || screen instanceof CreativeModeInventoryScreen) {

@@ -46,7 +46,7 @@ public final class ParticlePackModules {
         private final NumberSetting density = register(new NumberSetting("Density", "How many splashes", 1, 20, 1, 8, ""));
 
         public RainRipplesModule() {
-            super("Rain Ripples", "Raindrops splash on the water around you", Category.EFFECTS, false);
+            super("Rain Ripples", "Rain splashes on water", Category.EFFECTS, false);
         }
 
         @Override
@@ -77,7 +77,7 @@ public final class ParticlePackModules {
         private int timer;
 
         public ColdBreathModule() {
-            super("Cold Breath", "Your breath turns into mist in snowy and cold places", Category.EFFECTS, false);
+            super("Cold Breath", "Visible breath in the cold", Category.EFFECTS, false);
         }
 
         @Override
@@ -107,7 +107,7 @@ public final class ParticlePackModules {
         private int wetTicks;
 
         public WetDripsModule() {
-            super("Wet Drips", "Water drips off you for a while after swimming", Category.EFFECTS, false);
+            super("Wet Drips", "Water drips off you after swimming", Category.EFFECTS, false);
         }
 
         @Override
@@ -138,7 +138,7 @@ public final class ParticlePackModules {
         private final NumberSetting density = register(new NumberSetting("Density", "How much pollen", 1, 10, 1, 4, ""));
 
         public PollenModule() {
-            super("Pollen", "Golden pollen floats above flowers during the day", Category.EFFECTS, false);
+            super("Pollen", "Pollen floats above flowers", Category.EFFECTS, false);
         }
 
         @Override
@@ -170,7 +170,7 @@ public final class ParticlePackModules {
         private int timer;
 
         public BreathBubblesModule() {
-            super("Breath Bubbles", "Bubbles rise from your mouth underwater", Category.EFFECTS, false);
+            super("Breath Bubbles", "Bubbles from your mouth underwater", Category.EFFECTS, false);
         }
 
         @Override
@@ -194,7 +194,7 @@ public final class ParticlePackModules {
         private final ModeSetting style = register(new ModeSetting("Style", "Look of the effect", new String[]{"Sparkles", "Green", "Cloud", "Rainbow"}, 0));
 
         public PlaceEffectsModule() {
-            super("Place Effects", "A small burst of particles when you place a block", Category.EFFECTS, false);
+            super("Place Effects", "Particles when placing blocks", Category.EFFECTS, false);
             PlaceTracker.listen((pos, block) -> {
                 if (this.isEnabled()) {
                     this.burst(pos);
@@ -222,7 +222,7 @@ public final class ParticlePackModules {
     /** Искры над факелами, фонарями и кострами. */
     public static final class TorchSparksModule extends Module {
         public TorchSparksModule() {
-            super("Torch Sparks", "Little sparks rise from torches, lanterns and campfires near you", Category.EFFECTS, false);
+            super("Torch Sparks", "Sparks above torches and campfires", Category.EFFECTS, false);
         }
 
         @Override
@@ -255,7 +255,7 @@ public final class ParticlePackModules {
         private final ModeSetting style = register(new ModeSetting("Style", "Look of the trail", new String[]{"Clouds", "Sparkles", "Fireworks", "Rainbow"}, 1));
 
         public ElytraTrailModule() {
-            super("Elytra Trail", "A trail behind you while flying with elytra", Category.EFFECTS, false);
+            super("Elytra Trail", "Trail while flying with elytra", Category.EFFECTS, false);
         }
 
         @Override
@@ -286,7 +286,7 @@ public final class ParticlePackModules {
         private double lastFallSpeed;
 
         public BigSplashModule() {
-            super("Big Splash", "A big splash when you fall into water", Category.EFFECTS, false);
+            super("Big Splash", "Big splash when falling into water", Category.EFFECTS, false);
         }
 
         @Override
@@ -314,7 +314,7 @@ public final class ParticlePackModules {
     /** Звёздочки при критическом ударе. */
     public static final class CritStarsModule extends Module {
         public CritStarsModule() {
-            super("Crit Stars", "Extra stars burst from the target on critical hits", Category.EFFECTS, false);
+            super("Crit Stars", "More stars on critical hits", Category.EFFECTS, false);
             CombatTracker.onHit((target, crit) -> {
                 if (!this.isEnabled() || !crit) {
                     return;
@@ -335,7 +335,7 @@ public final class ParticlePackModules {
         private int lastLevel = -1;
 
         public LevelUpEffectModule() {
-            super("Level Up Effect", "A ring of sparkles and a chime when you reach a new XP level", Category.EFFECTS, false);
+            super("Level Up Effect", "Sparkles when you level up", Category.EFFECTS, false);
         }
 
         @Override

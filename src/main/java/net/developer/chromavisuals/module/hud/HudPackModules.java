@@ -81,7 +81,7 @@ public final class HudPackModules {
         private float[] smooth = new float[0];
 
         public SpectrumHudModule() {
-            super("Spectrum HUD", "A small equalizer of the music playing on your computer (Windows)");
+            super("Spectrum HUD", "Small music equalizer (Windows)");
         }
 
         @Override
@@ -146,7 +146,7 @@ public final class HudPackModules {
         private final NumberSetting size = register(new NumberSetting("Size", "Clock diameter", 24, 96, 2, 44, " px"));
 
         public AnalogClockModule() {
-            super("Analog Clock", "A round clock with hands for game or real time");
+            super("Analog Clock", "Round clock with hands");
         }
 
         @Override
@@ -214,7 +214,7 @@ public final class HudPackModules {
         private final BooleanSetting selectedOnly = register(new BooleanSetting("Selected Only", "Show only the number of the selected slot", false));
 
         public HotbarNumbersModule() {
-            super("Hotbar Numbers", "Shows key numbers 1-9 on hotbar slots", Category.HUD, false);
+            super("Hotbar Numbers", "Key numbers on hotbar slots", Category.HUD, false);
         }
 
         @Override
@@ -241,7 +241,7 @@ public final class HudPackModules {
     /** Полоса прогресса игрового дня с солнцем и луной. */
     public static final class DayProgressModule extends DraggableHud {
         public DayProgressModule() {
-            super("Day Progress", "A bar showing how far the day and night have gone");
+            super("Day Progress", "Day and night progress bar");
         }
 
         @Override
@@ -290,7 +290,7 @@ public final class HudPackModules {
         private final double[] proj = new double[3];
 
         public ThirdPersonCrosshairModule() {
-            super("F5 Crosshair", "A crosshair in third person that shows the block or entity you aim at", Category.HUD, false);
+            super("F5 Crosshair", "Crosshair in third person", Category.HUD, false);
         }
 
         @Override

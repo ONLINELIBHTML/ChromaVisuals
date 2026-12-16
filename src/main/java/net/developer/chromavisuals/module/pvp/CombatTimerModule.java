@@ -18,7 +18,7 @@ public class CombatTimerModule extends AssistModule {
     private int lastHurtTime;
 
     public CombatTimerModule() {
-        super("Combat Timer", "How long you stay in combat after hitting or being hit", Category.PVP, false);
+        super("Combat Timer", "How long you are still in combat", Category.PVP, false);
         CombatTracker.onHit((target, crit) -> this.lastCombat = System.currentTimeMillis());
     }
 

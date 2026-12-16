@@ -20,7 +20,7 @@ public class BetterTooltipsModule extends Module {
     private final BooleanSetting repair = register(new BooleanSetting("Repair Cost", "Anvil repair cost of the item", true));
 
     public BetterTooltipsModule() {
-        super("Better Tooltips", "Durability, food values and repair cost in item tooltips", Category.OVERVIEW, false);
+        super("Better Tooltips", "More info in item tooltips", Category.OVERVIEW, false);
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             if (this.isEnabled()) {
                 this.add(stack, flag.isAdvanced(), lines);

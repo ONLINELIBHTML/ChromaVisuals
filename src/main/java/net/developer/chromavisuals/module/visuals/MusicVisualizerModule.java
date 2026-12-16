@@ -41,7 +41,7 @@ public class MusicVisualizerModule extends Module {
     private long lastNanos;
 
     public MusicVisualizerModule() {
-        super("Music Visualizer", "Glowing bars around you that jump to the music playing on your PC (Windows)",
+        super("Music Visualizer", "Bars that jump to your music",
                 Category.MEDIA, false);
         WorldDraw.add(this::render);
     }

@@ -48,7 +48,7 @@ public class ShadersLiteModule extends Module {
     };
 
     public ShadersLiteModule() {
-        super("Shaders Lite", "Soft shadows, sun rays and color filters without OptiFine or Iris", Category.EFFECTS, false);
+        super("Shaders Lite", "Light shaders: shadows, sun rays", Category.EFFECTS, false);
         INSTANCE = this;
     }
 

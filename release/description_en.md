@@ -40,9 +40,12 @@ and an optimization mode for low-end PCs.
   Rain Ripples, Cold Breath, Wet Drips, Pollen, Breath Bubbles, Place Effects, Torch Sparks, Elytra Trail, Big Splash,
   Crit Stars, Level Up Effect, Lens Flare, Speed Lines, Rain on Screen, Cinematic Bars,
   Lava Embers, Heal Hearts, Enchanted Sparkles, Desert Wind, Hurt Flash, Lightning Flash, Film Grain, Scanlines.
-- **Music Player (M)** — built-in player for your mp3, ogg and wav files: library with search, favorites,
-  shuffle, repeat, album covers and internet radio (works with the widget, lyrics and Discord).
-- **Streamer Mode** — hides coordinates, the server address and the F3 screen while you stream.
+- **Music Player (M)** — built-in player: search and stream full tracks online (Audius), your own mp3, ogg and wav
+  library, favorites, shuffle, repeat, album covers and internet radio (works with the widget, lyrics and Discord).
+- **Streamer Mode** — replaces your nick everywhere (chat, Tab, name tags), hides coordinates in any text,
+  command arguments, the server address and the F3 screen while you stream.
+- **Chat Translator** — translates every chat message into your language, understands slang (gg, idk, wsg, спс),
+  and `!en text` sends your own message translated.
 - **Music** — the track playing on your PC: widget with album art, in-world spectrum visualizer, Spectrum HUD,
   track change toasts, Play/Pause / Next / Previous / volume keys, Share Track and
   **synced lyrics floating 1–5 blocks around you** (Windows).
@@ -67,7 +70,8 @@ The mod only connects to the internet for features you turn on:
 - **Chat Translator** — sends chat messages you translate to Google Translate;
 - **Lyrics** — looks up lyrics of the current track on lrclib.net;
 - **Discord RPC** — your skin head picture is loaded by Discord from mc-heads.net;
-- **Music Player** — the Radio tab searches stations in the open radio-browser.info catalog and plays the stream you pick;
+- **Music Player** — the Online tab searches and streams tracks from the open Audius catalog (api.audius.co);
+  the Radio tab searches stations in the open radio-browser.info catalog and plays the stream you pick;
 - **Video Recorder** — on Windows it can download FFmpeg (~90 MB) from the official BtbN builds on GitHub (or gyan.dev),
   **only if you allow it** in its settings.
 No analytics, no telemetry, no accounts.

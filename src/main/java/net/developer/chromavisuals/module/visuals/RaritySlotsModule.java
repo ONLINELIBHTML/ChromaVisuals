@@ -19,7 +19,7 @@ public class RaritySlotsModule extends Module {
     private final BooleanSetting enchanted = register(new BooleanSetting("Enchanted Items", "Also mark enchanted common items", true));
 
     public RaritySlotsModule() {
-        super("Rarity Slots", "Colored slot background under rare and enchanted items", Category.VISUALS, false);
+        super("Rarity Slots", "Slot color by item rarity", Category.VISUALS, false);
         INSTANCE = this;
     }
 

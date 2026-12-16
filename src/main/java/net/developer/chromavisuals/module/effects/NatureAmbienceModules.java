@@ -38,7 +38,7 @@ public final class NatureAmbienceModules {
         private final Random random = new Random();
 
         public FirefliesModule() {
-            super("Fireflies", "Glowing fireflies over grass and flowers at night", Category.EFFECTS, false);
+            super("Fireflies", "Fireflies over grass at night", Category.EFFECTS, false);
         }
 
         @Override
@@ -80,7 +80,7 @@ public final class NatureAmbienceModules {
         private final Random random = new Random();
 
         public FallingLeavesModule() {
-            super("Falling Leaves", "Leaves gently fall from the trees around you", Category.EFFECTS, false);
+            super("Falling Leaves", "Leaves falling from trees", Category.EFFECTS, false);
         }
 
         @Override
@@ -126,7 +126,7 @@ public final class NatureAmbienceModules {
         private int ticks;
 
         public ProjectileTrailsModule() {
-            super("Projectile Trails", "A trail behind your arrows, tridents, snowballs and pearls", Category.EFFECTS, false);
+            super("Projectile Trails", "Trails behind arrows and pearls", Category.EFFECTS, false);
         }
 
         @Override

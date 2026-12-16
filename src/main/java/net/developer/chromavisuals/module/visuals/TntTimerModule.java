@@ -26,7 +26,7 @@ public class TntTimerModule extends Module {
     private final double[] proj = new double[3];
 
     public TntTimerModule() {
-        super("TNT Timer", "Seconds until explosion above lit TNT", Category.VISUALS, false);
+        super("TNT Timer", "Countdown above lit TNT", Category.VISUALS, false);
     }
 
     @Override

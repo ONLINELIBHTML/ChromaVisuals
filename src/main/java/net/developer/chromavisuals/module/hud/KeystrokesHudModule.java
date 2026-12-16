@@ -34,7 +34,7 @@ public class KeystrokesHudModule extends Module implements HudDraggable {
     private long lastNanos = 0L;
 
     public KeystrokesHudModule() {
-        super("Keystrokes", "WASD, SPACE, SHIFT, CTRL, LMB/RMB and CPS", Category.HUD, false);
+        super("Keystrokes", "Pressed keys and CPS", Category.HUD, false);
     }
 
     @Override

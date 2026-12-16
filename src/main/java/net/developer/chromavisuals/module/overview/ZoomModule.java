@@ -22,7 +22,7 @@ public class ZoomModule extends Module {
     private Integer originalFov;
 
     public ZoomModule() {
-        super("Zoom", "Zoom in while the key is held (C)", Category.OVERVIEW, true);
+        super("Zoom", "Zoom in while holding C", Category.OVERVIEW, true);
     }
 
     @Override

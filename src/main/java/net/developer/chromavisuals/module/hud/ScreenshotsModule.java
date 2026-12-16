@@ -58,7 +58,7 @@ public class ScreenshotsModule extends Module {
     private long deleteArmed;
 
     public ScreenshotsModule() {
-        super("Screenshots+", "After F2: a preview with copy (Alt+C), open folder (Alt+O) and delete (Alt+D)",
+        super("Screenshots+", "Preview after F2: copy, open, delete",
                 Category.MEDIA, true);
     }
 

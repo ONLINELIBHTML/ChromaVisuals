@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 public class SpawnDistanceModule extends AssistModule {
 
     public SpawnDistanceModule() {
-        super("Distance to Spawn", "Distance to the world spawn point", false);
+        super("Distance to Spawn", "Distance to world spawn", false);
     }
 
     @Override

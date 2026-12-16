@@ -59,7 +59,7 @@ public class DamageDirectionModule extends Module {
     private float lastHealth = -1;
 
     public DamageDirectionModule() {
-        super("Damage Direction", "A red arc around the crosshair shows where a hit came from", Category.HUD, false);
+        super("Damage Direction", "Shows where a hit came from", Category.HUD, false);
         INSTANCE = this;
     }
 

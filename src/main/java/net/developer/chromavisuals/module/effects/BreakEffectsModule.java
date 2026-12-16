@@ -23,7 +23,7 @@ public class BreakEffectsModule extends Module {
     private final Random random = new Random();
 
     public BreakEffectsModule() {
-        super("Break Effects", "A small burst of particles when you break a block", Category.EFFECTS, false);
+        super("Break Effects", "Particles when breaking blocks", Category.EFFECTS, false);
         ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
             if (this.isEnabled()) {
                 this.burst(pos);

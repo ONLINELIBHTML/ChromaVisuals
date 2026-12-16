@@ -16,7 +16,7 @@ public class CopyCoordinatesModule extends Module {
             new String[]{"X Y Z", "X, Y, Z", "X: Y: Z: (with dimension)"}, 0));
 
     public CopyCoordinatesModule() {
-        super("Copy Coordinates", "Bind a key: it copies your coordinates to the clipboard", Category.WORLD, false);
+        super("Copy Coordinates", "Key to copy your coordinates", Category.WORLD, false);
     }
 
     @Override

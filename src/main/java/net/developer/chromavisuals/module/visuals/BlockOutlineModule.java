@@ -40,7 +40,7 @@ public class BlockOutlineModule extends Module {
     private long lastNanos;
 
     public BlockOutlineModule() {
-        super("Block Outline", "A custom outline for the block you look at: color, rainbow, thickness and fill",
+        super("Block Outline", "Custom outline of the aimed block",
                 Category.VISUALS, false);
         INSTANCE = this;
         LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register(this::onOutline);

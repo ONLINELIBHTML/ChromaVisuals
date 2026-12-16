@@ -42,7 +42,7 @@ public class CustomSkyModule extends Module {
     private int starSeedCount = -1;
 
     public CustomSkyModule() {
-        super("Custom Sky", "Your own sky: color, sunset, northern lights and twinkling stars", Category.VISUALS, false);
+        super("Custom Sky", "Custom sky, sunsets and auroras", Category.VISUALS, false);
         INSTANCE = this;
         WorldDraw.addSky(this::renderWorld);
     }

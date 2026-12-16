@@ -64,7 +64,7 @@ public final class ExtraInfoModules {
                 "New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous"};
 
         public MoonPhaseModule() {
-            super("Moon Phase", "Current moon phase (affects slime spawns and mob spawning light)", false);
+            super("Moon Phase", "Current moon phase", false);
         }
 
         @Override
@@ -82,7 +82,7 @@ public final class ExtraInfoModules {
 
     public static final class EntityCountModule extends AssistModule {
         public EntityCountModule() {
-            super("Entity Count", "How many entities are currently loaded around you", Category.PERFORMANCE, false);
+            super("Entity Count", "Loaded entities around you", Category.PERFORMANCE, false);
         }
 
         @Override
@@ -116,7 +116,7 @@ public final class ExtraInfoModules {
 
     public static final class ServerModule extends AssistModule {
         public ServerModule() {
-            super("Server", "Address of the server you are connected to", false);
+            super("Server", "Server address", false);
         }
 
         @Override
@@ -173,7 +173,7 @@ public final class ExtraInfoModules {
         private static final String[] NAMES = {"Head", "Chest", "Legs", "Feet"};
 
         public ArmorDurabilityModule() {
-            super("Armor Durability", "Remaining durability of each armor piece, in percent", Category.ITEMS, false);
+            super("Armor Durability", "Durability of each armor piece", Category.ITEMS, false);
         }
 
         @Override
@@ -200,7 +200,7 @@ public final class ExtraInfoModules {
 
     public static final class PotionEffectsModule extends AssistModule {
         public PotionEffectsModule() {
-            super("Potion Effects", "Active potion effects with the time left", Category.EFFECTS, false);
+            super("Potion Effects", "Active effects with time left", Category.EFFECTS, false);
         }
 
         @Override
@@ -238,7 +238,7 @@ public final class ExtraInfoModules {
         private final BooleanSetting hideZero = register(new BooleanSetting("Hide Zero", "Hide items you do not have", false));
 
         public ItemCountersModule() {
-            super("Item Counters", "How many totems, pearls, golden apples and other key items you carry", Category.ITEMS, false);
+            super("Item Counters", "Totems, pearls, gapples you carry", Category.ITEMS, false);
         }
 
         private static int count(LocalPlayer player, Item... items) {
@@ -287,7 +287,7 @@ public final class ExtraInfoModules {
                 "Max Players", "How many players to list", 1, 12, 1, 5, ""));
 
         public NearbyPlayersModule() {
-            super("Nearby Players", "List of players around you with distance and health", Category.ENTITIES, false);
+            super("Nearby Players", "Nearby players: distance and health", Category.ENTITIES, false);
         }
 
         @Override

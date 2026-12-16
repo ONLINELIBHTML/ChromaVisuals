@@ -44,7 +44,7 @@ public class MusicWidgetModule extends Module implements HudDraggable {
     private static final boolean WINDOWS = MediaSession.WINDOWS;
 
     public final ModeSetting source = register(new ModeSetting(
-            "Source", "Where to get the track from. \"Other players\" auto-detects any supported player", SOURCES, 4));
+            "Source", "Which app to show the track from", SOURCES, 4));
     public final ColorSetting color = register(new ColorSetting(
             "Text Color", "Track title color", 255, 255, 255, 255).hud());
 
@@ -63,7 +63,7 @@ public class MusicWidgetModule extends Module implements HudDraggable {
     private ScheduledExecutorService poller;
 
     public MusicWidgetModule() {
-        super("Music Widget", "Current track in a screen corner (drag it in the chat). Windows only",
+        super("Music Widget", "Now playing in a screen corner",
                 Category.HUD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);

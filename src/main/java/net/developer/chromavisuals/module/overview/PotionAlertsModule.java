@@ -28,7 +28,7 @@ public class PotionAlertsModule extends Module {
     private final Set<Holder<MobEffect>> warned = new HashSet<>();
 
     public PotionAlertsModule() {
-        super("Potion Alerts", "Warns you when a potion effect is about to run out", Category.OVERVIEW, false);
+        super("Potion Alerts", "Warns when an effect is about to end", Category.OVERVIEW, false);
     }
 
     @Override

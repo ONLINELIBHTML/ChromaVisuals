@@ -59,7 +59,7 @@ public class NotificationsModule extends Module {
     private int joinGrace;
 
     public NotificationsModule() {
-        super("Notifications", "Neat pop-up notifications: low health, hunger, full inventory, players, night",
+        super("Notifications", "Pop-up alerts: health, hunger, players",
                 Category.HUD, true);
         INSTANCE = this;
     }

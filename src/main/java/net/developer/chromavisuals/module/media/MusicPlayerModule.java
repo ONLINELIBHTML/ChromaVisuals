@@ -26,7 +26,7 @@ public class MusicPlayerModule extends Module {
             "Stop the music when this function is turned off", true));
 
     public MusicPlayerModule() {
-        super("Music Player", "Built-in music player with a library, search, favorites and internet radio. Press M to open",
+        super("Music Player", "Music player with online search (M)",
                 Category.MEDIA, true);
     }
 

@@ -17,7 +17,7 @@ public class ServerTpsModule extends AssistModule {
     private Object world;
 
     public ServerTpsModule() {
-        super("Server TPS", "Rough server speed: 20 is normal, lower means the server lags", Category.PERFORMANCE, false);
+        super("Server TPS", "Server speed (20 is normal)", Category.PERFORMANCE, false);
     }
 
     @Override

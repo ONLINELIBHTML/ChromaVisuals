@@ -49,7 +49,7 @@ public final class QolPackModules {
         private Button button;
 
         public ReconnectButtonModule() {
-            super("Reconnect Button", "A Reconnect button on the disconnect screen", Category.OVERVIEW, true);
+            super("Reconnect Button", "Reconnect button after a kick", Category.OVERVIEW, true);
             ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
                 ServerData server = mc.getCurrentServer();
                 if (server != null && !server.isRealm()) {
@@ -106,7 +106,7 @@ public final class QolPackModules {
         private final NumberSetting size = register(new NumberSetting("Lines", "How many chat messages to keep", 100, 2000, 50, 500, ""));
 
         public ChatHistoryModule() {
-            super("Chat History+", "Keeps more chat messages so you can scroll further back", Category.OVERVIEW, false);
+            super("Chat History+", "Longer chat history", Category.OVERVIEW, false);
             instance = this;
         }
 
@@ -131,7 +131,7 @@ public final class QolPackModules {
         private String[] customParts = new String[0];
 
         public SoundFiltersModule() {
-            super("Sound Filters", "Mute annoying sounds like explosions, portals or villagers", Category.OVERVIEW, false);
+            super("Sound Filters", "Mute annoying sounds", Category.OVERVIEW, false);
             instance = this;
         }
 
@@ -197,7 +197,7 @@ public final class QolPackModules {
         private double lastMouseY;
 
         public AfkFpsModule() {
-            super("AFK FPS Limit", "Lowers FPS while you are AFK so your PC stays cool", Category.PERFORMANCE, false);
+            super("AFK FPS Limit", "Lower FPS while AFK", Category.PERFORMANCE, false);
             instance = this;
         }
 
@@ -237,7 +237,7 @@ public final class QolPackModules {
         private static SkipFrontViewModule instance;
 
         public SkipFrontViewModule() {
-            super("Skip Front View", "F5 switches only between first person and the back view", Category.OVERVIEW, false);
+            super("Skip Front View", "F5 skips the front view", Category.OVERVIEW, false);
             instance = this;
         }
 
@@ -252,7 +252,7 @@ public final class QolPackModules {
         private float gain = 1f;
 
         public MuteUnfocusedModule() {
-            super("Mute When Unfocused", "Mutes or lowers game sound while you are in another window", Category.OVERVIEW, false);
+            super("Mute When Unfocused", "Quieter game in other windows", Category.OVERVIEW, false);
         }
 
         @Override
@@ -284,7 +284,7 @@ public final class QolPackModules {
         private int[] saved;
 
         public BorderlessWindowModule() {
-            super("Borderless Window", "Fills the screen with a window without borders for instant Alt+Tab", Category.PERFORMANCE, false);
+            super("Borderless Window", "Borderless fullscreen", Category.PERFORMANCE, false);
         }
 
         @Override
@@ -345,7 +345,7 @@ public final class QolPackModules {
     /** Открывает чат с вашими координатами: осталось нажать Enter. */
     public static final class ShareCoordinatesModule extends Module {
         public ShareCoordinatesModule() {
-            super("Share Coordinates", "Bind a key: opens chat with your coordinates typed in, just press Enter", Category.WORLD, false);
+            super("Share Coordinates", "Key: your coordinates to chat", Category.WORLD, false);
         }
 
         @Override
@@ -368,7 +368,7 @@ public final class QolPackModules {
         private int timer;
 
         public TrackToastModule() {
-            super("Track Change Toast", "A notification with the song name when the track changes", Category.MEDIA, false);
+            super("Track Change Toast", "Toast when the song changes", Category.MEDIA, false);
         }
 
         @Override
@@ -445,19 +445,19 @@ public final class QolPackModules {
 
     public static final class PlayPauseModule extends MediaKeyModule {
         public PlayPauseModule() {
-            super("Play/Pause", "Bind a key: pauses or resumes music on your computer (Windows)", 0xB3);
+            super("Play/Pause", "Key: play or pause music", 0xB3);
         }
     }
 
     public static final class NextTrackModule extends MediaKeyModule {
         public NextTrackModule() {
-            super("Next Track", "Bind a key: skips to the next song on your computer (Windows)", 0xB0);
+            super("Next Track", "Key: next song", 0xB0);
         }
     }
 
     public static final class PreviousTrackModule extends MediaKeyModule {
         public PreviousTrackModule() {
-            super("Previous Track", "Bind a key: goes back to the previous song on your computer (Windows)", 0xB1);
+            super("Previous Track", "Key: previous song", 0xB1);
         }
     }
 }

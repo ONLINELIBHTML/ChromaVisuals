@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class RegionCoordinatesModule extends AssistModule {
 
     public RegionCoordinatesModule() {
-        super("Region Coordinates", "Shows the .mca region coordinates", false);
+        super("Region Coordinates", "Region file coordinates (.mca)", false);
     }
 
     @Override

@@ -31,7 +31,7 @@ public final class InfoPackModules {
     /** Температура биома и что здесь падает с неба. */
     public static final class ClimateModule extends AssistModule {
         public ClimateModule() {
-            super("Climate", "Biome temperature and whether rain or snow falls here", false);
+            super("Climate", "Temperature and rain or snow", false);
         }
 
         @Override
@@ -54,7 +54,7 @@ public final class InfoPackModules {
     /** Очки брони, твёрдость и сколько урона гасит броня. */
     public static final class ArmorStatsModule extends AssistModule {
         public ArmorStatsModule() {
-            super("Armor Stats", "Armor points, toughness and how much damage your armor blocks", Category.PVP, false);
+            super("Armor Stats", "Armor, toughness and protection", Category.PVP, false);
         }
 
         @Override
@@ -76,7 +76,7 @@ public final class InfoPackModules {
     /** Урон и скорость атаки предмета в руке. */
     public static final class AttackDamageModule extends AssistModule {
         public AttackDamageModule() {
-            super("Attack Damage", "Damage and attack speed of what you hold, crit damage too", Category.PVP, false);
+            super("Attack Damage", "Damage and speed of your weapon", Category.PVP, false);
         }
 
         @Override
@@ -94,7 +94,7 @@ public final class InfoPackModules {
     /** Какие руды чаще всего встречаются на вашей высоте. */
     public static final class OreLevelsModule extends AssistModule {
         public OreLevelsModule() {
-            super("Ore Levels", "Which ores are most common at your height (overworld)", false);
+            super("Ore Levels", "Best ores at your height", false);
         }
 
         @Override
@@ -131,7 +131,7 @@ public final class InfoPackModules {
     /** Сколько времени ломать блок под прицелом тем, что в руке. */
     public static final class MiningTimeModule extends AssistModule {
         public MiningTimeModule() {
-            super("Mining Time", "How long it takes to break the block you look at with what you hold", false);
+            super("Mining Time", "Time to break the aimed block", false);
         }
 
         @Override
@@ -176,7 +176,7 @@ public final class InfoPackModules {
         private long worstReset;
 
         public FrameTimeModule() {
-            super("Frame Time", "Milliseconds per frame: average and the worst frame in the last second", Category.PERFORMANCE, false);
+            super("Frame Time", "Milliseconds per frame", Category.PERFORMANCE, false);
         }
 
         @Override
@@ -200,7 +200,7 @@ public final class InfoPackModules {
     /** Слизневый чанк (только в одиночной игре: нужен сид мира). */
     public static final class SlimeChunkModule extends AssistModule {
         public SlimeChunkModule() {
-            super("Slime Chunk", "Whether you stand in a slime chunk (singleplayer only, needs the world seed)", false);
+            super("Slime Chunk", "Are you in a slime chunk", false);
         }
 
         @Override
@@ -220,7 +220,7 @@ public final class InfoPackModules {
     /** Сколько всего таких же предметов, как в руке, у вас в инвентаре. */
     public static final class HeldTotalModule extends AssistModule {
         public HeldTotalModule() {
-            super("Held Item Total", "How many of the item in your hand you have in the whole inventory", false);
+            super("Held Item Total", "Total of the held item", false);
         }
 
         @Override
@@ -244,7 +244,7 @@ public final class InfoPackModules {
     /** Сколько дней до полнолуния. */
     public static final class FullMoonModule extends AssistModule {
         public FullMoonModule() {
-            super("Full Moon In", "Days until the next full moon (more slimes in swamps)", false);
+            super("Full Moon In", "Days until full moon", false);
         }
 
         @Override
@@ -262,7 +262,7 @@ public final class InfoPackModules {
     /** Можно ли сейчас лечь спать. */
     public static final class SleepStatusModule extends AssistModule {
         public SleepStatusModule() {
-            super("Sleep Status", "Whether you can sleep now or how long until you can", false);
+            super("Sleep Status", "Can you sleep now", false);
         }
 
         @Override
@@ -285,7 +285,7 @@ public final class InfoPackModules {
         private int placed;
 
         public PlacedBlocksModule() {
-            super("Placed Blocks", "How many blocks you placed since turning it on", Category.BUILD, false);
+            super("Placed Blocks", "Blocks you placed", Category.BUILD, false);
             PlaceTracker.listen((pos, block) -> {
                 if (this.isEnabled()) {
                     this.placed++;
@@ -307,7 +307,7 @@ public final class InfoPackModules {
     /** Предупреждение у потолка и дна мира. */
     public static final class BuildLimitModule extends AssistModule {
         public BuildLimitModule() {
-            super("Build Limit", "Shows how close you are to the top or bottom of the world when it gets near", Category.BUILD, false);
+            super("Build Limit", "Warns near the height limit", Category.BUILD, false);
         }
 
         @Override
@@ -338,7 +338,7 @@ public final class InfoPackModules {
         private long shownAt;
 
         public LastHitModule() {
-            super("Last Hit Damage", "How much health your last hit took from the target", Category.PVP, false);
+            super("Last Hit Damage", "Damage of your last hit", Category.PVP, false);
             CombatTracker.onHit((t, crit) -> {
                 this.target = t;
                 this.before = t.getHealth() + t.getAbsorptionAmount();
@@ -373,7 +373,7 @@ public final class InfoPackModules {
         public static volatile long lastTimePacket;
 
         public ServerLagModule() {
-            super("Server Lag", "Warns when the server stops responding and shows for how long", Category.PERFORMANCE, false);
+            super("Server Lag", "Warns when the server freezes", Category.PERFORMANCE, false);
         }
 
         @Override
@@ -395,7 +395,7 @@ public final class InfoPackModules {
     /** Расстояние до границы мира, когда она близко. */
     public static final class WorldBorderModule extends AssistModule {
         public WorldBorderModule() {
-            super("World Border", "Distance to the world border when it is closer than 500 blocks", false);
+            super("World Border", "Distance to the world border", false);
         }
 
         @Override

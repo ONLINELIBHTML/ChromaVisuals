@@ -20,7 +20,7 @@ public class CaveDustModule extends Module {
     private final Random random = new Random();
 
     public CaveDustModule() {
-        super("Cave Dust", "Slowly floating dust in caves and dark rooms", Category.EFFECTS, false);
+        super("Cave Dust", "Floating dust in caves", Category.EFFECTS, false);
     }
 
     @Override

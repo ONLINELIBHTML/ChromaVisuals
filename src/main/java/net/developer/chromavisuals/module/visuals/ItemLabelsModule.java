@@ -32,7 +32,7 @@ public class ItemLabelsModule extends Module {
     private final double[] proj = new double[3];
 
     public ItemLabelsModule() {
-        super("Item Labels", "Shows the name and count above dropped items", Category.VISUALS, false);
+        super("Item Labels", "Names above dropped items", Category.VISUALS, false);
     }
 
     @Override

@@ -49,7 +49,7 @@ public class WaypointModule extends Module {
     public final NumberSetting maxRenderDistance = register(new NumberSetting("Render Distance", "Points farther than this are not drawn (0 means no limit)", 0, 5000, 50, 0, " bl."));
 
     public WaypointModule() {
-        super("Waypoints", "Waypoints with a beam, name and distance", Category.WORLD, true);
+        super("Waypoints", "Waypoints with beams", Category.WORLD, true);
     }
 
     @Override

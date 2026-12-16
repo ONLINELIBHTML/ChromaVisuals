@@ -48,7 +48,7 @@ public class PlayerBarsModule extends Module {
             "Include Mobs", "Also show bars over mobs", false));
 
     public PlayerBarsModule() {
-        super("Player Bars", "Health, absorption and armor bars above other players (hunger is not sent by servers)",
+        super("Player Bars", "Health bars above players",
                 Category.HUD, false);
     }
 

@@ -30,7 +30,7 @@ public final class AuraModule extends Module {
     private float angle;
 
     public AuraModule() {
-        super("Aura", "Cosmetic particle aura around your character: ring, halo, spiral, orbit or wings", Category.EFFECTS, false);
+        super("Aura", "Particle aura around you", Category.EFFECTS, false);
     }
 
     @Override

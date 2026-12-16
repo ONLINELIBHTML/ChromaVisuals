@@ -13,7 +13,7 @@ public class BloomModule extends Module {
     private final NumberSetting strength = register(new NumberSetting("Strength", "How strong the glow is", 1, 5, 1, 2, ""));
 
     public BloomModule() {
-        super("Bloom", "Bright things like the sun, lava and torches softly glow", Category.EFFECTS, false);
+        super("Bloom", "Soft glow on bright things", Category.EFFECTS, false);
         INSTANCE = this;
     }
 

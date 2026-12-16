@@ -14,7 +14,7 @@ public class ScoreboardTweaksModule extends Module {
     private final NumberSetting scale = register(new NumberSetting("Scale", "Size of the sidebar", 0.4f, 1.5f, 0.05f, 0.8f, "x"));
 
     public ScoreboardTweaksModule() {
-        super("Scoreboard Tweaks", "Make the server sidebar smaller or hide it", Category.HUD, false);
+        super("Scoreboard Tweaks", "Shrink or hide the server sidebar", Category.HUD, false);
         INSTANCE = this;
     }
 

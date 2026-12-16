@@ -21,7 +21,7 @@ public class JumpEffectModule extends Module {
     private double lastY;
 
     public JumpEffectModule() {
-        super("Jump Effect", "Particles under your feet when jumping", Category.EFFECTS, false);
+        super("Jump Effect", "Particles when you jump", Category.EFFECTS, false);
     }
 
     @Override

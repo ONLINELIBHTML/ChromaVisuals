@@ -16,7 +16,7 @@ public class WindowTitleModule extends Module {
             "Minecraft {version} - {place}", "Minecraft {version} - {place}", 120));
 
     public WindowTitleModule() {
-        super("Window Title", "Your own game window title with the world or server name", Category.OVERVIEW, false);
+        super("Window Title", "Custom game window title", Category.OVERVIEW, false);
         INSTANCE = this;
     }
 
@@ -43,7 +43,7 @@ public class WindowTitleModule extends Module {
         } else if (server != null) {
             place = StreamerModeModule.hideServer() ? "Multiplayer" : server.name;
         }
-        String player = mc.getUser().getName();
+        String player = StreamerModeModule.hideName() ? StreamerModeModule.fakeName() : mc.getUser().getName();
         return m.format.get()
                 .replace("{version}", SharedConstants.getCurrentVersion().name())
                 .replace("{place}", place)

@@ -53,9 +53,7 @@ public class OptimizationModule extends Module {
     private static final int POTATO = 4;
 
     public final ModeSetting mode = register(new ModeSetting(
-            "Mode", "Balanced: mild savings. Performance: strong savings. Maximum FPS: every costly setting is turned down. "
-            + "Adaptive: adjusts render distance automatically to hold the target FPS. "
-            + "Potato: the absolute minimum for very weak PCs",
+            "Mode", "How strong: Balanced, Performance, Maximum FPS, Adaptive (holds target FPS) or Potato",
             new String[]{"Balanced", "Performance", "Maximum FPS", "Adaptive", "Potato"}, 1, i -> this.updateVisibility()));
     public final NumberSetting targetFps = register(new NumberSetting(
             "Target FPS", "Adaptive mode tries to keep the frame rate around this value", 30, 240, 5, 60, " fps"));
@@ -63,20 +61,17 @@ public class OptimizationModule extends Module {
             "Min Render Distance", "Adaptive mode never goes below this render distance", 2, 16, 1, 6, " chunks"));
 
     public final NumberSetting entityDistance = register(new NumberSetting(
-            "Entity Distance", "Mobs, items and other entities farther than this are not drawn (not available in game settings). "
-            + "Maximum = no limit", 16, 160, 8, 96, " blocks"));
+            "Entity Distance", "Entities farther than this are not drawn. Max = no limit", 16, 160, 8, 96, " blocks"));
     public final BooleanSetting alwaysPlayers = register(new BooleanSetting(
             "Always Show Players", "Players are drawn at any distance, ignoring Entity Distance", true));
     public final NumberSetting blockEntityDistance = register(new NumberSetting(
-            "Block Entity Distance", "Chests, signs, banners, heads, beds and similar are not drawn farther than this. "
-            + "Maximum = no limit", 16, 160, 8, 64, " blocks"));
+            "Block Entity Distance", "Chests, signs, heads and beds farther than this are not drawn. Max = no limit", 16, 160, 8, 64, " blocks"));
     public final NumberSetting particleDensity = register(new NumberSetting(
             "Particle Density", "Share of particles that are created at all (100% = all)", 5, 100, 5, 100, "%"));
     public final NumberSetting particleDistance = register(new NumberSetting(
             "Particle Distance", "Particles farther than this are not created. Maximum = no limit", 8, 64, 4, 64, " blocks"));
     public final NumberSetting unfocusedFps = register(new NumberSetting(
-            "Background FPS", "Frame rate limit while the game window is not focused (saves CPU/GPU for other apps). "
-            + "Maximum = no limit", 5, 120, 5, 20, " fps"));
+            "Background FPS", "FPS limit while the game is in the background. Max = no limit", 5, 120, 5, 20, " fps"));
     public final BooleanSetting sodium = register(new BooleanSetting(
             "Sodium Integration", sodiumDescription(), true));
 
@@ -93,9 +88,7 @@ public class OptimizationModule extends Module {
     private static boolean recovered;
 
     public OptimizationModule() {
-        super("Optimization", "Makes the game playable on weak PCs: lowers costly settings, limits entity, block entity "
-                + "and particle rendering beyond what game settings allow, and tunes Sodium / Sodium Extra if installed. "
-                + "Your own settings come back when it is switched off", Category.PERFORMANCE, false);
+        super("Optimization", "More FPS on weak PCs", Category.PERFORMANCE, false);
         INSTANCE = this;
         this.updateVisibility();
     }

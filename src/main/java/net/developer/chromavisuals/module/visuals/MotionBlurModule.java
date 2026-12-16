@@ -13,7 +13,7 @@ public class MotionBlurModule extends Module {
     private final NumberSetting strength = register(new NumberSetting("Strength", "How much the picture blurs in motion", 1, 5, 1, 2, ""));
 
     public MotionBlurModule() {
-        super("Motion Blur", "Blurs the world when you turn or move the camera, like in films", Category.EFFECTS, false);
+        super("Motion Blur", "Blur when moving the camera", Category.EFFECTS, false);
         INSTANCE = this;
     }
 

@@ -23,7 +23,7 @@ public class BowChargeModule extends Module {
     private final BooleanSetting arrows = register(new BooleanSetting("Arrow Count", "Show how many arrows you have while holding a bow", true));
 
     public BowChargeModule() {
-        super("Bow Charge", "A charge arc around the crosshair for bows, crossbows and tridents", Category.HUD, false);
+        super("Bow Charge", "Bow charge arc around the crosshair", Category.HUD, false);
     }
 
     @Override

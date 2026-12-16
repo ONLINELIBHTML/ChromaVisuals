@@ -115,7 +115,7 @@ public class WinterModule extends Module {
     private int ticks;
 
     public WinterModule() {
-        super("Winter", "Snowfall, a snow cover that fades in, and shoe-shaped footprints in it (client-side only)",
+        super("Winter", "Snowfall, snow cover and footprints",
                 Category.EFFECTS, false);
         INSTANCE = this;
     }

@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 public class HotbarDurabilityModule extends Module {
 
     public HotbarDurabilityModule() {
-        super("Hotbar Durability", "Durability percent above tools in your hotbar", Category.HUD, false);
+        super("Hotbar Durability", "Durability % above hotbar tools", Category.HUD, false);
     }
 
     @Override

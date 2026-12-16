@@ -26,7 +26,7 @@ public final class HudPack2Modules {
         private final BooleanSetting onlyAction = register(new BooleanSetting("Only When Active", "Show only while sprinting, sneaking, swimming or flying", false));
 
         public PaperDollModule() {
-            super("Paper Doll", "A small model of your character on the screen");
+            super("Paper Doll", "Your character model on screen");
         }
 
         @Override
@@ -77,7 +77,7 @@ public final class HudPack2Modules {
         private final BooleanSetting rainbow = register(new BooleanSetting("Rainbow", "Animated rainbow color", false));
 
         public CustomTextModule() {
-            super("Custom Text", "Your own text on the screen: a name, stream title or a reminder");
+            super("Custom Text", "Your own text on the screen");
         }
 
         @Override
@@ -125,7 +125,7 @@ public final class HudPack2Modules {
         private long lastSample;
 
         public PingGraphModule() {
-            super("Ping Graph", "A graph of your ping over the last minute, spikes are easy to see");
+            super("Ping Graph", "Ping graph for the last minute");
         }
 
         @Override

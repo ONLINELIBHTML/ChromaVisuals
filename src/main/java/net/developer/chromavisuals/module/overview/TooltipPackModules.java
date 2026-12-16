@@ -44,7 +44,7 @@ public final class TooltipPackModules {
     /** Сколько предметов переплавит это топливо. */
     public static final class FuelInfoModule extends TooltipModule {
         public FuelInfoModule() {
-            super("Fuel Info", "Furnace fuel: how many items one piece smelts");
+            super("Fuel Info", "Tooltip: how many items a fuel smelts");
         }
 
         @Override
@@ -65,7 +65,7 @@ public final class TooltipPackModules {
     /** Шанс поднять уровень компостера. */
     public static final class CompostInfoModule extends TooltipModule {
         public CompostInfoModule() {
-            super("Compost Info", "Chance that the item raises the composter level");
+            super("Compost Info", "Tooltip: composter chance");
         }
 
         @Override
@@ -80,7 +80,7 @@ public final class TooltipPackModules {
     /** Сколько таких предметов у вас всего. */
     public static final class InventoryTotalModule extends TooltipModule {
         public InventoryTotalModule() {
-            super("Inventory Total", "How many of this item you have in your whole inventory");
+            super("Inventory Total", "Tooltip: how many you have in total");
         }
 
         @Override
@@ -105,7 +105,7 @@ public final class TooltipPackModules {
     /** До скольких штук складывается предмет. */
     public static final class StackSizeModule extends TooltipModule {
         public StackSizeModule() {
-            super("Stack Size", "How many of this item fit in one slot");
+            super("Stack Size", "Tooltip: max stack size");
         }
 
         @Override

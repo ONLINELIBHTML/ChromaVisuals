@@ -21,7 +21,7 @@ public class InventoryHudModule extends Module implements HudDraggable {
     private final NumberSetting y = register(new NumberSetting("Y", "Vertical position", -1, 4000, 1, -1, " px"));
 
     public InventoryHudModule() {
-        super("Inventory HUD", "Your main inventory shown on screen", Category.HUD, false);
+        super("Inventory HUD", "Your inventory on the screen", Category.HUD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

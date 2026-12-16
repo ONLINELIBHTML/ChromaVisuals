@@ -19,7 +19,7 @@ public class BedWaypointModule extends Module {
     private boolean wasSleeping;
 
     public BedWaypointModule() {
-        super("Bed Waypoint", "Puts a \"Bed\" waypoint on the bed you last slept in", Category.WORLD, false);
+        super("Bed Waypoint", "Waypoint at your bed", Category.WORLD, false);
     }
 
     @Override

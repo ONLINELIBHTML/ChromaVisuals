@@ -26,7 +26,7 @@ public class AttackCooldownModule extends Module implements HudDraggable {
     private final ColorSetting color = register(new ColorSetting("Color", "Color of the filled part", 216, 180, 254, 255).hud());
 
     public AttackCooldownModule() {
-        super("Attack Cooldown", "Attack strength recharge bar (drag it with the mouse in open chat)", Category.PVP, true);
+        super("Attack Cooldown", "Attack recharge bar", Category.PVP, true);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

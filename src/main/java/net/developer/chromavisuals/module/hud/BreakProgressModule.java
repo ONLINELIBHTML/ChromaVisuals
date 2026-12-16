@@ -18,7 +18,7 @@ public class BreakProgressModule extends Module {
     private final BooleanSetting percent = register(new BooleanSetting("Percent", "Progress in percent", true));
 
     public BreakProgressModule() {
-        super("Break Progress", "Shows how far along you are breaking a block", Category.HUD, false);
+        super("Break Progress", "Block breaking progress", Category.HUD, false);
     }
 
     @Override

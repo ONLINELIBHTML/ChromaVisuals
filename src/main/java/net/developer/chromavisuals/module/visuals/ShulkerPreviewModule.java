@@ -28,13 +28,13 @@ public class ShulkerPreviewModule extends Module {
     private static final int TITLE = 14;
 
     public ShulkerPreviewModule() {
-        super("Shulker Preview", "Hover a shulker box in any inventory to see everything inside it. Hold Ctrl to freeze it and hover the items inside",
+        super("Shulker Preview", "See shulker contents on hover",
                 Category.VISUALS, false);
         INSTANCE = this;
     }
 
     private final net.developer.chromavisuals.api.module.ModeSetting lockKey = register(new net.developer.chromavisuals.api.module.ModeSetting(
-            "Lock Key", "Hold this key to freeze the preview and hover items inside it to see their tooltips",
+            "Lock Key", "Hold to freeze the preview and hover the items inside",
             new String[]{"Ctrl", "Alt", "Shift"}, 0));
 
     /** Закреплённое превью: шалкер, его содержимое и место на экране. */

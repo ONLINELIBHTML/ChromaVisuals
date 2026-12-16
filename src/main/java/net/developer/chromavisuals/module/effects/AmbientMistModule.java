@@ -69,7 +69,7 @@ public class AmbientMistModule extends Module {
     private long lastNanos;
 
     public AmbientMistModule() {
-        super("Ambient Mist", "Glowing square halos, diamonds or soft lights floating around you (or classic mist particles)",
+        super("Ambient Mist", "Glowing halos floating around you",
                 Category.EFFECTS, false);
         WorldDraw.add(this::render);
     }

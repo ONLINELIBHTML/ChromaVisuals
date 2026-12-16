@@ -16,7 +16,7 @@ public class ChatFilterModule extends Module {
     private final BooleanSetting serverOnly = register(new BooleanSetting("Server Messages Only", "Only filter server announcements, not player chat", false));
 
     public ChatFilterModule() {
-        super("Chat Filter", "Hides chat messages that contain words from your list", Category.OVERVIEW, false);
+        super("Chat Filter", "Hides messages with words from your list", Category.OVERVIEW, false);
         INSTANCE = this;
     }
 

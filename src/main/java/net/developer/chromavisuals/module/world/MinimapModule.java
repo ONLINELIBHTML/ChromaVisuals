@@ -52,7 +52,7 @@ public class MinimapModule extends Module implements HudDraggable {
     private float shownZoom;
 
     public MinimapModule() {
-        super("Minimap", "A small map of the area around you with your waypoints", Category.WORLD, false);
+        super("Minimap", "Map of the area around you", Category.WORLD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

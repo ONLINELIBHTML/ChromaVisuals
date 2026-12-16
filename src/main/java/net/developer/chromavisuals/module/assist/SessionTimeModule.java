@@ -10,7 +10,7 @@ public class SessionTimeModule extends AssistModule {
     }
 
     public SessionTimeModule() {
-        super("Session Time", "How long the world has been open since you joined", false);
+        super("Session Time", "Time since you joined", false);
     }
 
     @Override

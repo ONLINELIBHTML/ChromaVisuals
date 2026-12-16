@@ -20,7 +20,7 @@ public class CpsCounterModule extends Module implements HudDraggable {
     private final ColorSetting color = register(new ColorSetting("Color", "Text Color", 216, 180, 254, 255).hud());
 
     public CpsCounterModule() {
-        super("CPS Counter", "Your clicks per second (drag it with the mouse in open chat)", Category.PVP, true);
+        super("CPS Counter", "Your clicks per second", Category.PVP, true);
         // Позиция меняется перетаскиванием в чате, поэтому в настройках она не нужна
         this.x.setVisible(false);
         this.y.setVisible(false);

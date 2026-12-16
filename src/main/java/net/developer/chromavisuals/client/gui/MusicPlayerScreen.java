@@ -7,6 +7,7 @@ import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.developer.chromavisuals.client.gui.components.Widgets;
 import net.developer.chromavisuals.media.CoverArt;
 import net.developer.chromavisuals.media.player.MusicPlayer;
+import net.developer.chromavisuals.media.player.OnlineMusic;
 import net.developer.chromavisuals.media.player.PlayerTrack;
 import net.developer.chromavisuals.media.player.RadioBrowser;
 import net.minecraft.client.Minecraft;
@@ -25,9 +26,10 @@ import java.util.Locale;
 public class MusicPlayerScreen extends MenuScreenBase {
 
     private static final int TAB_LIBRARY = 0;
-    private static final int TAB_FAVORITES = 1;
-    private static final int TAB_RADIO = 2;
-    private static final String[] TAB_NAMES = {"Library", "Favorites", "Radio"};
+    private static final int TAB_ONLINE = 1;
+    private static final int TAB_FAVORITES = 2;
+    private static final int TAB_RADIO = 3;
+    private static final String[] TAB_NAMES = {"Library", "Online", "Favorites", "Radio"};
     private static final int BAR_H = 66;
     private static final int MAX_ROWS = 1500;
 
@@ -36,9 +38,13 @@ public class MusicPlayerScreen extends MenuScreenBase {
     private static List<PlayerTrack> radioResults;
     private static String radioQuery;
     private static volatile String radioStatus = "";
+    private static List<PlayerTrack> onlineResults;
+    private static String onlineQuery;
+    private static volatile String onlineStatus = "";
+    private static boolean opened;
 
     private final Screen parent;
-    private final Widgets.Button[] tabs = new Widgets.Button[3];
+    private final Widgets.Button[] tabs = new Widgets.Button[TAB_NAMES.length];
     private TextField search;
     private List<PlayerTrack> shown = List.of();
     private List<PlayerTrack> builtFrom;
@@ -49,6 +55,13 @@ public class MusicPlayerScreen extends MenuScreenBase {
         super("Music Player");
         this.parent = parent;
         MusicPlayer.ensureLoaded();
+        if (!opened) {
+            opened = true;
+            // своей музыки нет: сразу показываем поиск в интернете
+            if (MusicPlayer.library().isEmpty()) {
+                tab = TAB_ONLINE;
+            }
+        }
     }
 
     @Override
@@ -72,9 +85,9 @@ public class MusicPlayerScreen extends MenuScreenBase {
         int y = this.winY + HEADER_H + 10;
         int w = this.winW - 28;
         int tx = x;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < TAB_NAMES.length; i++) {
             int index = i;
-            int tw = 78;
+            int tw = 66;
             this.tabs[i] = this.addFixed(new Widgets.Button(TAB_NAMES[i], Widgets.Button.NEUTRAL, () -> this.switchTab(index)),
                     tx, y, tw, 24);
             tx += tw + 6;
@@ -83,13 +96,17 @@ public class MusicPlayerScreen extends MenuScreenBase {
         this.search = new TextField("Search songs, artists, stations").maxLength(64)
                 .onChange(text -> {
                     query = text;
-                    if (tab != TAB_RADIO) {
+                    if (tab != TAB_RADIO && tab != TAB_ONLINE) {
                         this.fillList();
+                    } else if (tab == TAB_ONLINE) {
+                        this.builtTab = -1;
                     }
                 })
                 .onEnter(() -> {
                     if (tab == TAB_RADIO) {
                         this.searchRadio();
+                    } else if (tab == TAB_ONLINE) {
+                        this.searchOnline();
                     }
                 });
         this.addField(this.search, tx + 4, y, w - (tx + 4 - x) - buttonsW - 6, 24);
@@ -134,11 +151,14 @@ public class MusicPlayerScreen extends MenuScreenBase {
         if (tab == TAB_RADIO && radioResults == null) {
             this.searchRadio();
         }
+        if (tab == TAB_ONLINE && onlineResults == null) {
+            this.searchOnline();
+        }
         this.fillList();
     }
 
     private void refreshTabs() {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < TAB_NAMES.length; i++) {
             this.tabs[i].setStyle(i == tab ? Widgets.Button.PRIMARY : Widgets.Button.NEUTRAL);
         }
     }
@@ -168,6 +188,32 @@ public class MusicPlayerScreen extends MenuScreenBase {
         t.start();
     }
 
+    private void searchOnline() {
+        String q = query;
+        onlineStatus = "Searching...";
+        onlineQuery = q;
+        this.builtTab = -1;
+        Thread t = new Thread(() -> {
+            try {
+                List<PlayerTrack> found = OnlineMusic.search(q);
+                if (q.equals(onlineQuery)) {
+                    onlineResults = found;
+                    onlineStatus = found.isEmpty() ? "Nothing found" : "";
+                }
+            } catch (Exception e) {
+                onlineResults = List.of();
+                onlineStatus = "Music catalog is not reachable: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            }
+            Minecraft.getInstance().execute(() -> {
+                if (Minecraft.getInstance().screen == this) {
+                    this.builtTab = -1;
+                }
+            });
+        }, "ChromaVisuals-OnlineSearch");
+        t.setDaemon(true);
+        t.start();
+    }
+
     @Override
     protected void frameUpdate() {
         // библиотека сканируется в фоне: обновляем список, когда она меняется
@@ -184,6 +230,25 @@ public class MusicPlayerScreen extends MenuScreenBase {
         this.scroll.clear();
         int rowW = this.scroll.w - 8;
         int y = 0;
+
+        if (tab == TAB_ONLINE) {
+            if (onlineResults == null && onlineStatus.isEmpty()) {
+                this.searchOnline();
+            }
+            String title = onlineQuery == null || onlineQuery.isBlank() ? "Trending this week" : "Results for \"" + onlineQuery + "\"";
+            if (!query.equals(onlineQuery == null ? "" : onlineQuery)) {
+                title += "  (press Enter to search)";
+            }
+            y = this.section(title, y, rowW);
+            if (!onlineStatus.isEmpty()) {
+                this.scroll.add(new Widgets.TextBlock(this.font, onlineStatus, rowW, UiTheme.TEXT_FAINT), 0, y);
+            } else if (onlineResults != null) {
+                y = this.rows(onlineResults, y, rowW);
+                this.scroll.add(new Widgets.TextBlock(this.font, "Music by independent artists from Audius, streamed for free",
+                        rowW, UiTheme.TEXT_FAINT), 0, y + 4);
+            }
+            return;
+        }
 
         if (tab == TAB_RADIO) {
             List<PlayerTrack> favs = MusicPlayer.filter(MusicPlayer.favoriteStations(), query);
@@ -328,6 +393,7 @@ public class MusicPlayerScreen extends MenuScreenBase {
             int textW = right - dw - 10 - textX;
             UiTheme.textFit(g, font, this.track.title, textX, this.y + 5, textW, isCurrent ? UiTheme.accentLight() : UiTheme.TEXT);
             String sub = this.track.isRadio() ? this.track.extra
+                    : this.track.isOnline() ? this.track.artist + (this.track.album.isEmpty() ? "" : "  ·  " + this.track.album)
                     : this.track.artist + (this.track.album.isEmpty() ? "" : "  ·  " + this.track.album);
             if (sub.isBlank()) {
                 sub = this.track.isRadio() ? "Radio" : "Unknown artist";

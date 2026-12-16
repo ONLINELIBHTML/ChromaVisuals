@@ -17,7 +17,7 @@ public class ChunkBordersModule extends Module {
     private final BooleanSetting grid = register(new BooleanSetting("Grid", "Grid on the walls of the current chunk", true));
 
     public ChunkBordersModule() {
-        super("Chunk Borders", "Shows chunk borders around you, like F3+G but nicer", Category.WORLD, false);
+        super("Chunk Borders", "Shows chunk borders", Category.WORLD, false);
         WorldDraw.add(this::render);
     }
 

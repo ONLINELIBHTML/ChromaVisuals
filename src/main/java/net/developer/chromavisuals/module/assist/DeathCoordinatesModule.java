@@ -3,7 +3,7 @@ package net.developer.chromavisuals.module.assist;
 public class DeathCoordinatesModule extends AssistModule {
 
     public DeathCoordinatesModule() {
-        super("Death Coordinates", "Shows the coordinates of your last death", false);
+        super("Death Coordinates", "Where you last died", false);
     }
 
     @Override

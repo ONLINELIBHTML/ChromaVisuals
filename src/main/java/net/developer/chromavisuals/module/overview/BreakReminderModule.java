@@ -15,7 +15,7 @@ public class BreakReminderModule extends Module {
     private long playedTicks;
 
     public BreakReminderModule() {
-        super("Break Reminder", "Reminds you to rest your eyes after a long session", Category.OVERVIEW, false);
+        super("Break Reminder", "Reminds you to rest your eyes", Category.OVERVIEW, false);
     }
 
     @Override

@@ -26,7 +26,7 @@ public class TotemCounterModule extends AssistModule {
     private Object world;
 
     public TotemCounterModule() {
-        super("Totem Counter", "Counts how many totems each nearby player has popped", Category.PVP, false);
+        super("Totem Counter", "Totems popped by nearby players", Category.PVP, false);
         INSTANCE = this;
         this.panel.setIndex(0);
     }

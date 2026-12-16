@@ -51,7 +51,7 @@ public class PotionRingsModule extends Module implements HudDraggable {
     private final Map<Holder<MobEffect>, Integer> maxDuration = new HashMap<>();
 
     public PotionRingsModule() {
-        super("Potion Rings", "Active effects as rings that shrink while the effect runs out", Category.HUD, false);
+        super("Potion Rings", "Effects as shrinking rings", Category.HUD, false);
         INSTANCE = this;
         this.x.setVisible(false);
         this.y.setVisible(false);

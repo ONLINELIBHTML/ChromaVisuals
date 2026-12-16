@@ -42,7 +42,9 @@
     "SoundFilterMixin",
     "TabPingMixin",
     "FreeLookScrollMixin",
-    "StreamerDebugMixin"
+    "StreamerDebugMixin",
+    "StreamerFontMixin",
+    "StreamerSuggestionsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

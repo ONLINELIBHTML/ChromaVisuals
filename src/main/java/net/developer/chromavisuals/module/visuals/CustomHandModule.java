@@ -28,10 +28,10 @@ public class CustomHandModule extends Module {
             "Speed of the swing animation (only the look, attacks are not faster)", 0.25f, 3f, 0.05f, 1f, "x"));
     private final BooleanSetting offhand = register(new BooleanSetting("Apply To Offhand", "Use the same settings for the left hand", true));
     private final BooleanSetting swordBlock = register(new BooleanSetting("Sword Block Pose",
-            "Holding right click with a sword shows the old 1.8 blocking pose (looks only)", false));
+            "Right click with a sword shows the old 1.8 block pose", false));
 
     public CustomHandModule() {
-        super("Custom Hand", "Move and resize the first-person hand, change swing speed, old sword block pose",
+        super("Custom Hand", "Hand position, size and swing",
                 Category.VISUALS, false);
         INSTANCE = this;
     }

@@ -31,7 +31,7 @@ public class CustomCrosshairModule extends Module {
     public final BooleanSetting dynamic = register(new BooleanSetting("Dynamic Mode", "Expands while moving", true));
 
     public CustomCrosshairModule() {
-        super("Custom Crosshair", "Customizable crosshair instead of the default one", Category.VISUALS, false);
+        super("Custom Crosshair", "Your own crosshair", Category.VISUALS, false);
         INSTANCE = this;
     }
 

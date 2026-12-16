@@ -17,7 +17,7 @@ public abstract class AssistModule extends Module {
 
     /** В какой панели показывается функция: отдельно или в общей группе-столбике. */
     public final ModeSetting panel = register(new ModeSetting(
-            "Panel", "Standalone: its own movable panel. Group 1-4: stacked in a column with the other features of that group",
+            "Panel", "Standalone: own panel. Group 1-4: shared column with others",
             PANELS, 1));
 
     /**

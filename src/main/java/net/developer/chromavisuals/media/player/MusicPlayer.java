@@ -46,6 +46,7 @@ public final class MusicPlayer {
     private static volatile boolean scanning;
     private static final Set<String> favorites = Collections.synchronizedSet(new LinkedHashSet<>());
     private static final Map<String, PlayerTrack> favoriteStations = Collections.synchronizedMap(new LinkedHashMap<>());
+    private static final Map<String, PlayerTrack> favoriteOnline = Collections.synchronizedMap(new LinkedHashMap<>());
     private static String extraFolder = "";
     private static boolean systemFolder = true;
 
@@ -148,6 +149,15 @@ public final class MusicPlayer {
                     favoriteStations.put(t.url, t);
                 }
             }
+            if (o.has("online")) {
+                for (JsonElement e : o.getAsJsonArray("online")) {
+                    JsonObject s = e.getAsJsonObject();
+                    String id = s.get("id").getAsString();
+                    PlayerTrack t = PlayerTrack.online(id, OnlineMusic.streamUrl(id), str(s, "title"), str(s, "artist"),
+                            str(s, "genre"), s.has("duration") ? s.get("duration").getAsLong() : 0, str(s, "cover"));
+                    favoriteOnline.put(t.id(), t);
+                }
+            }
             return Boolean.TRUE;
         });
         rescan();
@@ -175,7 +185,25 @@ public final class MusicPlayer {
             }
         }
         o.add("stations", st);
+        JsonArray on = new JsonArray();
+        synchronized (favoriteOnline) {
+            for (PlayerTrack t : favoriteOnline.values()) {
+                JsonObject s = new JsonObject();
+                s.addProperty("id", t.onlineId);
+                s.addProperty("title", t.title);
+                s.addProperty("artist", t.artist);
+                s.addProperty("genre", t.album);
+                s.addProperty("duration", t.durationMs);
+                s.addProperty("cover", t.coverUrl);
+                on.add(s);
+            }
+        }
+        o.add("online", on);
         SafeJsonFile.write(stateFile(), new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(o));
+    }
+
+    private static String str(JsonObject o, String key) {
+        return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString() : "";
     }
 
     public static void rescan() {
@@ -246,6 +274,9 @@ public final class MusicPlayer {
                 out.add(t);
             }
         }
+        synchronized (favoriteOnline) {
+            out.addAll(favoriteOnline.values());
+        }
         return out;
     }
 
@@ -256,11 +287,18 @@ public final class MusicPlayer {
     }
 
     public static boolean isFavorite(PlayerTrack t) {
+        if (t.isOnline()) {
+            return favoriteOnline.containsKey(t.id());
+        }
         return t.isRadio() ? favoriteStations.containsKey(t.url) : favorites.contains(t.id());
     }
 
     public static void toggleFavorite(PlayerTrack t) {
-        if (t.isRadio()) {
+        if (t.isOnline()) {
+            if (favoriteOnline.remove(t.id()) == null) {
+                favoriteOnline.put(t.id(), t);
+            }
+        } else if (t.isRadio()) {
             if (favoriteStations.remove(t.url) == null) {
                 favoriteStations.put(t.url, t);
             }
@@ -470,6 +508,10 @@ public final class MusicPlayer {
     // ------------------------------------------------------------------ воспроизведение
 
     private static AudioDecoder open(PlayerTrack t) throws Exception {
+        if (t.isOnline()) {
+            String url = t.url;
+            return new Mp3Decoder((from, len) -> OnlineMusic.open(url, from, len), t.durationMs);
+        }
         return switch (t.extension()) {
             case "mp3" -> new Mp3Decoder(t.file);
             case "ogg" -> new OggDecoder(t.file);
@@ -521,7 +563,7 @@ public final class MusicPlayer {
             positionMs = 0;
             durationMs = track.durationMs;
             seekRequest = -1;
-            status = track.isRadio() ? "Connecting..." : "";
+            status = track.isRadio() || track.isOnline() ? "Connecting..." : "";
             coverPath = null;
         }
         Thread t = new Thread(() -> playLoop(track, gen), "ChromaVisuals-MusicPlayer");
@@ -541,7 +583,13 @@ public final class MusicPlayer {
             if (!track.isRadio()) {
                 track.durationMs = decoder.durationMs();
                 durationMs = decoder.durationMs();
-                loadCover(track);
+                if (track.isOnline()) {
+                    Thread cover = new Thread(() -> loadCover(track), "ChromaVisuals-Cover");
+                    cover.setDaemon(true);
+                    cover.start();
+                } else {
+                    loadCover(track);
+                }
             }
             int rate = decoder.sampleRate();
             int ch = decoder.channels();
@@ -609,7 +657,8 @@ public final class MusicPlayer {
                 String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 status = "Can't play: " + msg;
                 failures++;
-                finished = !track.isRadio() && failures < Math.max(3, queueSize());
+                // у онлайн-треков ошибка обычно сетевая: не перебираем весь список
+                finished = !track.isRadio() && failures < (track.isOnline() ? 3 : Math.max(3, queueSize()));
                 if (track.isRadio() || !finished) {
                     paused = true; // дальше не пробуем: кнопка снова показывает «играть»
                 }
@@ -647,6 +696,25 @@ public final class MusicPlayer {
         try {
             Path dir = coverCache();
             Path out = dir.resolve(Integer.toHexString(track.id().hashCode()) + ".img");
+            if (track.isOnline()) {
+                if (track.coverUrl.isEmpty()) {
+                    return;
+                }
+                if (!Files.isRegularFile(out)) {
+                    Files.createDirectories(dir);
+                    Path tmp = dir.resolve(out.getFileName() + ".part");
+                    try (java.io.InputStream in = OnlineMusic.open(track.coverUrl, 0, null)) {
+                        Files.copy(in, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                if (current != track) {
+                    return;
+                }
+                coverPath = out.toString();
+                MediaSession.putCover(track.artist, track.title, coverPath);
+                return;
+            }
             Path side = track.file.getParent();
             for (String name : new String[]{"cover.jpg", "cover.png", "folder.jpg", "folder.png"}) {
                 if (side != null && Files.isRegularFile(side.resolve(name))) {

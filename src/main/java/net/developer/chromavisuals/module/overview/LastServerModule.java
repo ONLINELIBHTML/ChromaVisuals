@@ -24,7 +24,7 @@ public class LastServerModule extends Module {
     private boolean loaded;
 
     public LastServerModule() {
-        super("Last Server Button", "A button in the main menu that joins the server you played on last time", Category.OVERVIEW, false);
+        super("Last Server Button", "Menu button to rejoin the last server", Category.OVERVIEW, false);
         ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
             ServerData server = mc.getCurrentServer();
             if (server != null && !server.isLan() && !server.isRealm()) {

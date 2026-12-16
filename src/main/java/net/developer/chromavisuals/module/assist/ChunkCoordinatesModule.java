@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class ChunkCoordinatesModule extends AssistModule {
 
     public ChunkCoordinatesModule() {
-        super("Chunk Coordinates", "Shows the current chunk coordinates", false);
+        super("Chunk Coordinates", "Current chunk coordinates", false);
     }
 
     @Override

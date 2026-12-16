@@ -27,7 +27,7 @@ public class NotesModule extends Module implements HudDraggable {
     private int height = 12;
 
     public NotesModule() {
-        super("Notes", "A sticky note on your screen: todo list, base coordinates, anything", Category.HUD, false);
+        super("Notes", "Sticky note on the screen", Category.HUD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

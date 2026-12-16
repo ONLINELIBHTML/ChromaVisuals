@@ -32,7 +32,7 @@ public final class ScreenFx2Modules {
         private float flash;
 
         public HurtFlashModule() {
-            super("Hurt Flash", "The screen edges flash red when you take damage", Category.VISUALS, false);
+            super("Hurt Flash", "Red screen edges when hurt", Category.VISUALS, false);
         }
 
         @Override
@@ -71,7 +71,7 @@ public final class ScreenFx2Modules {
         private float flash;
 
         public LightningFlashModule() {
-            super("Lightning Flash", "A bright flash on the screen when lightning strikes nearby", Category.VISUALS, false);
+            super("Lightning Flash", "Screen flash from lightning", Category.VISUALS, false);
         }
 
         @Override
@@ -112,7 +112,7 @@ public final class ScreenFx2Modules {
         private final NumberSetting amount = register(new NumberSetting("Amount", "How much grain", 0.1f, 1.0f, 0.05f, 0.4f, ""));
 
         public FilmGrainModule() {
-            super("Film Grain", "Subtle film grain over the picture for a cinematic look", Category.VISUALS, false);
+            super("Film Grain", "Film grain over the screen", Category.VISUALS, false);
         }
 
         @Override
@@ -137,7 +137,7 @@ public final class ScreenFx2Modules {
         private final NumberSetting strength = register(new NumberSetting("Strength", "How dark the lines are", 0.05f, 0.6f, 0.05f, 0.2f, ""));
 
         public ScanlinesModule() {
-            super("Scanlines", "Retro CRT monitor lines over the screen", Category.VISUALS, false);
+            super("Scanlines", "Retro CRT lines", Category.VISUALS, false);
         }
 
         @Override

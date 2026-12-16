@@ -18,7 +18,7 @@ public class ScreenVignetteModule extends Module {
     private final NumberSetting triggerHealthFraction = register(new NumberSetting("HP Threshold", "Below which share of HP the darkening starts", 0.1f, 1.0f, 0.05f, 0.5f, ""));
 
     public ScreenVignetteModule() {
-        super("Vignette", "Darkens the screen edges at low health", Category.EFFECTS, true);
+        super("Vignette", "Dark screen edges at low health", Category.EFFECTS, true);
     }
 
     @Override

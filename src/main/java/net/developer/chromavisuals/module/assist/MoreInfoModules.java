@@ -23,7 +23,7 @@ public final class MoreInfoModules {
     /** Куда ставить портал: координаты в другом измерении (Незер = Верхний мир / 8). */
     public static final class PortalCoordsModule extends AssistModule {
         public PortalCoordsModule() {
-            super("Portal Coords", "Matching coordinates in the other dimension for linking nether portals", false);
+            super("Portal Coords", "Matching nether portal coordinates", false);
         }
 
         @Override
@@ -46,7 +46,7 @@ public final class MoreInfoModules {
     /** Сколько осталось до ночи (когда появляются мобы) или до утра. */
     public static final class DayNightTimerModule extends AssistModule {
         public DayNightTimerModule() {
-            super("Day/Night Timer", "Real time left until night (mobs spawn) or until morning", false);
+            super("Day/Night Timer", "Real time until night or morning", false);
         }
 
         @Override
@@ -76,7 +76,7 @@ public final class MoreInfoModules {
         private long started;
 
         public StopwatchModule() {
-            super("Stopwatch", "Counts time while it is on: bind a key to start and stop it", false);
+            super("Stopwatch", "Stopwatch on a key", false);
         }
 
         @Override
@@ -95,7 +95,7 @@ public final class MoreInfoModules {
     /** Во время полёта на элитрах: скорость, высота, прочность крыльев и запас фейерверков. */
     public static final class ElytraInfoModule extends AssistModule {
         public ElytraInfoModule() {
-            super("Elytra Info", "While gliding: speed, height, elytra durability and rockets left", Category.PLAYER, false);
+            super("Elytra Info", "Speed, height, rockets while gliding", Category.PLAYER, false);
         }
 
         @Override
@@ -126,7 +126,7 @@ public final class MoreInfoModules {
     /** Скорость, прыжок и здоровье лошади, на которой вы сидите или на которую смотрите. */
     public static final class HorseStatsModule extends AssistModule {
         public HorseStatsModule() {
-            super("Horse Stats", "Speed, jump height and health of the horse you ride or look at", Category.ENTITIES, false);
+            super("Horse Stats", "Horse speed, jump and health", Category.ENTITIES, false);
         }
 
         @Override

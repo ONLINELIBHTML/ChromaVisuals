@@ -27,7 +27,7 @@ public class FogModule extends Module {
     public final NumberSetting fogEnd = register(new NumberSetting("Fog End", "Distance where fog ends", 0, 512, 1, 100, " bl."));
 
     public FogModule() {
-        super("Fog", "Remove fog, set a custom color and distances", Category.EFFECTS, false);
+        super("Fog", "Remove or recolor fog", Category.EFFECTS, false);
         INSTANCE = this;
     }
 }

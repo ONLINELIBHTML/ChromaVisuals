@@ -45,7 +45,7 @@ public class TargetHudModule extends Module implements HudDraggable {
     private LivingEntity shownFor;
 
     public TargetHudModule() {
-        super("Target HUD", "Panel with the name, health, armor and distance of the player or mob you look at or hit",
+        super("Target HUD", "Info panel about your target",
                 Category.HUD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);

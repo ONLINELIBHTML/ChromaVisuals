@@ -23,7 +23,7 @@ public class FullbrightModule extends Module {
     private Double originalGamma;
 
     public FullbrightModule() {
-        super("Fullbright", "Full brightness: night vision without the effect icon", Category.VISUALS, false);
+        super("Fullbright", "See in the dark", Category.VISUALS, false);
         this.updateVisibility();
     }
 
