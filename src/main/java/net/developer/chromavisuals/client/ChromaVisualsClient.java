@@ -314,6 +314,17 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.AfkTimerModule());
         ModuleManager.register(new net.developer.chromavisuals.module.effects.AuraModule());
 
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.InventorySearchModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.RaritySlotsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.ChatMentionsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.TntTimerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.ItemPickupFeedModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.PotionAlertsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.pvp.CombatTimerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.EnderChestMemoryModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.world.ChunkBordersModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.BreakEffectsModule());
+
         // PLAYER
         ModuleManager.register(new InfoModules.SpeedModule());
         ModuleManager.register(new InfoModules.RotationModule());

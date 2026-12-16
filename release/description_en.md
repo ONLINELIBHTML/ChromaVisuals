@@ -18,7 +18,7 @@ and an optimization mode for low-end PCs.
 - **Map & navigation** — Minimap (terrain colors, slopes, waypoints; no player radar), horizontal
   Compass with waypoints, Waypoints with beams.
 - **Combat (your own stats only)** — Hit Marker, Combo Counter, Reach Display, Totem Counter,
-  Kill Effects (soul burst, hearts, confetti, lightning…), Mob Health Bars for mobs you can see.
+  Kill Effects (soul burst, hearts, confetti, lightning…), Mob Health Bars for mobs you can see, Combat Timer.
 - **Quality of life** — Chat Tweaks (timestamps, merged repeats), Better Tooltips (durability, food,
   repair cost), Item Labels over dropped items, Weather Changer (client-side), Overlay Tweaks
   (lower fire, clear water, no pumpkin blur, smaller totem animation), Third Person Camera distance, Session Stats,
@@ -26,8 +26,10 @@ and an optimization mode for low-end PCs.
   totem not in hand), Break Progress, Item Cooldowns, Elytra Info, Horse Stats, Portal Coords,
   Day/Night Timer, Stopwatch, Biome Title, Bed Waypoint, Copy Coordinates, Bow Charge, Inventory HUD,
   Hotbar Durability, Notes, Scoreboard Tweaks, Death Recap, World Alerts (night, morning, rain, storm),
-  Low-health Heartbeat, Redstone Info, Crop Growth, Mining Stats, AFK Timer.
-- **Ambience** — Fireflies at night, Falling Leaves, Projectile Trails, cosmetic Aura (ring, halo, spiral, orbit, wings).
+  Low-health Heartbeat, Redstone Info, Crop Growth, Mining Stats, AFK Timer, Inventory Search (also inside
+  shulkers), Rarity Slots, Chat Mentions, Item Pickup Feed, Potion Alerts, Ender Chest Memory, TNT Timer,
+  Chunk Borders, despawn timer on dropped items.
+- **Ambience** — Fireflies at night, Falling Leaves, Projectile Trails, cosmetic Aura (ring, halo, spiral, orbit, wings), Break Effects.
 - **Music** — the track playing on your PC: widget with album art, in-world visualizer and
   **synced lyrics floating 1–5 blocks around you** (Windows).
 - **Video Recorder** — record or "save the last 30 seconds", tuned for weak PCs and integrated GPUs

@@ -25,6 +25,7 @@ public class ItemLabelsModule extends Module {
 
     private final NumberSetting range = register(new NumberSetting("Range", "Show labels only this close", 3, 32, 1, 12, " bl."));
     private final BooleanSetting rarityColor = register(new BooleanSetting("Rarity Color", "Color the name by item rarity", true));
+    private final BooleanSetting despawn = register(new BooleanSetting("Despawn Timer", "Time left before the item disappears (5 minutes after it dropped)", false));
     private final BooleanSetting background = register(new BooleanSetting("Background", "Dark plate behind the text", true));
 
     private final List<ItemEntity> visible = new ArrayList<>();
@@ -76,6 +77,10 @@ public class ItemLabelsModule extends Module {
             }
             ItemStack stack = e.getItem();
             String text = stack.getHoverName().getString() + (stack.getCount() > 1 ? " x" + stack.getCount() : "");
+            if (this.despawn.get() && e.getAge() >= 0) {
+                int left = Math.max(0, (6000 - e.getAge()) / 20);
+                text += "  " + left / 60 + ":" + (left % 60 < 10 ? "0" : "") + left % 60;
+            }
             int color = 0xFFF4F5FA;
             if (this.rarityColor.get()) {
                 Rarity rarity = stack.getRarity();

@@ -29,7 +29,10 @@
     "ChatTweaksMixin",
     "GameModeAccessor",
     "GuiTweaksMixin",
-    "LevelWeatherAccessor"
+    "LevelWeatherAccessor",
+    "ContainerScreenAccessor",
+    "ContainerSlotMixin",
+    "ChatMentionsMixin"
   ],
   "injectors": {
     "defaultRequire": 1
