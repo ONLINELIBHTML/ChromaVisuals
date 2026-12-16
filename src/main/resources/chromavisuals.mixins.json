@@ -21,7 +21,12 @@
     "DamageDirectionMixin",
     "ParticleTintMixin",
     "CloudsMixin",
-    "WorldFxMixin"
+    "WorldFxMixin",
+    "TotemPopMixin",
+    "WeatherMixin",
+    "ScreenEffectMixin",
+    "CameraDistanceMixin",
+    "ChatTweaksMixin"
   ],
   "injectors": {
     "defaultRequire": 1

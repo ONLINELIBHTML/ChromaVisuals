@@ -85,6 +85,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
     public void onInitializeClient() {
 
         registerModules();
+        net.developer.chromavisuals.module.pvp.CombatTracker.register();
 
         // Загрузка конфига - после регистрации, иначе нечего заполнять
         // Любая проблема с файлами конфигов не должна ронять игру: при ошибке остаются значения по умолчанию
@@ -264,6 +265,25 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.build.BlockPaletteModule());
         ModuleManager.register(new net.developer.chromavisuals.module.build.SpawnOverlayModule());
 
+        // НОВОЕ: карта, компас, бой, визуал, удобство
+        ModuleManager.register(new net.developer.chromavisuals.module.world.MinimapModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.world.CompassModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.pvp.PvpInfoModules.ComboCounterModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.pvp.PvpInfoModules.ReachDisplayModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.pvp.TotemCounterModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.HitMarkerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.KillEffectsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.MobHealthBarsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.ItemLabelsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.WeatherChangerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.OverlayTweaksModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.ThirdPersonModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.ChatTweaksModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.BetterTooltipsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.BreakReminderModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.SessionStatsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.ServerTpsModule());
+
         // PLAYER
         ModuleManager.register(new InfoModules.SpeedModule());
         ModuleManager.register(new InfoModules.RotationModule());
@@ -313,6 +333,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
             SessionTimeModule.reset();
         }
 
+        net.developer.chromavisuals.module.pvp.CombatTracker.tick(client);
         ModuleManager.tickAll();
         KeybindManager.tick();
         DeathTracker.tick();

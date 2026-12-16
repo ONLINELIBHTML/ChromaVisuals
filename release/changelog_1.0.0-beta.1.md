@@ -2,7 +2,8 @@
 
 First public beta for Minecraft 26.1.2 (Fabric).
 
-- 85+ features: menu, HUD, effects, music & lyrics, video recorder, Discord RPC, builder tools, optimization.
+- 100+ features: menu, HUD, minimap & compass, effects, combat HUD, music & lyrics, video recorder,
+  Discord RPC, builder tools, chat & tooltip tweaks, optimization.
 - Own post-processing pipeline: Bloom (quarter resolution), camera Motion Blur, Shaders Lite, color filters.
   If a graphics driver renders a black frame, the effect turns itself off and tells you.
 - Optimization never disables features you turned on (particles of Trails/Winter/etc., clouds for Clouds & Haze,

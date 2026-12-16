@@ -15,6 +15,14 @@ and an optimization mode for low-end PCs.
 - **Effects** — Shaders Lite (soft shadows, sun rays, color filters), Bloom, cinematic Motion Blur,
   Clouds & Haze, Custom Sky (sunsets, northern lights, stars), Winter (snowfall, snow cover, footprints),
   Trails, Particle Theme, Hit Color, Damage Numbers, Custom Hand, Block Outline, Custom Crosshair.
+- **Map & navigation** — Minimap (terrain colors, slopes, waypoints; no player radar), horizontal
+  Compass with waypoints, Waypoints with beams.
+- **Combat (your own stats only)** — Hit Marker, Combo Counter, Reach Display, Totem Counter,
+  Kill Effects (soul burst, hearts, confetti, lightning…), Mob Health Bars for mobs you can see.
+- **Quality of life** — Chat Tweaks (timestamps, merged repeats), Better Tooltips (durability, food,
+  repair cost), Item Labels over dropped items, Weather Changer (client-side), Overlay Tweaks
+  (lower fire, clear water, smaller totem animation), Third Person Camera distance, Session Stats,
+  Server TPS, Break Reminder.
 - **Music** — the track playing on your PC: widget with album art, in-world visualizer and
   **synced lyrics floating 1–5 blocks around you** (Windows).
 - **Video Recorder** — record or "save the last 30 seconds", tuned for weak PCs and integrated GPUs
