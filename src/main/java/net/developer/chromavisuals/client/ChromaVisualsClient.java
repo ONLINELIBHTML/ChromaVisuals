@@ -284,6 +284,22 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.assist.SessionStatsModule());
         ModuleManager.register(new net.developer.chromavisuals.module.assist.ServerTpsModule());
 
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.MoreInfoModules.PortalCoordsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.MoreInfoModules.DayNightTimerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.MoreInfoModules.StopwatchModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.MoreInfoModules.ElytraInfoModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.MoreInfoModules.HorseStatsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.BreakProgressModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.ItemCooldownsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.DangerWarningsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.FpsGraphModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.BiomeTitleModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.world.BedWaypointModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.world.CopyCoordinatesModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.NatureAmbienceModules.FirefliesModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.NatureAmbienceModules.FallingLeavesModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.NatureAmbienceModules.ProjectileTrailsModule());
+
         // PLAYER
         ModuleManager.register(new InfoModules.SpeedModule());
         ModuleManager.register(new InfoModules.RotationModule());

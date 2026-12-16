@@ -22,7 +22,10 @@ and an optimization mode for low-end PCs.
 - **Quality of life** — Chat Tweaks (timestamps, merged repeats), Better Tooltips (durability, food,
   repair cost), Item Labels over dropped items, Weather Changer (client-side), Overlay Tweaks
   (lower fire, clear water, smaller totem animation), Third Person Camera distance, Session Stats,
-  Server TPS, Break Reminder.
+  Server TPS, FPS Graph, Break Reminder, Danger Warnings (deadly fall, drowning, burning,
+  totem not in hand), Break Progress, Item Cooldowns, Elytra Info, Horse Stats, Portal Coords,
+  Day/Night Timer, Stopwatch, Biome Title, Bed Waypoint, Copy Coordinates.
+- **Ambience** — Fireflies at night, Falling Leaves, Projectile Trails.
 - **Music** — the track playing on your PC: widget with album art, in-world visualizer and
   **synced lyrics floating 1–5 blocks around you** (Windows).
 - **Video Recorder** — record or "save the last 30 seconds", tuned for weak PCs and integrated GPUs

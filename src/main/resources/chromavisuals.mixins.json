@@ -26,7 +26,8 @@
     "WeatherMixin",
     "ScreenEffectMixin",
     "CameraDistanceMixin",
-    "ChatTweaksMixin"
+    "ChatTweaksMixin",
+    "GameModeAccessor"
   ],
   "injectors": {
     "defaultRequire": 1
