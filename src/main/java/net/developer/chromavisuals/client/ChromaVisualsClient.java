@@ -325,6 +325,17 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.world.ChunkBordersModule());
         ModuleManager.register(new net.developer.chromavisuals.module.effects.BreakEffectsModule());
 
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.SkyExtrasModules.RainbowModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.SkyExtrasModules.ShootingStarsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.CaveDustModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.NightVisionFixModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.ChatFilterModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.WindowTitleModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.LastServerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.BestToolModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.XpInfoModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.RangefinderModule());
+
         // PLAYER
         ModuleManager.register(new InfoModules.SpeedModule());
         ModuleManager.register(new InfoModules.RotationModule());

@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ComparatorMode;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -234,6 +235,91 @@ public final class WorkInfoModules {
                 return null;
             }
             return "AFK: " + idle / 60 + ":" + String.format(Locale.ROOT, "%02d", idle % 60);
+        }
+    }
+
+    /** Каким инструментом лучше ломать блок под прицелом и какой нужен уровень. */
+    public static final class BestToolModule extends AssistModule {
+        public BestToolModule() {
+            super("Best Tool", "Which tool breaks the block you look at and what tier it needs", false);
+        }
+
+        @Override
+        public String line() {
+            BlockState state = lookedAt();
+            if (state == null) {
+                return null;
+            }
+            String tool;
+            if (state.is(BlockTags.MINEABLE_WITH_PICKAXE)) {
+                tool = "Pickaxe";
+            } else if (state.is(BlockTags.MINEABLE_WITH_AXE)) {
+                tool = "Axe";
+            } else if (state.is(BlockTags.MINEABLE_WITH_SHOVEL)) {
+                tool = "Shovel";
+            } else if (state.is(BlockTags.MINEABLE_WITH_HOE)) {
+                tool = "Hoe";
+            } else if (state.is(BlockTags.LEAVES) || state.is(BlockTags.WOOL) || state.is(Blocks.COBWEB)) {
+                tool = "Shears";
+            } else {
+                tool = "Any";
+            }
+            String tier = "";
+            if (state.is(BlockTags.NEEDS_DIAMOND_TOOL)) {
+                tier = " (diamond+)";
+            } else if (state.is(BlockTags.NEEDS_IRON_TOOL)) {
+                tier = " (iron+)";
+            } else if (state.is(BlockTags.NEEDS_STONE_TOOL)) {
+                tier = " (stone+)";
+            }
+            return "Tool: " + tool + tier;
+        }
+    }
+
+    /** Уровень опыта и сколько осталось до следующего. */
+    public static final class XpInfoModule extends AssistModule {
+        public XpInfoModule() {
+            super("XP Info", "Your level and how much experience is left until the next one", false);
+        }
+
+        @Override
+        public String line() {
+            LocalPlayer p = Minecraft.getInstance().player;
+            if (p == null) {
+                return null;
+            }
+            int need = p.getXpNeededForNextLevel();
+            int have = Math.round(p.experienceProgress * need);
+            return "XP: lvl " + p.experienceLevel + "  " + have + "/" + need + " (" + Math.round(p.experienceProgress * 100) + "%)";
+        }
+    }
+
+    /** Дальномер: расстояние до блока в центре экрана, до 256 блоков. */
+    public static final class RangefinderModule extends AssistModule {
+        private String cached;
+        private int age;
+
+        public RangefinderModule() {
+            super("Rangefinder", "Distance to the block in the middle of the screen, up to 256 blocks", false);
+        }
+
+        @Override
+        public String line() {
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer p = mc.player;
+            if (p == null || mc.level == null) {
+                return null;
+            }
+            if (this.age-- > 0) {
+                return this.cached;
+            }
+            this.age = 3;
+            Vec3 eye = p.getEyePosition();
+            Vec3 end = eye.add(p.getViewVector(1f).scale(256));
+            BlockHitResult hit = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+            this.cached = hit.getType() == HitResult.Type.MISS ? "Distance: -"
+                    : String.format(Locale.ROOT, "Distance: %.1f bl", hit.getLocation().distanceTo(eye));
+            return this.cached;
         }
     }
 }

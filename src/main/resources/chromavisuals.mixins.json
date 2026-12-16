@@ -32,7 +32,10 @@
     "LevelWeatherAccessor",
     "ContainerScreenAccessor",
     "ContainerSlotMixin",
-    "ChatMentionsMixin"
+    "ChatMentionsMixin",
+    "NightVisionMixin",
+    "ChatFilterMixin",
+    "WindowTitleMixin"
   ],
   "injectors": {
     "defaultRequire": 1
