@@ -30,6 +30,8 @@ public class MobHealthBarsModule extends Module {
     private final BooleanSetting players = register(new BooleanSetting("Players", "Also show bars over players", false));
     private final BooleanSetting onlyDamaged = register(new BooleanSetting("Only Damaged", "Hide the bar while the mob has full health", true));
     private final BooleanSetting numbers = register(new BooleanSetting("Numbers", "Show health as a number next to the bar", true));
+    private final net.developer.chromavisuals.api.module.ModeSetting style = register(new net.developer.chromavisuals.api.module.ModeSetting(
+            "Style", "Bar, hearts like in vanilla, or both", new String[]{"Bar", "Hearts", "Both"}, 2));
     private final NumberSetting size = register(new NumberSetting("Size", "Bar size", 0.5f, 2f, 0.1f, 1f, "x"));
 
     private final List<LivingEntity> visible = new ArrayList<>();
@@ -94,9 +96,22 @@ public class MobHealthBarsModule extends Module {
             float frac = Math.max(0f, Math.min(1f, e.getHealth() / max));
             int color = frac > 0.5f ? UiTheme.lerpColor(0xFFF2D14A, 0xFF5BDA6A, (frac - 0.5f) * 2f)
                     : UiTheme.lerpColor(0xFFE5484D, 0xFFF2D14A, frac * 2f);
+            float absorb = e.getAbsorptionAmount();
+            if (this.style.index() != 0) {
+                float hs = scale * 0.8f;
+                int hw = Math.round(net.developer.chromavisuals.client.HeartRow.width(max, absorb) * hs);
+                int hy = this.style.index() == 2 ? py - Math.round(10 * hs) : py;
+                net.developer.chromavisuals.client.HeartRow.draw(g, px + w / 2 - hw / 2, hy, e.getHealth(), max, absorb, hs, 1f);
+                if (this.style.index() == 1) {
+                    if (this.numbers.get()) {
+                        String text = String.format(Locale.ROOT, e.getHealth() % 1 == 0 ? "%.0f" : "%.1f", e.getHealth());
+                        ModFont.draw(g, mc.font, text, px + w / 2 + hw / 2 + 3, py, 0xFFF4F5FA, true);
+                    }
+                    continue;
+                }
+            }
             UiTheme.fill(g, px - 1, py - 1, px + w + 1, py + h + 1, 0xB0101018);
             UiTheme.fill(g, px, py, px + Math.round(w * frac), py + h, color);
-            float absorb = e.getAbsorptionAmount();
             if (absorb > 0) {
                 int aw = Math.round(w * Math.min(1f, absorb / max));
                 UiTheme.fill(g, px, py, px + aw, py + Math.max(1, h / 2), 0xFFF5C542);

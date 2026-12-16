@@ -216,7 +216,8 @@ public final class VideoRecorder {
                 status = "Downloading FFmpeg…";
                 say("Downloading FFmpeg", "Only once, about 90 MB", null);
                 if (!FFmpeg.download()) {
-                    fail("Could not download FFmpeg", FFmpeg.downloadError);
+                    fail("Could not download FFmpeg", FFmpeg.downloadError
+                            + ". Download ffmpeg.exe by hand and put it into config/chromavisuals/ffmpeg");
                     return;
                 }
                 exe = FFmpeg.find();

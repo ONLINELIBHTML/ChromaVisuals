@@ -7,6 +7,7 @@ import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
 import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.Module;
+import net.developer.chromavisuals.api.module.NumberSetting;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -41,6 +42,17 @@ public class ChatTranslatorModule extends Module {
     private final BooleanSetting serverMessages = register(new BooleanSetting("Server Messages",
             "Also translate server and plugin messages (many servers send player chat this way)", true));
     private final BooleanSetting skipMine = register(new BooleanSetting("Skip My Messages", "Do not translate what you write", true));
+    private final ModeSetting onlyFrom = register(new ModeSetting("Only From",
+            "Translate only messages in this language. Any: every language that is not yours", withAny(), 0));
+    private final NumberSetting minLength = register(new NumberSetting("Min Length",
+            "Shorter messages are skipped: slang and nicknames are often detected wrong", 2, 30, 1, 10, " ch."));
+    private final NumberSetting confidence = register(new NumberSetting("Confidence",
+            "How sure the language detection must be before a message is translated", 0, 100, 5, 60, "%"));
+
+    private static final java.util.regex.Pattern URL = java.util.regex.Pattern.compile("(https?://|www\\.)\\S+");
+    /** "<Ник> текст", "[Ранг] Ник: текст", "Ник » текст" и т.п. */
+    private static final java.util.regex.Pattern PREFIX = java.util.regex.Pattern.compile(
+            "^(?:\\[[^\\]]{1,24}\\]\\s*)*(?:<[^>]{1,32}>|[\\w\\[\\]~*.]{1,32}\\s*(?::|»|>>|->|\\|))\\s+");
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
     private final ExecutorService pool = Executors.newSingleThreadExecutor(r -> {
@@ -78,7 +90,7 @@ public class ChatTranslatorModule extends Module {
             if (!this.isEnabled() || overlay || !this.serverMessages.get()) {
                 return;
             }
-            String text = message.getString();
+            String text = PREFIX.matcher(message.getString()).replaceFirst("");
             Minecraft mc = Minecraft.getInstance();
             if (this.skipMine.get() && mc.player != null && text.contains(mc.player.getName().getString())
                     && text.indexOf(mc.player.getName().getString()) < 24) {
@@ -89,8 +101,8 @@ public class ChatTranslatorModule extends Module {
     }
 
     private void translate(String raw) {
-        String text = raw == null ? "" : raw.strip();
-        if (text.length() < 3 || text.length() > 400 || text.startsWith("↳") || !hasLetters(text)) {
+        String text = raw == null ? "" : URL.matcher(raw).replaceAll(" ").strip();
+        if (text.length() < Math.max(2, Math.round(this.minLength.get())) || text.length() > 400 || text.startsWith("↳") || !hasLetters(text)) {
             return;
         }
         if (this.queued.get() > 8) {
@@ -134,8 +146,19 @@ public class ChatTranslatorModule extends Module {
             }
             JsonArray root = JsonParser.parseString(resp.body()).getAsJsonArray();
             String detected = root.size() > 2 && root.get(2).isJsonPrimitive() ? root.get(2).getAsString() : "";
-            if (detected.equalsIgnoreCase(lang) || lang.startsWith(detected) && !detected.isEmpty()) {
+            if (detected.isEmpty() || detected.equalsIgnoreCase(lang) || lang.startsWith(detected)) {
                 return null;
+            }
+            // уверенность определения языка: короткий сленг часто «узнаётся» как случайный язык
+            if (root.size() > 6 && root.get(6).isJsonPrimitive()
+                    && root.get(6).getAsDouble() * 100 < this.confidence.get()) {
+                return null;
+            }
+            if (this.onlyFrom.index() > 0) {
+                String want = LANG_CODES[this.onlyFrom.index() - 1];
+                if (!want.toLowerCase().startsWith(detected.toLowerCase())) {
+                    return null;
+                }
             }
             StringBuilder out = new StringBuilder();
             for (JsonElement part : root.get(0).getAsJsonArray()) {
@@ -152,6 +175,13 @@ public class ChatTranslatorModule extends Module {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static String[] withAny() {
+        String[] out = new String[LANG_NAMES.length + 1];
+        out[0] = "Any";
+        System.arraycopy(LANG_NAMES, 0, out, 1, LANG_NAMES.length);
+        return out;
     }
 
     private static void show(String translated) {

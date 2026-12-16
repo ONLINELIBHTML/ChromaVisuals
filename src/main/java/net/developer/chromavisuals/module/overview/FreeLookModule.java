@@ -32,6 +32,14 @@ public class FreeLookModule extends Module {
     public final NumberSetting sensitivity = register(new NumberSetting(
             "Sensitivity", "Free look sensitivity", 0.1f, 5.0f, 0.1f, 1.0f, ""));
 
+    public final ModeSetting view = register(new ModeSetting(
+            "View", "Third Person: switches to the camera behind you while free looking and back after. Current: keeps your view",
+            new String[]{"Third Person", "Current"}, 0));
+
+    public final NumberSetting distance = register(new NumberSetting(
+            "Distance", "Camera distance while free looking. The mouse wheel changes it on the fly", 1, 20, 0.5f, 5, " bl."));
+
+    private net.minecraft.client.CameraType previousView;
     private float yawOffset;
     private float pitchOffset;
     private long lastNanos;
@@ -53,6 +61,40 @@ public class FreeLookModule extends Module {
         this.yawOffset = 0f;
         this.pitchOffset = 0f;
         this.lastNanos = 0L;
+        Minecraft mc = Minecraft.getInstance();
+        if (this.view.index() == 0 && mc.options.getCameraType().isFirstPerson()) {
+            this.previousView = mc.options.getCameraType();
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        } else {
+            this.previousView = null;
+        }
+    }
+
+    @Override
+    protected void onDisable() {
+        // возвращаем вид, который был до Free Look
+        if (this.previousView != null) {
+            Minecraft.getInstance().options.setCameraType(this.previousView);
+            this.previousView = null;
+        }
+    }
+
+    /** Колёсико мыши во время Free Look меняет дистанцию камеры. true - прокрутка поглощена. */
+    public static boolean onScroll(double amount) {
+        FreeLookModule m = INSTANCE;
+        if (m == null || !m.isEnabled() || Minecraft.getInstance().screen != null
+                || Minecraft.getInstance().options.getCameraType().isFirstPerson() || amount == 0) {
+            return false;
+        }
+        float v = m.distance.get() - (float) Math.signum(amount) * 0.5f;
+        m.distance.set(Math.max(1f, Math.min(20f, v)));
+        return true;
+    }
+
+    /** Дистанция камеры от третьего лица, пока включён Free Look (-1 - не меняем). */
+    public static float cameraDistance() {
+        FreeLookModule m = INSTANCE;
+        return m != null && m.isEnabled() ? m.distance.get() : -1f;
     }
 
     /** Мгновенно возвращает камеру к направлению тела. */

@@ -418,6 +418,8 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPack2Modules.ShareTrackModule());
         ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPack2Modules.PingAlertModule());
         ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPack2Modules.NewDayToastModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.StreamerModeModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.media.MusicPlayerModule());
         // PLAYER
         ModuleManager.register(new InfoModules.SpeedModule());
         ModuleManager.register(new InfoModules.RotationModule());
@@ -508,6 +510,11 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ClickTracker.poll();
 
         if (client.player == null || client.options.hideGui || !ModConfig.hudEnabled) {
+            return;
+        }
+
+        // Под открытым меню HUD всё равно закрыт размытием - не тратим на него кадр
+        if (client.screen instanceof net.developer.chromavisuals.client.gui.MenuScreenBase) {
             return;
         }
 

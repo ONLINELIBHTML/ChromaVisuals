@@ -28,11 +28,16 @@ public enum Category {
     /** Инструменты для строителей (линейка, фигуры, превью блока...). */
     BUILD("Build"),
     /** Запись видео, скриншоты, Discord, музыка. */
-    MEDIA("Media");
+    MEDIA("Media"),
+    /** Чат: фильтры, упоминания, перевод, калькулятор... */
+    CHAT("Chat"),
+    /** Удобства: подсказки, инвентарь, кнопки меню, звук, режим стримера. */
+    UTILITY("Utility");
 
     /** Вкладки боковой панели по порядку. */
     public static final Category[] TABS = {
-            ACTIVE, FAVORITES, VISUALS, HUD, ASSIST, PVP, OVERVIEW, WORLD, MEDIA, BUILD, EFFECTS, PERFORMANCE, SETTINGS
+            ACTIVE, FAVORITES, VISUALS, EFFECTS, HUD, ASSIST, PVP, OVERVIEW, CHAT, WORLD, UTILITY, MEDIA, BUILD,
+            PERFORMANCE, SETTINGS
     };
 
     private final String displayName;

@@ -35,6 +35,7 @@ public class TargetHudModule extends Module implements HudDraggable {
     private final BooleanSetting showArmor = register(new BooleanSetting("Show Armor", "Armor points of the target", true));
     private final BooleanSetting showCompare = register(new BooleanSetting(
             "Show Comparison", "Whether you are ahead or behind in health", true));
+    private final BooleanSetting hearts = register(new BooleanSetting("Hearts", "A row of hearts like in vanilla under the health bar", true));
     private final NumberSetting holdSeconds = register(new NumberSetting(
             "Hold Time", "How long to keep showing the target after you look away or stop hitting it", 0, 10, 1, 3, " s"));
 
@@ -161,12 +162,20 @@ public class TargetHudModule extends Module implements HudDraggable {
             HudStyle.text(g, font, armor, right - ModFont.width(font, armor), py + 26, 0xFF8FA3FF, 1f);
         }
 
+        int extra = 0;
+        if (this.hearts.get()) {
+            int hw = net.developer.chromavisuals.client.HeartRow.width(max, absorption);
+            float hs = Math.min(1f, (px + w - 7 - (px + 7)) / (float) hw);
+            net.developer.chromavisuals.client.HeartRow.draw(g, px + 7, py + 38, health, max, absorption, hs, appear);
+            extra = 12;
+        }
+
         if (this.showCompare.get() && target != null) {
             float mine = player.getHealth() + player.getAbsorptionAmount();
             float theirs = health + absorption;
             boolean ahead = mine >= theirs;
             String text = ahead ? "You are ahead" : "You are behind";
-            HudStyle.text(g, font, text, px + 7, py + 40, ahead ? 0xFF3DD68C : 0xFFE5484D, 1f);
+            HudStyle.text(g, font, text, px + 7, py + 40 + extra, ahead ? 0xFF3DD68C : 0xFFE5484D, 1f);
         }
     }
 
@@ -193,7 +202,7 @@ public class TargetHudModule extends Module implements HudDraggable {
 
     @Override
     public int hudHeight() {
-        return this.showCompare.get() ? 52 : 38;
+        return (this.showCompare.get() ? 52 : 38) + (this.hearts.get() ? 12 : 0);
     }
 
     @Override

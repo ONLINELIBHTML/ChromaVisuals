@@ -318,28 +318,19 @@ public final class UiTheme {
 
     /** Линия заданной толщины (в GUI-пикселях) с субпиксельным разрешением - для иконок. */
     public static void line(GuiGraphicsExtractor g, float x1, float y1, float x2, float y2, float thickness, int color) {
+        // Один повёрнутый прямоугольник вместо цепочки квадратиков: в десятки раз меньше элементов в кадре
         int c = f(color);
-        int s = ss();
-        beginDevice(g, s);
-
-        float dx = (x2 - x1) * s;
-        float dy = (y2 - y1) * s;
+        float dx = x2 - x1;
+        float dy = y2 - y1;
         float length = (float) Math.sqrt(dx * dx + dy * dy);
-        int steps = Math.max(1, (int) Math.ceil(length * 2));
-        float th = Math.max(1f, thickness * s);
-        float half = th / 2f;
-
-        for (int i = 0; i <= steps; i++) {
-            float t = (float) i / steps;
-            float px = x1 * s + dx * t;
-            float py = y1 * s + dy * t;
-            int ix = Math.round(px - half);
-            int iy = Math.round(py - half);
-            int size = Math.max(1, Math.round(th));
-            g.fill(ix, iy, ix + size, iy + size, c);
-        }
-
-        endDevice(g, s);
+        float th = Math.max(0.5f, thickness);
+        g.pose().pushMatrix();
+        g.pose().translate(x1, y1);
+        g.pose().rotate((float) Math.atan2(dy, dx));
+        g.pose().translate(-th / 2f, -th / 2f);
+        g.pose().scale((length + th) / 256f, th / 16f);
+        g.fill(0, 0, 256, 16, c);
+        g.pose().popMatrix();
     }
 
     public static void text(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {

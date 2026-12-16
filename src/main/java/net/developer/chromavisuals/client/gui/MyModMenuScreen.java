@@ -284,6 +284,15 @@ public class MyModMenuScreen extends MenuScreenBase {
             return;
         }
 
+        if (tab == Category.MEDIA) {
+            y = this.section("Music Player", w, y);
+            Widgets.Button open = new Widgets.Button("Open music player", Widgets.Button.PRIMARY,
+                    () -> Minecraft.getInstance().setScreen(new MusicPlayerScreen(this)));
+            open.size(w, 26);
+            y = this.put(open, y);
+            y = this.section("Features", w, y + 2);
+        }
+
         if (tab == Category.WORLD) {
             y = this.section("Waypoints", w, y);
             Widgets.Button manage = new Widgets.Button("Manage waypoints", Widgets.Button.PRIMARY,

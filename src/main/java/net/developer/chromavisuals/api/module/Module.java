@@ -31,7 +31,7 @@ public abstract class Module {
     protected Module(String name, String description, Category category, boolean defaultEnabled, int defaultKey) {
         this.name = name;
         this.description = description;
-        this.category = category;
+        this.category = MenuLayout.place(name, category);
         this.enabled = defaultEnabled;
         // keybind есть у каждого модуля (по умолчанию NONE), назначается в окне настроек.
         this.keybind = new KeybindSetting(name + ".key", defaultKey);

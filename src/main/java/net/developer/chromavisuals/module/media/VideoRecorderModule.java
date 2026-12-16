@@ -94,6 +94,16 @@ public class VideoRecorderModule extends Module implements HudDraggable {
                 text = text + "  ·  Alt+O";
             }
             NotificationsModule.push(msg[0], text, good ? 0xFF3DD68C : 0xFFE5484D, icon);
+            if (!good && !msg[0].startsWith("Downloading") && !msg[0].startsWith("Saving")) {
+                // ошибки пишем и в чат: уведомление быстро исчезает (или уведомления выключены)
+                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                if (mc.gui != null && mc.level != null) {
+                    mc.gui.getChat().addClientSystemMessage(net.minecraft.network.chat.Component.literal("[Video Recorder] ")
+                            .withStyle(net.minecraft.ChatFormatting.RED)
+                            .append(net.minecraft.network.chat.Component.literal(Translations.description(msg[0])
+                                    + (text.isEmpty() ? "" : ": " + Translations.description(text))).withStyle(net.minecraft.ChatFormatting.GRAY)));
+                }
+            }
         });
     }
 

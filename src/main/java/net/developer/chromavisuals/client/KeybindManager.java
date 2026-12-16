@@ -78,6 +78,11 @@ public final class KeybindManager {
             return mc.options.keyUse.isDown();
         }
 
+        // 1002+ - средняя и боковые кнопки мыши (1000 + номер кнопки GLFW)
+        if (keyCode >= 1002 && keyCode <= 1007) {
+            return GLFW.glfwGetMouseButton(handle, keyCode - 1000) == GLFW.GLFW_PRESS;
+        }
+
         return GLFW.glfwGetKey(handle, keyCode) == GLFW.GLFW_PRESS;
     }
 }

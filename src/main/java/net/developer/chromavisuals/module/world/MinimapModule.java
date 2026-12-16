@@ -238,7 +238,7 @@ public class MinimapModule extends Module implements HudDraggable {
             ModFont.drawBold(g, mc.font, "N", Math.round(cx) - 2, py + 1, 0xFFF4F5FA, true);
         }
         if (this.coords.get()) {
-            String c = p.getBlockX() + ", " + p.getBlockY() + ", " + p.getBlockZ();
+            String c = net.developer.chromavisuals.module.overview.StreamerModeModule.hideCoords() ? "***, ***, ***" : p.getBlockX() + ", " + p.getBlockY() + ", " + p.getBlockZ();
             int w = ModFont.width(mc.font, c);
             ModFont.draw(g, mc.font, c, px + (s - w) / 2, py + s + 3, 0xFFF4F5FA, false);
         }

@@ -119,6 +119,9 @@ public final class ScrollView {
             if (!e.visible || e.y + e.h < this.y || e.y > this.y + this.h) {
                 continue;
             }
+            // Каждая карточка - свой слой: игра ищет пересечения только внутри слоя,
+            // иначе на каждый элемент перебирались все предыдущие и меню сильно просаживало FPS
+            g.nextStratum();
             e.render(g, font, dt);
         }
 

@@ -41,7 +41,7 @@ public class WindowTitleModule extends Module {
         if (mc.getSingleplayerServer() != null) {
             place = mc.getSingleplayerServer().getWorldData().getLevelName();
         } else if (server != null) {
-            place = server.name;
+            place = StreamerModeModule.hideServer() ? "Multiplayer" : server.name;
         }
         String player = mc.getUser().getName();
         return m.format.get()

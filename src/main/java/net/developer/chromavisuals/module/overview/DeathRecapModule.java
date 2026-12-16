@@ -63,7 +63,7 @@ public class DeathRecapModule extends Module {
 
         Component msg = Component.literal("☠ Death Recap").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
                 .append(Component.literal("\n  Where: ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(p.getBlockX() + " " + p.getBlockY() + " " + p.getBlockZ()
+                .append(Component.literal(StreamerModeModule.hideCoords() ? "*** *** ***" : p.getBlockX() + " " + p.getBlockY() + " " + p.getBlockZ()
                         + " (" + mc.level.dimension().identifier().getPath() + ")").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal("\n  Cause: ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(cause).withStyle(ChatFormatting.WHITE))

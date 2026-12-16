@@ -179,6 +179,10 @@ public final class MediaSession {
 
     /** Лучшая сессия для источника: играющая важнее стоящей на паузе, затем текущая по мнению Windows. */
     public static Track pick(int source) {
+        Track own = net.developer.chromavisuals.media.player.MusicPlayer.asSession();
+        if (own != null && (own.playing() || !available())) {
+            return own; // встроенный плеер важнее всего остального
+        }
         if (!available()) {
             return null;
         }
@@ -211,6 +215,11 @@ public final class MediaSession {
             case SOURCE_YOUTUBE_MUSIC -> t.isBrowser() || id.contains("youtube");
             default -> true;
         };
+    }
+
+    /** Обложка для трека встроенного плеера. */
+    public static void putCover(String artist, String title, String file) {
+        COVERS.put(artist + "|" + title, file);
     }
 
     /** Путь к файлу обложки трека или null (обложки нет / ещё не получена). */

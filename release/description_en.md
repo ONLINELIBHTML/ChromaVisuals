@@ -40,6 +40,9 @@ and an optimization mode for low-end PCs.
   Rain Ripples, Cold Breath, Wet Drips, Pollen, Breath Bubbles, Place Effects, Torch Sparks, Elytra Trail, Big Splash,
   Crit Stars, Level Up Effect, Lens Flare, Speed Lines, Rain on Screen, Cinematic Bars,
   Lava Embers, Heal Hearts, Enchanted Sparkles, Desert Wind, Hurt Flash, Lightning Flash, Film Grain, Scanlines.
+- **Music Player (M)** — built-in player for your mp3, ogg and wav files: library with search, favorites,
+  shuffle, repeat, album covers and internet radio (works with the widget, lyrics and Discord).
+- **Streamer Mode** — hides coordinates, the server address and the F3 screen while you stream.
 - **Music** — the track playing on your PC: widget with album art, in-world spectrum visualizer, Spectrum HUD,
   track change toasts, Play/Pause / Next / Previous / volume keys, Share Track and
   **synced lyrics floating 1–5 blocks around you** (Windows).
@@ -57,14 +60,15 @@ and an optimization mode for low-end PCs.
 - Optional: Sodium, Sodium Extra
 
 ## Controls
-- **J** — open/close the menu · **C** — zoom · drag HUD elements with the mouse while the chat is open
+- **J** — open/close the menu · **M** — music player · **C** — zoom · drag HUD elements with the mouse while the chat is open
 
 ## Network use (transparency)
 The mod only connects to the internet for features you turn on:
 - **Chat Translator** — sends chat messages you translate to Google Translate;
 - **Lyrics** — looks up lyrics of the current track on lrclib.net;
 - **Discord RPC** — your skin head picture is loaded by Discord from mc-heads.net;
-- **Video Recorder** — on Windows it can download FFmpeg (~90 MB) from the official BtbN builds on GitHub,
+- **Music Player** — the Radio tab searches stations in the open radio-browser.info catalog and plays the stream you pick;
+- **Video Recorder** — on Windows it can download FFmpeg (~90 MB) from the official BtbN builds on GitHub (or gyan.dev),
   **only if you allow it** in its settings.
 No analytics, no telemetry, no accounts.
 

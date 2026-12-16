@@ -36,6 +36,11 @@ public final class ActionKey {
         if (keyCode == 1001) {
             return mc.options.keyUse.isDown();
         }
+        // 1002+ - средняя и боковые кнопки мыши (1000 + номер кнопки GLFW)
+        if (keyCode >= 1002 && keyCode <= 1007) {
+            return GLFW.glfwGetMouseButton(mc.getWindow().handle(), keyCode - 1000) == GLFW.GLFW_PRESS;
+        }
+
         return GLFW.glfwGetKey(mc.getWindow().handle(), keyCode) == GLFW.GLFW_PRESS;
     }
 

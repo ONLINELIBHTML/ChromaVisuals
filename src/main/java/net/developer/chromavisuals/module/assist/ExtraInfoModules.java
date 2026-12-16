@@ -223,7 +223,7 @@ public final class ExtraInfoModules {
                     time = String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
                 }
 
-                out.add(name + (level > 1 ? " " + level : "") + "  " + time);
+                out.add(withIcon(net.minecraft.client.gui.Gui.getMobEffectSprite(effect.getEffect()), name + (level > 1 ? " " + level : "") + "  " + time));
             }
         }
     }

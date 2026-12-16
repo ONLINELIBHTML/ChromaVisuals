@@ -18,6 +18,10 @@ public class ThirdPersonModule extends Module {
 
     /** Новая дистанция с учётом размера игрока (vanilla - 4 блока на обычный размер). */
     public static float adjust(float vanilla) {
+        float freeLook = FreeLookModule.cameraDistance();
+        if (freeLook > 0) {
+            return vanilla / 4f * freeLook;
+        }
         ThirdPersonModule m = INSTANCE;
         if (m == null || !m.isEnabled()) {
             return vanilla;

@@ -182,6 +182,8 @@ public abstract class MenuScreenBase extends Screen {
         this.fadeValue = Math.min(1f, this.fadeValue + dt * 7f * ModConfig.menuAnimationSpeed);
         UiTheme.fade = this.fadeValue * this.fadeValue * (3f - 2f * this.fadeValue);
 
+        // Меню - отдельный слой, не смешивается с HUD под ним
+        g.nextStratum();
         g.pose().pushMatrix();
         g.pose().scale(this.ui, this.ui);
 
@@ -218,10 +220,12 @@ public abstract class MenuScreenBase extends Screen {
 
             for (UiElement e : this.fixed) {
                 if (e.visible) {
+                    g.nextStratum();
                     e.render(g, this.font, dt);
                 }
             }
 
+            g.nextStratum();
             this.drawOverlay(g, mouseX, mouseY, dt);
 
             if (Dropdown.isOpen()) {
@@ -286,6 +290,11 @@ public abstract class MenuScreenBase extends Screen {
         double mx = event.x() / this.ui;
         double my = event.y() / this.ui;
         int button = event.button();
+
+        // Колёсико и боковые кнопки мыши можно назначить на функцию
+        if (Widgets.KeybindRow.onMouse(button)) {
+            return true;
+        }
 
         // Открытый выпадающий список забирает клик (выбор пункта или закрытие)
         if (Dropdown.mouseClicked(mx, my, button)) {

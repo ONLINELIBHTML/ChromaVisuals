@@ -227,6 +227,14 @@ public class WinterModule extends Module {
         if (this.groundSnow.get()) {
             this.growCover(level, self, scale);
             this.validateSome(level);
+        } else if (!this.patchList.isEmpty()) {
+            // покров выключили в настройках - убираем его сразу
+            this.patches.clear();
+            this.patchList.clear();
+            this.validateCursor = 0;
+        }
+        if (!this.footprints.get() && !this.prints.isEmpty()) {
+            this.prints.clear();
         }
 
         if (this.footprints.get()) {
@@ -283,7 +291,7 @@ public class WinterModule extends Module {
             }
 
             Patch patch = new Patch(x, y, z, surfaceTop(level, above), this.ticks, this.random.nextInt(4));
-            patch.light = LevelRenderer.getLightCoords(level, above);
+            patch.light = lightAt(level, above);
             patch.lightTick = this.ticks;
             this.addPatch(patch);
         }
@@ -293,8 +301,23 @@ public class WinterModule extends Module {
      * По кругу проверяет участки: если землю убрали или над ней построили блок - участок удаляется,
      * иначе время от времени обновляется его освещение. Проверка идёт порциями, чтобы не нагружать тик.
      */
+    /**
+     * Свет над землёй. Если чанк ещё не освещён, игра отдаёт 0 даже под открытым небом,
+     * и снег навсегда становился чёрным. Под небом свет неба не может быть нулевым - берём полный.
+     */
+    private static int lightAt(ClientLevel level, BlockPos above) {
+        int light = LevelRenderer.getLightCoords(level, above);
+        if (((light >> 20) & 0xF) == 0) {
+            light |= 0xF00000;
+        }
+        return light;
+    }
+
     private void validateSome(ClientLevel level) {
-        int checks = 32;
+        int checks = 64;
+        Player self = Minecraft.getInstance().player;
+        int keep = Math.round(this.snowRadius.get()) + 6;
+        long keepSq = (long) keep * keep;
 
         while (checks-- > 0 && !this.patchList.isEmpty()) {
             if (this.validateCursor >= this.patchList.size()) {
@@ -304,13 +327,16 @@ public class WinterModule extends Module {
             Patch patch = this.patchList.get(this.validateCursor);
             BlockPos above = new BlockPos(patch.x, patch.y, patch.z);
 
-            if (!canHoldSnow(level, above)) {
+            long ddx = self == null ? 0 : patch.x - self.getBlockX();
+            long ddz = self == null ? 0 : patch.z - self.getBlockZ();
+            // далёкий снег убираем: раньше он копился и оставался до перезапуска
+            if (ddx * ddx + ddz * ddz > keepSq || !canHoldSnow(level, above)) {
                 this.removePatchAt(this.validateCursor); // на этом месте теперь другой участок - курсор не двигаем
                 continue;
             }
 
-            if (this.ticks - patch.lightTick > 80) {
-                patch.light = LevelRenderer.getLightCoords(level, above);
+            if (this.ticks - patch.lightTick > 40) {
+                patch.light = lightAt(level, above);
                 patch.lightTick = this.ticks;
             }
 

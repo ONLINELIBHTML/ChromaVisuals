@@ -124,6 +124,8 @@ public final class ModuleManager {
     public static void renderHudAll(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         for (Module module : MODULES) {
             if (module.isEnabled()) {
+                // свой слой на каждую функцию: так игра быстрее раскладывает элементы HUD
+                graphics.nextStratum();
                 module.renderHud(graphics, deltaTracker);
             }
         }

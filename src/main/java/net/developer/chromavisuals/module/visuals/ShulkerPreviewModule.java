@@ -28,70 +28,131 @@ public class ShulkerPreviewModule extends Module {
     private static final int TITLE = 14;
 
     public ShulkerPreviewModule() {
-        super("Shulker Preview", "Hover a shulker box in any inventory to see everything inside it",
+        super("Shulker Preview", "Hover a shulker box in any inventory to see everything inside it. Hold Ctrl to freeze it and hover the items inside",
                 Category.VISUALS, false);
         INSTANCE = this;
+    }
+
+    private final net.developer.chromavisuals.api.module.ModeSetting lockKey = register(new net.developer.chromavisuals.api.module.ModeSetting(
+            "Lock Key", "Hold this key to freeze the preview and hover items inside it to see their tooltips",
+            new String[]{"Ctrl", "Alt", "Shift"}, 0));
+
+    /** Закреплённое превью: шалкер, его содержимое и место на экране. */
+    private static ItemStack lockedStack = ItemStack.EMPTY;
+    private static int lockedX;
+    private static int lockedY;
+
+    private static boolean lockHeld() {
+        Minecraft mc = Minecraft.getInstance();
+        return switch (INSTANCE.lockKey.index()) {
+            case 1 -> mc.hasAltDown();
+            case 2 -> mc.hasShiftDown();
+            default -> mc.hasControlDown();
+        };
+    }
+
+    private static boolean isShulker(ItemStack stack) {
+        return stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof ShulkerBoxBlock
+                && stack.get(DataComponents.CONTAINER) != null;
+    }
+
+    /**
+     * Вызывается миксином до обычной подсказки. true - превью закреплено и курсор над ним:
+     * обычную подсказку слота под превью не рисуем.
+     */
+    public static boolean coversTooltip(int mouseX, int mouseY) {
+        ShulkerPreviewModule module = INSTANCE;
+        if (module == null || !module.isEnabled() || lockedStack.isEmpty() || !lockHeld()) {
+            return false;
+        }
+        return mouseX >= lockedX && mouseX < lockedX + width() && mouseY >= lockedY && mouseY < lockedY + height();
+    }
+
+    private static int width() {
+        return 9 * SLOT + PAD * 2;
+    }
+
+    private static int height() {
+        return 3 * SLOT + PAD * 2 + TITLE;
     }
 
     /** Вызывается миксином после отрисовки подсказки контейнера. */
     public static void render(GuiGraphicsExtractor g, Slot hovered, int mouseX, int mouseY) {
         ShulkerPreviewModule module = INSTANCE;
 
-        if (module == null || !module.isEnabled() || hovered == null || !hovered.hasItem()) {
+        if (module == null || !module.isEnabled()) {
             return;
         }
 
-        ItemStack stack = hovered.getItem();
+        Minecraft mc = Minecraft.getInstance();
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
+        boolean held = lockHeld();
+        ItemStack stack;
+        int x;
+        int y;
 
-        if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof ShulkerBoxBlock)) {
-            return;
-        }
-
-        ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
-
-        if (contents == null) {
-            return;
+        if (held && !lockedStack.isEmpty()) {
+            // закреплено: не следуем за курсором
+            stack = lockedStack;
+            x = lockedX;
+            y = lockedY;
+        } else {
+            if (hovered == null || !hovered.hasItem() || !isShulker(hovered.getItem())) {
+                if (!held) {
+                    lockedStack = ItemStack.EMPTY;
+                }
+                return;
+            }
+            stack = hovered.getItem();
+            // Над курсором - так предпросмотр не перекрывает обычную подсказку, которая идёт вправо-вниз
+            x = Math.max(4, Math.min(screenW - width() - 4, mouseX - width() / 2));
+            y = mouseY - height() - 14;
+            if (y < 4) {
+                y = Math.min(screenH - height() - 4, mouseY + 28);
+            }
+            lockedStack = stack;
+            lockedX = x;
+            lockedY = y;
         }
 
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
-        contents.copyInto(items);
-
-        Minecraft mc = Minecraft.getInstance();
+        stack.get(DataComponents.CONTAINER).copyInto(items);
         Font font = mc.font;
-        int screenW = mc.getWindow().getGuiScaledWidth();
-        int screenH = mc.getWindow().getGuiScaledHeight();
-
-        int width = 9 * SLOT + PAD * 2;
-        int height = 3 * SLOT + PAD * 2 + TITLE;
-
-        // Над курсором - так предпросмотр не перекрывает обычную подсказку, которая идёт вправо-вниз
-        int x = Math.max(4, Math.min(screenW - width - 4, mouseX - width / 2));
-        int y = mouseY - height - 14;
-
-        if (y < 4) {
-            y = Math.min(screenH - height - 4, mouseY + 28);
-        }
+        int width = width();
+        int height = height();
 
         g.nextStratum();
         UiTheme.rrect(g, x, y, width, height, 6, 0xF0101320);
-        UiTheme.rrectBorder(g, x, y, width, height, 6, UiTheme.withAlpha(UiTheme.accent(), 0.8f));
+        UiTheme.rrectBorder(g, x, y, width, height, 6, UiTheme.withAlpha(held ? 0xFFF5B83D : UiTheme.accent(), 0.8f));
 
-        ModFont.draw(g, font, stack.getHoverName().getString(), x + PAD, y + 5, 0xFFE8E8F4, false);
+        String title = stack.getHoverName().getString();
+        ModFont.draw(g, font, title, x + PAD, y + 5, 0xFFE8E8F4, false);
+        String hint = held ? "Locked" : module.lockKey.get();
+        ModFont.draw(g, font, hint, x + width - PAD - ModFont.width(font, hint), y + 5, held ? 0xFFF5B83D : 0xFF6B7088, false);
 
         int gridX = x + PAD;
         int gridY = y + PAD + TITLE - 2;
+        ItemStack under = ItemStack.EMPTY;
 
         for (int i = 0; i < 27; i++) {
             int sx = gridX + (i % 9) * SLOT;
             int sy = gridY + (i / 9) * SLOT;
-            g.fill(sx, sy, sx + SLOT - 1, sy + SLOT - 1, 0x66000000);
-
             ItemStack item = items.get(i);
+            boolean over = held && mouseX >= sx && mouseX < sx + SLOT - 1 && mouseY >= sy && mouseY < sy + SLOT - 1;
+            g.fill(sx, sy, sx + SLOT - 1, sy + SLOT - 1, over ? 0x66FFFFFF : 0x66000000);
 
             if (!item.isEmpty()) {
                 g.item(item, sx + 1, sy + 1);
                 g.itemDecorations(font, item, sx + 1, sy + 1);
+                if (over) {
+                    under = item;
+                }
             }
+        }
+
+        if (!under.isEmpty()) {
+            g.setTooltipForNextFrame(font, under, mouseX, mouseY);
         }
     }
 }

@@ -20,6 +20,16 @@ public abstract class AssistModule extends Module {
             "Panel", "Standalone: its own movable panel. Group 1-4: stacked in a column with the other features of that group",
             PANELS, 1));
 
+    /**
+     * Строка с иконкой: ICON + id спрайта + ICON_END + текст. Панель рисует спрайт слева от текста.
+     */
+    public static final char ICON = '\u0001';
+    public static final char ICON_END = '\u0002';
+
+    public static String withIcon(net.minecraft.resources.Identifier sprite, String text) {
+        return ICON + sprite.toString() + ICON_END + text;
+    }
+
     protected AssistModule(String name, String description, boolean defaultEnabled) {
         this(name, description, Category.ASSIST, defaultEnabled);
     }

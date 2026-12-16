@@ -124,6 +124,17 @@ public final class Widgets {
                 UiTheme.line(g, cx - 1.5f, cy - 2f, cx + 2.5f, cy + 0.25f, t, color);
                 UiTheme.line(g, cx - 1.5f, cy + 2.5f, cx + 2.5f, cy + 0.25f, t, color);
             }
+            case CHAT -> { // облачко сообщения
+                UiTheme.rrectBorder(g, cx - 5, cy - 4, 11, 8, 3, color);
+                UiTheme.line(g, cx - 2f, cy + 3.5f, cx - 3.5f, cy + 6f, t, color);
+                UiTheme.fill(g, cx - 2, cy - 1, cx - 1, cy, color);
+                UiTheme.fill(g, cx, cy - 1, cx + 1, cy, color);
+                UiTheme.fill(g, cx + 2, cy - 1, cx + 3, cy, color);
+            }
+            case UTILITY -> { // гаечный ключ
+                UiTheme.line(g, cx - 4f, cy + 4f, cx + 1.5f, cy - 1.5f, 1.4f, color);
+                circle(g, cx + 2.5f, cy - 2.5f, 2.6f, t, color, 100, 350);
+            }
             case SETTINGS -> { // шестерёнка
                 circle(g, cx, cy, 3.2f, 1.6f, color, 0, 360);
                 for (int i = 0; i < 6; i++) {
@@ -874,6 +885,12 @@ public final class Widgets {
             if (key == MOUSE_RIGHT) {
                 return "RMB";
             }
+            if (key == 1002) {
+                return "MMB";
+            }
+            if (key > 1002 && key <= 1007) {
+                return "Mouse " + (key - 1000 + 1);
+            }
 
             String printable = GLFW.glfwGetKeyName(key, 0);
             if (printable != null && !printable.isEmpty()) {
@@ -906,6 +923,17 @@ public final class Widgets {
                 case GLFW.GLFW_KEY_RIGHT -> "Right";
                 default -> "Key " + key;
             };
+        }
+
+        /** Средняя или боковая кнопка мыши, пока строка ждёт клавишу. true - нажатие поглощено. */
+        public static boolean onMouse(int button) {
+            KeybindRow row = listening;
+            if (row == null || button < 2 || button > 7) {
+                return false;
+            }
+            listening = null;
+            row.setting.setKey(1000 + button);
+            return true;
         }
 
         /** Обрабатывает нажатие, пока строка ждёт клавишу. Возвращает true, если нажатие поглощено. */

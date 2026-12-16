@@ -85,9 +85,65 @@ public final class FFmpeg {
         return MediaSession.WINDOWS;
     }
 
+    /** Источник сборки: архив и файл с его SHA-256. */
+    private record Source(String zip, String checksums, String name) {
+    }
+
+    /**
+     * Откуда качать, по порядку. Если первый источник недоступен (ссылка сменилась, GitHub заблокирован
+     * провайдером и т.п.), пробуем следующий.
+     */
+    private static final List<Source> SOURCES = List.of(
+            new Source(RELEASE + ZIP, RELEASE + "checksums.sha256", ZIP),
+            new Source(RELEASE + "ffmpeg-master-latest-win64-gpl.zip", RELEASE + "checksums.sha256", "ffmpeg-master-latest-win64-gpl.zip"),
+            new Source("https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+                    "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256", null));
+
     /** Скачивает FFmpeg в config/chromavisuals/ffmpeg (Windows). Блокирующий вызов. */
     public static boolean download() {
         downloadError = null;
+        StringBuilder errors = new StringBuilder();
+        for (Source source : SOURCES) {
+            try {
+                if (downloadFrom(source)) {
+                    downloadError = null;
+                    return true;
+                }
+            } catch (Exception e) {
+                String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                if (errors.length() > 0) {
+                    errors.append("; ");
+                }
+                errors.append(msg);
+            }
+        }
+        downloadError = errors.length() == 0 ? "download failed" : errors.toString();
+        return false;
+    }
+
+    /** Ищет контрольную сумму файла: строки вида "hash  name", "hash *name" или просто "hash". */
+    private static String expectedHash(String sums, String name) {
+        for (String line : sums.split("\n")) {
+            String[] f = line.trim().split("\\s+");
+            if (f.length == 0 || f[0].length() != 64) {
+                continue;
+            }
+            if (name == null && f.length == 1) {
+                return f[0].toLowerCase(Locale.ROOT);
+            }
+            if (f.length >= 2) {
+                String file = f[f.length - 1].replace("*", "");
+                int slash = file.lastIndexOf('/');
+                file = file.substring(slash + 1);
+                if (name == null || file.equals(name)) {
+                    return f[0].toLowerCase(Locale.ROOT);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean downloadFrom(Source source) throws Exception {
         downloadProgress = 0f;
         Path dir = localDir();
         Path tmp = dir.resolve("download.zip");
@@ -97,21 +153,19 @@ public final class FFmpeg {
                     .connectTimeout(Duration.ofSeconds(20)).build();
 
             // Ожидаемая контрольная сумма
-            String sums = http.send(HttpRequest.newBuilder(URI.create(RELEASE + "checksums.sha256")).build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).body();
-            String expected = null;
-            for (String line : sums.split("\n")) {
-                String[] f = line.trim().split("\\s+");
-                if (f.length == 2 && f[1].equals(ZIP)) {
-                    expected = f[0].toLowerCase(Locale.ROOT);
-                }
+            HttpResponse<String> sumsResp = http.send(HttpRequest.newBuilder(URI.create(source.checksums()))
+                    .header("User-Agent", "ChromaVisuals").timeout(Duration.ofSeconds(30)).build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (sumsResp.statusCode() != 200) {
+                throw new IllegalStateException("checksums HTTP " + sumsResp.statusCode());
             }
+            String expected = expectedHash(sumsResp.body(), source.name());
             if (expected == null) {
                 throw new IllegalStateException("checksum not found");
             }
 
-            HttpResponse<InputStream> resp = http.send(HttpRequest.newBuilder(URI.create(RELEASE + ZIP)).build(),
-                    HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<InputStream> resp = http.send(HttpRequest.newBuilder(URI.create(source.zip()))
+                    .header("User-Agent", "ChromaVisuals").build(), HttpResponse.BodyHandlers.ofInputStream());
             if (resp.statusCode() != 200) {
                 throw new IllegalStateException("HTTP " + resp.statusCode());
             }
@@ -155,10 +209,10 @@ public final class FFmpeg {
                 throw new IllegalStateException("ffmpeg.exe not in archive");
             }
             cachedPath = null;
-            return find() != null;
-        } catch (Exception e) {
-            downloadError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            return false;
+            if (find() == null) {
+                throw new IllegalStateException("ffmpeg.exe does not start");
+            }
+            return true;
         } finally {
             try {
                 Files.deleteIfExists(tmp);

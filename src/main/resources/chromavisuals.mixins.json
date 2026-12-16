@@ -40,7 +40,9 @@
     "ChatHistoryMixin",
     "CameraCycleMixin",
     "SoundFilterMixin",
-    "TabPingMixin"
+    "TabPingMixin",
+    "FreeLookScrollMixin",
+    "StreamerDebugMixin"
   ],
   "injectors": {
     "defaultRequire": 1

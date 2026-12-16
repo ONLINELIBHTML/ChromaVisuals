@@ -156,7 +156,7 @@ public class DiscordRpcModule extends Module {
                 details = this.showWorld.get() ? t("Singleplayer", "Одиночная игра") + " · " + world : t("Singleplayer", "Одиночная игра");
                 key = "sp:" + world;
             } else if (server != null) {
-                details = this.showServer.get() ? t("Playing on ", "Играет на ") + server.ip : t("Multiplayer", "Сетевая игра");
+                details = this.showServer.get() && !net.developer.chromavisuals.module.overview.StreamerModeModule.hideServer() ? t("Playing on ", "Играет на ") + server.ip : t("Multiplayer", "Сетевая игра");
                 key = "mp:" + server.ip;
                 if (this.players.get() && server.players != null && server.players.max() > 0) {
                     JsonObject party = new JsonObject();

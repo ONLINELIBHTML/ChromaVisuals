@@ -17,7 +17,16 @@ public abstract class ContainerTooltipMixin {
     @Shadow
     protected Slot hoveredSlot;
 
-    @Inject(method = "extractTooltip(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V", at = @At("TAIL"))
+    @Inject(method = "extractTooltip(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V", at = @At("HEAD"), cancellable = true)
+    private void chromavisuals$lockedPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+        // Превью шалкера закреплено и курсор над ним: рисуем только его (с подсказкой предмета внутри)
+        if (ShulkerPreviewModule.coversTooltip(mouseX, mouseY)) {
+            ShulkerPreviewModule.render(graphics, this.hoveredSlot, mouseX, mouseY);
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "extractTooltip(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V", at = @At("RETURN"))
     private void chromavisuals$shulkerPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
         ShulkerPreviewModule.render(graphics, this.hoveredSlot, mouseX, mouseY);
     }

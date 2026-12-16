@@ -34,6 +34,8 @@ public class PlayerBarsModule extends Module {
 
     private final NumberSetting maxDistance = register(new NumberSetting(
             "Max Distance", "Players farther than this get no bars", 8, 128, 4, 48, " bl."));
+    private final net.developer.chromavisuals.api.module.ModeSetting style = register(new net.developer.chromavisuals.api.module.ModeSetting(
+            "Style", "Bar, hearts like in vanilla, or both", new String[]{"Bar", "Hearts", "Both"}, 2));
     private final BooleanSetting showNames = register(new BooleanSetting(
             "Show Names", "Show the player name above the bar", true));
     private final BooleanSetting showValue = register(new BooleanSetting(
@@ -148,8 +150,22 @@ public class PlayerBarsModule extends Module {
             text = text.isEmpty() ? hp : text + "  " + hp;
         }
 
+        int heartsH = 0;
+        if (this.style.index() != 0) {
+            float hs = barW >= 50 ? 1f : 0.75f;
+            int hw = Math.round(net.developer.chromavisuals.client.HeartRow.width(max, absorption) * hs);
+            heartsH = Math.round(10 * hs);
+            int hy = this.style.index() == 2 ? y - heartsH - 1 : y - 2;
+            net.developer.chromavisuals.client.HeartRow.draw(g, cx - hw / 2, hy, health, max, absorption, hs, 1f);
+        }
+
         if (!text.isEmpty()) {
-            ModFont.draw(g, font, text, cx - ModFont.width(font, text) / 2, y - 11, 0xFFFFFFFF, true);
+            int ty = this.style.index() == 2 ? y - 11 - heartsH - 1 : this.style.index() == 1 ? y - 13 : y - 11;
+            ModFont.draw(g, font, text, cx - ModFont.width(font, text) / 2, ty, 0xFFFFFFFF, true);
+        }
+
+        if (this.style.index() == 1) {
+            return;
         }
 
         // Полоска здоровья в стиле HUD (в Glass/Minimal - скруглённая "пилюля")

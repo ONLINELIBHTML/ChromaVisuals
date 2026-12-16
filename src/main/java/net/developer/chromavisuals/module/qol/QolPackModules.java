@@ -412,7 +412,14 @@ public final class QolPackModules {
 
         @Override
         protected void onEnable() {
-            if (MediaSession.WINDOWS) {
+            // встроенный плеер управляется напрямую
+            if (net.developer.chromavisuals.media.player.MusicPlayer.current() != null) {
+                switch (this.vk) {
+                    case 0xB0 -> net.developer.chromavisuals.media.player.MusicPlayer.next();
+                    case 0xB1 -> net.developer.chromavisuals.media.player.MusicPlayer.previous();
+                    default -> net.developer.chromavisuals.media.player.MusicPlayer.togglePause();
+                }
+            } else if (MediaSession.WINDOWS) {
                 press(this.vk);
             }
             this.setEnabled(false);

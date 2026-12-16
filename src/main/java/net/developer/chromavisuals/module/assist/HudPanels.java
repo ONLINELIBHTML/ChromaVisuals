@@ -125,6 +125,11 @@ public final class HudPanels {
         return list;
     }
 
+    /** Позиция конца id иконки в строке или -1, если иконки нет. */
+    private static int iconEnd(String line) {
+        return !line.isEmpty() && line.charAt(0) == AssistModule.ICON ? line.indexOf(AssistModule.ICON_END) : -1;
+    }
+
     public static void render(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
 
@@ -150,6 +155,7 @@ public final class HudPanels {
 
             scratch.clear();
             assist.collectLines(scratch);
+            net.developer.chromavisuals.module.overview.StreamerModeModule.filter(module, scratch);
 
             if (scratch.isEmpty()) {
                 continue;
@@ -189,7 +195,8 @@ public final class HudPanels {
 
             int width = 0;
             for (String line : panel.shownLines) {
-                width = Math.max(width, ModFont.width(font, line));
+                int cut = iconEnd(line);
+                width = Math.max(width, cut < 0 ? ModFont.width(font, line) : ModFont.width(font, line.substring(cut + 1)) + 11);
             }
 
             // Ширина меняется плавно (цифры "прыгают" - панель нет)
@@ -211,7 +218,18 @@ public final class HudPanels {
             int textX = x + padX + (HudStyle.style() == HudStyle.GLASS && !rightSide ? 2 : 0);
             int ty = y + padY + 1;
             for (int i = 0; i < panel.shownLines.size(); i++) {
-                HudStyle.labeledLine(graphics, font, panel.shownLines.get(i), textX, ty, panel.shownColors.get(i), appear);
+                String line = panel.shownLines.get(i);
+                int cut = iconEnd(line);
+                if (cut >= 0) {
+                    net.minecraft.resources.Identifier sprite = net.minecraft.resources.Identifier.tryParse(line.substring(1, cut));
+                    if (sprite != null) {
+                        graphics.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprite, textX, ty - 1, 9, 9,
+                                net.developer.chromavisuals.client.gui.components.UiTheme.withAlpha(0xFFFFFFFF, appear));
+                    }
+                    HudStyle.labeledLine(graphics, font, line.substring(cut + 1), textX + 11, ty, panel.shownColors.get(i), appear);
+                } else {
+                    HudStyle.labeledLine(graphics, font, line, textX, ty, panel.shownColors.get(i), appear);
+                }
                 ty += lineH;
             }
         }
