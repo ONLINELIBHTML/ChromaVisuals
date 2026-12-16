@@ -33,12 +33,15 @@ and an optimization mode for low-end PCs.
   Chat History+ (up to 2000 messages), Sound Filters, Skip Front View, Mute When Unfocused, Share Coordinates,
   Borderless Window, AFK FPS limit, Analog Clock, Day Progress bar, Hotbar Numbers, F5 Crosshair,
   tooltips for fuel, compost chance, inventory total and stack size, and info lines for climate, armor,
-  attack damage, ore levels, mining time, frame time, slime chunks, full moon, sleep, server lag and world border.
+  attack damage, ore levels, mining time, frame time, slime chunks, full moon, sleep, server lag and world border, weather forecast, CPU usage, packets,
+  date, odometer, phantom timer, food needed, placement facing, Paper Doll, Custom Text, Ping Graph, Chat Emojis,
+  Chat Calculator (=2*64+15), Clear Chat, Death Screenshot, ping numbers in Tab, Ping Alert, New Day toast.
 - **Ambience** — Fireflies at night, Falling Leaves, Projectile Trails, cosmetic Aura (ring, halo, spiral, orbit, wings), Break Effects, Rainbow after rain, Shooting Stars, Cave Dust,
   Rain Ripples, Cold Breath, Wet Drips, Pollen, Breath Bubbles, Place Effects, Torch Sparks, Elytra Trail, Big Splash,
-  Crit Stars, Level Up Effect, Lens Flare, Speed Lines, Rain on Screen, Cinematic Bars.
+  Crit Stars, Level Up Effect, Lens Flare, Speed Lines, Rain on Screen, Cinematic Bars,
+  Lava Embers, Heal Hearts, Enchanted Sparkles, Desert Wind, Hurt Flash, Lightning Flash, Film Grain, Scanlines.
 - **Music** — the track playing on your PC: widget with album art, in-world spectrum visualizer, Spectrum HUD,
-  track change toasts, Play/Pause / Next / Previous keys and
+  track change toasts, Play/Pause / Next / Previous / volume keys, Share Track and
   **synced lyrics floating 1–5 blocks around you** (Windows).
 - **Video Recorder** — record or "save the last 30 seconds", tuned for weak PCs and integrated GPUs
   (uses FFmpeg).

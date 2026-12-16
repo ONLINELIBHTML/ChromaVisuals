@@ -39,7 +39,8 @@
     "PacketTimeMixin",
     "ChatHistoryMixin",
     "CameraCycleMixin",
-    "SoundFilterMixin"
+    "SoundFilterMixin",
+    "TabPingMixin"
   ],
   "injectors": {
     "defaultRequire": 1

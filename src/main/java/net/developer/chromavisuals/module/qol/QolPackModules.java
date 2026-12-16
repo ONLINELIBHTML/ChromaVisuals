@@ -402,7 +402,7 @@ public final class QolPackModules {
     }
 
     /** Медиа-клавиша Windows (плей/пауза, следующий, предыдущий трек). */
-    abstract static class MediaKeyModule extends Module {
+    public abstract static class MediaKeyModule extends Module {
         private final int vk;
 
         MediaKeyModule(String name, String desc, int vk) {
