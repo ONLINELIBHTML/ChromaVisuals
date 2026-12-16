@@ -1,0 +1,99 @@
+package net.developer.chromavisuals.module.hud;
+
+import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.api.module.Category;
+import net.developer.chromavisuals.api.module.HudDraggable;
+import net.developer.chromavisuals.api.module.Module;
+import net.developer.chromavisuals.api.module.NumberSetting;
+import net.developer.chromavisuals.api.module.TextSetting;
+import net.developer.chromavisuals.client.HudStyle;
+import net.developer.chromavisuals.client.ModFont;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Заметка на экране: список дел, координаты базы, что угодно. Строки разделяются символом |. */
+public class NotesModule extends Module implements HudDraggable {
+
+    private final TextSetting text = register(new TextSetting("Text", "Your note. Use | to start a new line",
+            "Get diamonds|Build a farm|Find a village", "your note", 300));
+    private final NumberSetting x = register(new NumberSetting("X", "Horizontal position", 0, 4000, 1, 6, " px"));
+    private final NumberSetting y = register(new NumberSetting("Y", "Vertical position", 0, 4000, 1, 140, " px"));
+
+    private int width = 60;
+    private int height = 12;
+
+    public NotesModule() {
+        super("Notes", "A sticky note on your screen: todo list, base coordinates, anything", Category.HUD, false);
+        this.x.setVisible(false);
+        this.y.setVisible(false);
+    }
+
+    private List<String> lines() {
+        List<String> out = new ArrayList<>();
+        for (String s : this.text.get().split("\\|")) {
+            if (!s.isBlank()) {
+                out.add(s.trim());
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.options.hideGui || !ModConfig.hudEnabled) {
+            return;
+        }
+        List<String> lines = this.lines();
+        if (lines.isEmpty()) {
+            return;
+        }
+        int w = 0;
+        for (String l : lines) {
+            w = Math.max(w, ModFont.width(mc.font, "• " + l));
+        }
+        this.width = w + 12;
+        this.height = lines.size() * 11 + 6;
+        int px = Math.round(this.x.get());
+        int py = Math.round(this.y.get());
+        HudStyle.panel(g, px, py, this.width, this.height, 1f);
+        for (int i = 0; i < lines.size(); i++) {
+            ModFont.draw(g, mc.font, "• " + lines.get(i), px + 6, py + 4 + i * 11, 0xFFF4F5FA, false);
+        }
+    }
+
+    @Override
+    public String hudLabel() {
+        return "Notes";
+    }
+
+    @Override
+    public int hudX() {
+        return Math.round(this.x.get());
+    }
+
+    @Override
+    public int hudY() {
+        return Math.round(this.y.get());
+    }
+
+    @Override
+    public int hudWidth() {
+        return this.width;
+    }
+
+    @Override
+    public int hudHeight() {
+        return this.height;
+    }
+
+    @Override
+    public void setHudPosition(int hx, int hy) {
+        this.x.set(hx);
+        this.y.set(hy);
+    }
+}

@@ -300,6 +300,20 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.effects.NatureAmbienceModules.FallingLeavesModule());
         ModuleManager.register(new net.developer.chromavisuals.module.effects.NatureAmbienceModules.ProjectileTrailsModule());
 
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.BowChargeModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.InventoryHudModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.HotbarDurabilityModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.NotesModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.ScoreboardTweaksModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.DeathRecapModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.WorldAlertsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.HeartbeatModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.RedstoneInfoModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.CropGrowthModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.MiningStatsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.AfkTimerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.AuraModule());
+
         // PLAYER
         ModuleManager.register(new InfoModules.SpeedModule());
         ModuleManager.register(new InfoModules.RotationModule());
