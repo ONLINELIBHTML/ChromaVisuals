@@ -39,6 +39,7 @@ public final class LyricsProvider {
     private static final String API = "https://lrclib.net/api/";
 
     private static final Map<String, Result> CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Long> FAILED_AT = new ConcurrentHashMap<>();
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "ChromaVisuals-Lyrics");
         t.setDaemon(true);
@@ -57,11 +58,23 @@ public final class LyricsProvider {
 
         Result cached = CACHE.get(key);
         if (cached != null) {
-            return cached;
+            // после ошибки сети пробуем снова через 20 секунд, без перезапуска функции
+            Long failedAt = FAILED_AT.get(key);
+            if (cached.status() != Status.ERROR || failedAt == null || System.currentTimeMillis() - failedAt < 20_000L) {
+                return cached;
+            }
         }
 
         CACHE.put(key, LOADING);
-        EXECUTOR.execute(() -> CACHE.put(key, load(cleanArtist, cleanTitle, album, durationMs, key)));
+        EXECUTOR.execute(() -> {
+            Result r = load(cleanArtist, cleanTitle, album, durationMs, key);
+            if (r.status() == Status.ERROR) {
+                FAILED_AT.put(key, System.currentTimeMillis());
+            } else {
+                FAILED_AT.remove(key);
+            }
+            CACHE.put(key, r);
+        });
         return LOADING;
     }
 
@@ -82,37 +95,68 @@ public final class LyricsProvider {
             // битый кэш - загружаем заново
         }
 
-        try {
-            JsonObject best = search(artist, title, durationMs);
+        // Каждый способ поиска пробуем отдельно: сбой одного запроса не должен обрывать остальные
+        JsonObject best = null;
+        int failures = 0;
+        int attempts = 0;
 
-            // "Artist1, Artist2" - пробуем только первого исполнителя
-            int comma = artist.indexOf(", ");
-            if (best == null && comma > 0) {
-                best = search(artist.substring(0, comma).trim(), title, durationMs);
-            }
-            if (best == null && !artist.isEmpty()) {
-                best = searchQuery(artist + " " + title, durationMs);
-            }
-            if (best == null) {
-                best = searchQuery(title, durationMs);
-            }
-
-            if (best == null) {
-                return new Result(Status.NOT_FOUND, null);
-            }
-
-            String text = toCacheText(best);
+        // 1. Точное совпадение по исполнителю, названию, альбому и длине - самая верная версия текста
+        if (!artist.isEmpty() && durationMs > 0) {
+            attempts++;
             try {
-                Files.createDirectories(file.getParent());
-                Files.writeString(file, text, StandardCharsets.UTF_8);
-            } catch (Exception ignored) {
-                // без кэша тоже работает
+                best = exact(artist, title, album, durationMs);
+            } catch (Exception e) {
+                failures++;
             }
-
-            return fromText(text, durationMs);
-        } catch (Exception e) {
-            return new Result(Status.ERROR, null);
         }
+        // 2. Поиск по полям, 3. только первый исполнитель, 4. свободный запрос, 5. только название
+        int comma = artist.indexOf(", ");
+        String[][] tries = {
+                {artist, title},
+                {comma > 0 ? artist.substring(0, comma).trim() : null, title},
+                {null, artist.isEmpty() ? null : artist + " " + title},
+                {null, title}
+        };
+        for (int i = 0; i < tries.length && best == null; i++) {
+            String a = tries[i][0];
+            String q = tries[i][1];
+            if (q == null || (i == 1 && a == null)) {
+                continue;
+            }
+            attempts++;
+            try {
+                best = i < 2 ? search(a, q, durationMs) : searchQuery(q, durationMs);
+            } catch (Exception e) {
+                failures++;
+            }
+        }
+
+        if (best == null) {
+            return new Result(attempts > 0 && failures == attempts ? Status.ERROR : Status.NOT_FOUND, null);
+        }
+
+        String text = toCacheText(best);
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+            // без кэша тоже работает
+        }
+
+        return fromText(text, durationMs);
+    }
+
+    private static JsonObject exact(String artist, String title, String album, long durationMs) throws Exception {
+        String url = API + "get?artist_name=" + enc(artist) + "&track_name=" + enc(title)
+                + (album == null || album.isBlank() ? "" : "&album_name=" + enc(album))
+                + "&duration=" + Math.round(durationMs / 1000.0);
+        JsonElement json = request(url);
+        if (json == null || !json.isJsonObject()) {
+            return null;
+        }
+        JsonArray one = new JsonArray();
+        one.add(json);
+        return best(one, durationMs);
     }
 
     private static String toCacheText(JsonObject o) {

@@ -336,6 +336,58 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.XpInfoModule());
         ModuleManager.register(new net.developer.chromavisuals.module.assist.WorkInfoModules.RangefinderModule());
 
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.ClimateModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.ArmorStatsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.AttackDamageModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.OreLevelsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.MiningTimeModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.ParticleCountModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.FrameTimeModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.SlimeChunkModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.HeldTotalModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.FullMoonModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.SleepStatusModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.PlacedBlocksModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.BuildLimitModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.LastHitModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.ServerLagModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.assist.InfoPackModules.WorldBorderModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.TooltipPackModules.FuelInfoModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.TooltipPackModules.CompostInfoModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.TooltipPackModules.InventoryTotalModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.TooltipPackModules.StackSizeModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.RainRipplesModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.ColdBreathModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.WetDripsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.PollenModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.BreathBubblesModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.PlaceEffectsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.TorchSparksModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.ElytraTrailModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.BigSplashModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.CritStarsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.ParticlePackModules.LevelUpEffectModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.ScreenFxModules.LensFlareModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.ScreenFxModules.SpeedLinesModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.ScreenFxModules.RainOnScreenModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.ScreenFxModules.CinematicBarsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.HudPackModules.SpectrumHudModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.HudPackModules.AnalogClockModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.HudPackModules.HotbarNumbersModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.HudPackModules.DayProgressModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.HudPackModules.ThirdPersonCrosshairModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.ReconnectButtonModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.ChatHistoryModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.SoundFiltersModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.AfkFpsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.SkipFrontViewModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.MuteUnfocusedModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.BorderlessWindowModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.ShareCoordinatesModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.TrackToastModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.PlayPauseModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.NextTrackModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPackModules.PreviousTrackModule());
         // PLAYER
         ModuleManager.register(new InfoModules.SpeedModule());
         ModuleManager.register(new InfoModules.RotationModule());
@@ -364,6 +416,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
     }
 
     private static void onClientTick(Minecraft client) {
+        net.developer.chromavisuals.client.track.PlaceTracker.tick(client);
         while (openMenuKey.consumeClick()) {
             if (client.player != null && client.screen == null) {
                 client.setScreen(new MyModMenuScreen());

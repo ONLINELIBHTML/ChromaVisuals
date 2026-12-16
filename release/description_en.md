@@ -29,9 +29,16 @@ and an optimization mode for low-end PCs.
   Low-health Heartbeat, Redstone Info, Crop Growth, Mining Stats, AFK Timer, Inventory Search (also inside
   shulkers), Rarity Slots, Chat Mentions, Item Pickup Feed, Potion Alerts, Ender Chest Memory, TNT Timer,
   Chunk Borders, despawn timer on dropped items, Chat Filter, Best Tool, XP Info, Rangefinder,
-  Night Vision Fix, custom Window Title, Last Server button in the main menu.
-- **Ambience** — Fireflies at night, Falling Leaves, Projectile Trails, cosmetic Aura (ring, halo, spiral, orbit, wings), Break Effects, Rainbow after rain, Shooting Stars, Cave Dust.
-- **Music** — the track playing on your PC: widget with album art, in-world visualizer and
+  Night Vision Fix, custom Window Title, Last Server button in the main menu, Reconnect button (with auto reconnect),
+  Chat History+ (up to 2000 messages), Sound Filters, Skip Front View, Mute When Unfocused, Share Coordinates,
+  Borderless Window, AFK FPS limit, Analog Clock, Day Progress bar, Hotbar Numbers, F5 Crosshair,
+  tooltips for fuel, compost chance, inventory total and stack size, and info lines for climate, armor,
+  attack damage, ore levels, mining time, frame time, slime chunks, full moon, sleep, server lag and world border.
+- **Ambience** — Fireflies at night, Falling Leaves, Projectile Trails, cosmetic Aura (ring, halo, spiral, orbit, wings), Break Effects, Rainbow after rain, Shooting Stars, Cave Dust,
+  Rain Ripples, Cold Breath, Wet Drips, Pollen, Breath Bubbles, Place Effects, Torch Sparks, Elytra Trail, Big Splash,
+  Crit Stars, Level Up Effect, Lens Flare, Speed Lines, Rain on Screen, Cinematic Bars.
+- **Music** — the track playing on your PC: widget with album art, in-world spectrum visualizer, Spectrum HUD,
+  track change toasts, Play/Pause / Next / Previous keys and
   **synced lyrics floating 1–5 blocks around you** (Windows).
 - **Video Recorder** — record or "save the last 30 seconds", tuned for weak PCs and integrated GPUs
   (uses FFmpeg).

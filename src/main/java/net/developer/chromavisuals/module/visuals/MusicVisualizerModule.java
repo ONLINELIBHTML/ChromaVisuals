@@ -18,13 +18,14 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Визуализатор музыки в мире: светящиеся столбики кольцом вокруг игрока, которые прыгают
- * в такт громкости того, что играет в системе (Windows). Режим "Wave" - волна громкости бежит
- * по кругу, "Pulse" - всё кольцо дышит в такт, "Ring" - светящееся кольцо, которое пульсирует.
+ * в такт тому, что играет в системе (Windows). "Spectrum" - каждый столбик отвечает за свою частоту
+ * (басы спереди, высокие сзади), "Wave" - волна громкости бежит по кругу, "Pulse" - кольцо дышит
+ * в такт басам, "Ring" - светящееся кольцо.
  */
 public class MusicVisualizerModule extends Module {
 
     private final ModeSetting style = register(new ModeSetting("Style", "How the visualizer looks",
-            new String[]{"Wave", "Pulse", "Ring"}, 0));
+            new String[]{"Wave", "Pulse", "Ring", "Spectrum"}, 3));
     private final NumberSetting radius = register(new NumberSetting("Radius", "Distance from you", 1, 6, 0.25f, 2.5f, " bl."));
     private final NumberSetting bars = register(new NumberSetting("Bars", "Number of bars", 12, 96, 4, 48, ""));
     private final NumberSetting height = register(new NumberSetting("Height", "Maximum bar height", 0.3f, 4f, 0.1f, 1.4f, " bl."));
@@ -58,9 +59,21 @@ public class MusicVisualizerModule extends Module {
     }
 
     private float level(int i, int n, float time, boolean playing) {
+        int style = this.style.index();
+        if ((style == 3 || style == 2) && AudioMeter.spectrumAvailable()) {
+            // спектр зеркально по кругу: басы впереди, высокие частоты сзади
+            float u = (float) i / n;
+            float x = u < 0.5f ? u * 2f : (1f - u) * 2f;
+            return AudioMeter.band(x);
+        }
+        if (style == 1 && AudioMeter.spectrumAvailable()) {
+            // пульс по басам
+            float bass = (AudioMeter.band(0.05f) + AudioMeter.band(0.12f)) * 0.5f;
+            return Math.min(1f, bass * (0.85f + 0.15f * (float) Math.sin(i * 1.7f + time * 6f)));
+        }
         if (AudioMeter.available()) {
             return switch (this.style.index()) {
-                case 0 -> { // волна: каждый столбик показывает громкость чуть раньше
+                case 0, 3 -> { // волна: каждый столбик показывает громкость чуть раньше
                     int k = Math.min(AudioMeter.HISTORY - 1, Math.abs(i - n / 2) * 2);
                     yield (float) Math.sqrt(AudioMeter.history(k));
                 }

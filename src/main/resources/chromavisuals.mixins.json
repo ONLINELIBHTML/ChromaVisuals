@@ -35,7 +35,11 @@
     "ChatMentionsMixin",
     "NightVisionMixin",
     "ChatFilterMixin",
-    "WindowTitleMixin"
+    "WindowTitleMixin",
+    "PacketTimeMixin",
+    "ChatHistoryMixin",
+    "CameraCycleMixin",
+    "SoundFilterMixin"
   ],
   "injectors": {
     "defaultRequire": 1

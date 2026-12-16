@@ -14,6 +14,11 @@ public abstract class BackgroundFpsMixin {
     @Inject(method = "getFramerateLimit", at = @At("RETURN"), cancellable = true, require = 0)
     private void chromavisuals$backgroundLimit(CallbackInfoReturnable<Integer> cir) {
         int limit = OptimizationModule.backgroundFpsLimit();
+        int afk = net.developer.chromavisuals.module.qol.QolPackModules.AfkFpsModule.limit();
+
+        if (afk > 0 && (limit <= 0 || afk < limit)) {
+            limit = afk;
+        }
 
         if (limit > 0 && limit < cir.getReturnValueI()) {
             cir.setReturnValue(limit);

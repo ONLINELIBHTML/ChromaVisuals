@@ -39,8 +39,9 @@ public class LyricsModule extends Module {
             "Source", "Which player to follow. \"Any player\" picks whatever is playing", SOURCES, 3));
     public final ModeSetting placement = register(new ModeSetting(
             "Placement", "Front: in front of you, follows your view smoothly. Left / Right: off to the side. "
-            + "Above: over your head. Orbit: slowly circles you. World: stays where it appeared",
-            new String[]{"Front", "Left", "Right", "Above", "Orbit", "World"}, 0));
+            + "Above: over your head. Orbit: slowly circles you. World: stays where it appeared. "
+            + "Screen: on the screen like subtitles",
+            new String[]{"Front", "Left", "Right", "Above", "Orbit", "World", "Screen"}, 0));
     public final NumberSetting distance = register(new NumberSetting(
             "Distance", "How far from you the text floats", 1, 5, 0.25f, 2.5f, " blocks"));
     public final NumberSetting height = register(new NumberSetting(
@@ -111,10 +112,12 @@ public class LyricsModule extends Module {
             this.clockMs += dtMs;
             double drift = target - this.clockMs;
 
-            if (Math.abs(drift) > 350.0) {
-                this.clockMs = target; // перемотка / смена трека
+            // Плеер сообщает позицию рывками (раз в ~0,5 с с задержкой), поэтому мелкие расхождения
+            // сглаживаем, а прыгаем только при настоящей перемотке
+            if (Math.abs(drift) > 900.0) {
+                this.clockMs = target;
             } else {
-                this.clockMs += drift * Math.min(1.0, dtMs / 600.0);
+                this.clockMs += drift * Math.min(1.0, dtMs / 800.0);
             }
         }
 
@@ -199,19 +202,30 @@ public class LyricsModule extends Module {
             this.worldAnchor = null;
         }
 
-        if (this.visibility < 0.02f || !WorldProjector.begin(mc)) {
-            return;
-        }
-
-        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
-        Vec3 pos = this.anchor(mc, partialTick, dtMs);
-
-        if (!WorldProjector.project(pos.x, pos.y, pos.z, this.proj)) {
+        if (this.visibility < 0.02f) {
             return;
         }
 
         Font font = mc.font;
-        float scale = (float) (this.size.get() * WorldProjector.pixelsPerBlock(this.proj[2]) / font.lineHeight);
+        float scale;
+
+        if (this.placement.index() == 6) {
+            // Как субтитры: по центру, в нижней трети экрана
+            this.proj[0] = g.guiWidth() / 2.0;
+            this.proj[1] = g.guiHeight() * 0.72;
+            scale = this.size.get() * 8.0f;
+        } else {
+            if (!WorldProjector.begin(mc)) {
+                return;
+            }
+            float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
+            Vec3 pos = this.anchor(mc, partialTick, dtMs);
+
+            if (!WorldProjector.project(pos.x, pos.y, pos.z, this.proj)) {
+                return;
+            }
+            scale = (float) (this.size.get() * WorldProjector.pixelsPerBlock(this.proj[2]) / font.lineHeight);
+        }
 
         if (scale < 0.15f || scale > 12.0f) {
             return;
