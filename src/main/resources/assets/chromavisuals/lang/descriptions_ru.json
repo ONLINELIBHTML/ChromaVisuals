@@ -941,5 +941,6 @@
   "After a couple of seconds without hits the dummy walks back to where it stood": "Через пару секунд без ударов манекен возвращается на своё место",
   "The dummy turns its head toward you": "Манекен поворачивается к вам",
   "Come back with full health a moment after dying": "После смерти манекен возвращается с полным здоровьем",
-  "Hit, crit and totem sounds": "Звуки ударов, критов и тотема"
+  "Hit, crit and totem sounds": "Звуки ударов, критов и тотема",
+  "Paint the pommel in the tier color so you can still tell iron from netherite": "Красить навершие в цвет материала, чтобы отличать железо от незерита"
 }
