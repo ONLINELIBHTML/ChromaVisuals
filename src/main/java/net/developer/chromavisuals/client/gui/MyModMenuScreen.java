@@ -560,6 +560,8 @@ public class MyModMenuScreen extends MenuScreenBase {
                         + "Classic: the old flat panels"));
         hud.add(new Widgets.ToggleRow("Show HUD", "", () -> ModConfig.hudEnabled, v -> ModConfig.hudEnabled = v, iw)
                 .tooltip("Show the mod's HUD elements. To move them, open the chat and drag them"));
+        hud.add(new Widgets.ToggleRow("HUD inside the menu", "", () -> ModConfig.hudInMenu, v -> ModConfig.hudInMenu = v, iw)
+                .tooltip("Show enabled HUD elements while this menu is open. Hold Alt to make the menu see-through"));
         hud.add(new Widgets.ToggleRow("Match HUD to menu color", "", () -> ModConfig.hudSyncAccent, v -> ModConfig.hudSyncAccent = v, iw)
                 .tooltip("HUD colors follow the menu accent color (white and gray stay as they are)"));
         hud.add(new Widgets.SliderRow("Info panel opacity", 0.2f, 1.0f, 0.05f, "",
@@ -678,7 +680,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         // заголовок: логотип, название и строка версии
         int lx = this.winX + 12;
         int ly = this.winY + (HEADER_H - 18) / 2;
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, LOGO, lx, ly, 0f, 0f, 18, 18, 64, 64, 64, 64, 0xFFFFFFFF);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, LOGO, lx, ly, 0f, 0f, 18, 18, 64, 64, 64, 64, UiTheme.withAlpha(0xFFFFFFFF, UiTheme.fade));
         int tx = lx + 24;
         int ty = this.winY + (HEADER_H - font.lineHeight) / 2 + 1;
         UiTheme.textBold(g, font, "ChromaVisuals", tx, ty, UiTheme.TEXT);

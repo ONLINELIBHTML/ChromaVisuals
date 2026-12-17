@@ -53,7 +53,7 @@ public final class HudPack2Modules {
         public void renderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer p = mc.player;
-            if (this.hidden() || p == null || mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen)) {
+            if (this.hidden() || p == null || net.developer.chromavisuals.client.ChromaVisualsClient.screenHidesHud(mc) && !(mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen)) {
                 return;
             }
             if (this.onlyAction.get() && !(p.isSprinting() || p.isShiftKeyDown() || p.isSwimming() || p.isFallFlying() || p.getAbilities().flying)) {

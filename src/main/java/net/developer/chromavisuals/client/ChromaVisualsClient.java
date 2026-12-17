@@ -514,11 +514,25 @@ public class ChromaVisualsClient implements ClientModInitializer {
             return;
         }
 
-        // Под открытым меню HUD всё равно закрыт размытием - не тратим на него кадр
+        // Под меню HUD рисует само меню поверх размытого фона (см. MenuScreenBase), иначе его не было бы видно
         if (client.screen instanceof net.developer.chromavisuals.client.gui.MenuScreenBase) {
             return;
         }
 
+        drawHud(graphics, deltaTracker);
+    }
+
+    /** true, если открытый экран прячет HUD. Наше меню не прячет: HUD видно вокруг окна и при Alt. */
+    public static boolean screenHidesHud(Minecraft mc) {
+        return mc.screen != null && !(mc.screen instanceof net.developer.chromavisuals.client.gui.MenuScreenBase);
+    }
+
+    /** Рисует весь HUD мода. Вызывается из игры и из меню. */
+    public static void drawHud(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.options.hideGui || !ModConfig.hudEnabled) {
+            return;
+        }
         HudStyle.beginFrame(client);
         ModuleManager.renderHudAll(graphics, deltaTracker);
         HudEditor.render(graphics, client);

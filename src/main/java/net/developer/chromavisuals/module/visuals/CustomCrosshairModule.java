@@ -39,7 +39,7 @@ public class CustomCrosshairModule extends Module {
     public void renderHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
 
-        if (client.player == null || client.options.hideGui || client.screen != null) {
+        if (client.player == null || client.options.hideGui || net.developer.chromavisuals.client.ChromaVisualsClient.screenHidesHud(client)) {
             return;
         }
 

@@ -568,7 +568,7 @@ public class MusicPlayerScreen extends MenuScreenBase {
             int cy0 = this.coverY();
             Identifier cover = MusicPlayer.coverPath() != null ? CoverArt.get(MusicPlayer.coverPath()) : null;
             if (cover != null) {
-                g.blit(RenderPipelines.GUI_TEXTURED, cover, cx0, cy0, 0f, 0f, cs, cs, 128, 128, 128, 128, 0xFFFFFFFF);
+                g.blit(RenderPipelines.GUI_TEXTURED, cover, cx0, cy0, 0f, 0f, cs, cs, 128, 128, 128, 128, UiTheme.withAlpha(0xFFFFFFFF, UiTheme.fade));
             } else {
                 // заглушка: градиент цвета темы и нота
                 for (int i = 0; i < cs; i += 2) {

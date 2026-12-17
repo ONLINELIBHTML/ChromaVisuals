@@ -12,6 +12,8 @@ public class ModConfig {
     public static boolean hudEnabled = true;
     /** true - цвета HUD подстраиваются под акцентный цвет меню. */
     public static boolean hudSyncAccent = true;
+    /** Показывать HUD мода поверх размытого фона, пока открыто меню. */
+    public static boolean hudInMenu = true;
     /** true - описания функций показываются по-русски (остальное меню всегда на английском). */
     public static boolean descriptionsRussian = false;
     public static float hudOpacity = 1.0f;

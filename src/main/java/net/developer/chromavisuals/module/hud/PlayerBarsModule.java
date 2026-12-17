@@ -73,7 +73,7 @@ public class PlayerBarsModule extends Module {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer self = mc.player;
 
-        if (self == null || mc.level == null || mc.options.hideGui || !ModConfig.hudEnabled || mc.screen != null) {
+        if (self == null || mc.level == null || mc.options.hideGui || !ModConfig.hudEnabled || net.developer.chromavisuals.client.ChromaVisualsClient.screenHidesHud(mc)) {
             return;
         }
 

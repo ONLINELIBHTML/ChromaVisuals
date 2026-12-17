@@ -156,15 +156,26 @@ public abstract class MenuScreenBase extends Screen {
         }
     }
 
+    /** 0..1: насколько меню сейчас прозрачное (зажат Alt). */
+    private float peek;
+
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         // Ванильное размытие игрового мира (настраивается в "Настройки видео"), поверх - мягкое затемнение.
-        this.extractBlurredBackground(g);
+        // Пока зажат Alt, фон не размываем: меню становится прозрачным и видно игру с HUD.
+        if (this.peek < 0.5f) {
+            this.extractBlurredBackground(g);
+            int dim = Math.max(0, Math.min(255, ModConfig.menuBackgroundDim));
+            int top = ((int) (dim * 0.55f) << 24) | 0x080A14;
+            int bottom = ((int) (dim * 0.95f) << 24) | 0x020309;
+            g.fillGradient(0, 0, this.width, this.height, top, bottom);
+        }
 
-        int dim = Math.max(0, Math.min(255, ModConfig.menuBackgroundDim));
-        int top = ((int) (dim * 0.55f) << 24) | 0x080A14;
-        int bottom = ((int) (dim * 0.95f) << 24) | 0x020309;
-        g.fillGradient(0, 0, this.width, this.height, top, bottom);
+        // HUD поверх фона, чтобы включённые элементы было видно прямо из меню
+        if (ModConfig.hudInMenu && this.minecraft != null) {
+            g.nextStratum();
+            net.developer.chromavisuals.client.ChromaVisualsClient.drawHud(g, this.minecraft.getDeltaTracker());
+        }
     }
 
     @Override
@@ -180,7 +191,10 @@ public abstract class MenuScreenBase extends Screen {
         }
 
         this.fadeValue = Math.min(1f, this.fadeValue + dt * 7f * ModConfig.menuAnimationSpeed);
-        UiTheme.fade = this.fadeValue * this.fadeValue * (3f - 2f * this.fadeValue);
+        boolean peeking = ModConfig.hudInMenu && this.minecraft != null && this.focusedField() == null
+                && net.developer.chromavisuals.client.ActionKey.altDown(this.minecraft);
+        this.peek = UiTheme.approach(this.peek, peeking ? 1f : 0f, dt, 14f);
+        UiTheme.fade = this.fadeValue * this.fadeValue * (3f - 2f * this.fadeValue) * (1f - 0.92f * this.peek);
 
         // Меню - отдельный слой, не смешивается с HUD под ним
         g.nextStratum();
@@ -201,7 +215,9 @@ public abstract class MenuScreenBase extends Screen {
 
             // Тень и корпус окна
             UiTheme.shadow(g, this.winX, this.winY, this.winW, this.winH, 10, 14, 110);
-            UiTheme.rrect(g, this.winX, this.winY, this.winW, this.winH, 10, UiTheme.WINDOW_BG);
+            // HUD рисуется под меню: делаем окно плотнее, чтобы надписи HUD не просвечивали сквозь него
+            UiTheme.rrect(g, this.winX, this.winY, this.winW, this.winH, 10,
+                    ModConfig.hudInMenu ? 0xFF0B0D16 : UiTheme.WINDOW_BG);
             UiTheme.rrectBorder(g, this.winX, this.winY, this.winW, this.winH, 10, UiTheme.BORDER);
 
             // Тонкий акцентный блик по верхнему краю (внутри рамки, гаснет к углам)

@@ -25,6 +25,7 @@ public final class LegacyConfigIO {
         boolean hudEnabled = ModConfig.hudEnabled;
         float hudOpacity = ModConfig.hudOpacity;
         boolean hudSyncAccent = ModConfig.hudSyncAccent;
+        boolean hudInMenu = ModConfig.hudInMenu;
         int hudStyle = ModConfig.hudStyle;
         java.util.List<String> favorites = new java.util.ArrayList<>(ModConfig.favorites);
         boolean descriptionsRussian = ModConfig.descriptionsRussian;
@@ -60,6 +61,7 @@ public final class LegacyConfigIO {
         ModConfig.hudEnabled = data.hudEnabled;
         ModConfig.hudOpacity = data.hudOpacity;
         ModConfig.hudSyncAccent = data.hudSyncAccent;
+        ModConfig.hudInMenu = data.hudInMenu;
         ModConfig.hudStyle = data.hudStyle;
         ModConfig.favorites = data.favorites != null ? new java.util.ArrayList<>(data.favorites) : new java.util.ArrayList<>();
         ModConfig.descriptionsRussian = data.descriptionsRussian;

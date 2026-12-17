@@ -44,7 +44,7 @@ public final class ColorWheel {
     public static void draw(GuiGraphicsExtractor g, int x, int y, int size, float brightness) {
         int v = Math.round(Mth.clamp(brightness, 0f, 1f) * 255);
         int tint = 0xFF000000 | (v << 16) | (v << 8) | v;
-        g.blit(RenderPipelines.GUI_TEXTURED, texture(), x, y, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE, tint);
+        g.blit(RenderPipelines.GUI_TEXTURED, texture(), x, y, 0f, 0f, size, size, SIZE, SIZE, SIZE, SIZE, UiTheme.withAlpha(tint, UiTheme.fade));
     }
 
     /** {оттенок, насыщенность} точки круга или null, если точка вне круга (с запасом slack). */
