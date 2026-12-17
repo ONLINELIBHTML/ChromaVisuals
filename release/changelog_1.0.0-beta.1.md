@@ -2,7 +2,7 @@
 
 First public beta for Minecraft 26.1.2 (Fabric).
 
-- 240+ features: menu, HUD, minimap & compass, effects, combat HUD, built-in music player with online search in any language, glow effects, custom crosshair with live preview, in-game notepad with death history, lyrics, video recorder,
+- 240+ features: menu, HUD, minimap & compass, effects, combat HUD, built-in music player with online search in any language, glow effects, custom crosshair with live preview, in-game notepad with death history, custom sword textures, enemy armor HUD, lyrics, video recorder,
   Discord RPC, builder tools, chat & tooltip tweaks, optimization.
 - Own post-processing pipeline: Bloom (quarter resolution), camera Motion Blur, Shaders Lite, color filters.
   If a graphics driver renders a black frame, the effect turns itself off and tells you.

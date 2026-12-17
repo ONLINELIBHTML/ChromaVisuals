@@ -85,7 +85,9 @@
     "Watermark": "The mod logo with FPS, ping or time in a corner of the screen.",
     "Waypoints": "Save points in the world. They are shown with a light beam and distance, so you can always find your way back.",
     "Weather Changer": "Choose the weather you see (clear, rain, snow). Only for you, the server weather does not change.",
-    "Zoom": "Hold C to zoom in like a spyglass. Your hand and item are hidden while zooming."
+    "Zoom": "Hold C to zoom in like a spyglass. Your hand and item are hidden while zooming.",
+    "Custom Swords": "Replaces the look of all swords (wooden to netherite and copper) with drawn ones: katana, claymore, crystal, dagger or reaper, in different color sets. The mod makes a small resource pack by itself and turns it on, turning the module off brings vanilla swords back. Only you see it.",
+    "Enemy Armor": "Above other players shows their armor and what they hold in hands, with durability of each piece in percent or as a bar. Handy in PvP to see who is about to lose armor."
   },
   "ru": {
     "AFK FPS Limit": "Когда вы не трогаете клавиатуру и мышь, игра снижает FPS, чтобы меньше грузить и греть компьютер. Стоит пошевелиться, и FPS сразу вернётся.",
@@ -173,6 +175,8 @@
     "Watermark": "Логотип мода с FPS, пингом или временем в углу экрана.",
     "Waypoints": "Сохраняйте точки в мире. Они показываются лучом света и расстоянием, чтобы всегда найти дорогу.",
     "Weather Changer": "Выберите погоду, которую видите вы (ясно, дождь, снег). Только у вас, на сервере погода не меняется.",
-    "Zoom": "Зажмите C, чтобы приблизить, как в подзорную трубу. Рука и предмет при этом прячутся."
+    "Zoom": "Зажмите C, чтобы приблизить, как в подзорную трубу. Рука и предмет при этом прячутся.",
+    "Custom Swords": "Меняет вид всех мечей (от деревянного до незеритового и медного) на нарисованные: катана, клеймор, кристалл, кинжал или коса, в разных цветах. Мод сам делает маленький ресурспак и включает его, выключение модуля возвращает ванильные мечи. Видно только вам.",
+    "Enemy Armor": "Над другими игроками показывает их броню и что у них в руках, с прочностью каждой вещи в процентах или полоской. В PvP удобно видеть, у кого скоро сломается броня."
   }
 }

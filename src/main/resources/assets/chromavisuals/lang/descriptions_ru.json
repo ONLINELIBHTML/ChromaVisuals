@@ -911,5 +911,19 @@
   "Animated rainbow name": "Название переливается радугой",
   "In-game notepad (N): notes, to-do, places, deaths": "Блокнот в игре (N): заметки, дела, места, смерти",
   "Write every death into the notepad: time, coordinates, dimension and what killed you": "Записывать каждую смерть в блокнот: время, координаты, измерение и что убило",
-  "Show the text above, or the unfinished tasks from the Notepad (N)": "Показывать текст выше или незаконченные дела из Блокнота (N)"
+  "Show the text above, or the unfinished tasks from the Notepad (N)": "Показывать текст выше или незаконченные дела из Блокнота (N)",
+  "Your own sword textures in hand and in the inventory": "Свои текстуры мечей в руке и в инвентаре",
+  "Shape of the sword": "Форма меча",
+  "Colors of the blade. Material keeps the usual tier colors": "Цвета клинка. «Material» оставляет обычные цвета материала",
+  "Paint the guard in the tier color so you can still tell iron from netherite": "Красить гарду в цвет материала, чтобы отличать железо от незерита",
+  "Thin dark outline around the sword, easier to see on bright backgrounds": "Тонкая тёмная обводка, меч лучше видно на светлом фоне",
+  "Armor and held items above other players": "Броня и предметы в руках над другими игроками",
+  "Show only for players this close": "Показывать только для игроков ближе этого",
+  "Also show what the player holds in both hands": "Показывать и то, что игрок держит в обеих руках",
+  "How to show the durability of each piece": "Как показывать прочность каждого предмета",
+  "Dark plate behind the icons": "Тёмная подложка под иконками",
+  "Do not leave gaps for missing armor": "Не оставлять пустые места на месте отсутствующей брони",
+  "Also show for mobs in armor (zombies, skeletons, piglins)": "Показывать и для мобов в броне (зомби, скелеты, пиглины)",
+  "Size of the icons": "Размер иконок",
+  "How high above the head, so it does not cover the name tag": "Высота над головой, чтобы не закрывать ник"
 }

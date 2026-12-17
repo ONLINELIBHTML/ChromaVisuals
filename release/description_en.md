@@ -18,7 +18,8 @@ and an optimization mode for low-end PCs.
 - **Map & navigation** — Minimap (terrain colors, slopes, waypoints; no player radar), horizontal
   Compass with waypoints, Waypoints with beams.
 - **Combat (your own stats only)** — Hit Marker, Combo Counter, Reach Display, Totem Counter,
-  Kill Effects (soul burst, hearts, confetti, lightning…), Mob Health Bars for mobs you can see, Combat Timer.
+  Kill Effects (soul burst, hearts, confetti, lightning…), Mob Health Bars for mobs you can see, Combat Timer,
+  Enemy Armor (armor and held items with durability above players), Custom Swords (katana, claymore, crystal, dagger, reaper in several color sets).
 - **Quality of life** — Chat Tweaks (timestamps, merged repeats), Better Tooltips (durability, food,
   repair cost), Item Labels over dropped items, Weather Changer (client-side), Overlay Tweaks
   (lower fire, clear water, no pumpkin blur, smaller totem animation), Third Person Camera distance, Session Stats,
