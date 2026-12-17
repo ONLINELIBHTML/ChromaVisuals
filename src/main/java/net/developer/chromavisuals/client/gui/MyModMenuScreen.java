@@ -649,6 +649,16 @@ public class MyModMenuScreen extends MenuScreenBase {
             total += row.h + 2;
         }
 
+        if (module instanceof net.developer.chromavisuals.module.visuals.CustomSwordsModule swords) {
+            // выбор меча картинками на отдельном экране
+            UiElement open = new Widgets.Button("Open sword picker", Widgets.Button.PRIMARY,
+                    () -> this.minecraft.setScreen(new SwordPickerScreen(this, swords)))
+                    .size(colW - 16, 24)
+                    .tooltip("Pick the shape and colors by looking at them, also separately for diamond and netherite");
+            rows.add(0, open);
+            total += open.h + 2;
+        }
+
         if (module instanceof CustomCrosshairModule crosshair) {
             // слева живое превью прицела, справа все настройки, чтобы видеть изменения сразу
             CrosshairPreview preview = new CrosshairPreview(crosshair, this.scroll, colW);

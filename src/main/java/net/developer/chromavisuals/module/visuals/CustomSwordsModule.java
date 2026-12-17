@@ -59,6 +59,27 @@ public class CustomSwordsModule extends Module {
         super("Custom Swords", "Your own sword textures in hand and in the inventory", Category.VISUALS, false);
     }
 
+    /** Настройки для экрана выбора меча. target: 0 все мечи, 1 алмазный, 2 незеритовый. */
+    public ModeSetting styleSetting(int target) {
+        return target == 1 ? this.diamondStyle : target == 2 ? this.netheriteStyle : this.style;
+    }
+
+    public ModeSetting paletteSetting(int target) {
+        return target == 1 ? this.diamondPalette : target == 2 ? this.netheritePalette : this.palette;
+    }
+
+    public boolean tierColorPommel() {
+        return this.tierGuard.get();
+    }
+
+    public boolean outlineOn() {
+        return this.outline.get();
+    }
+
+    public boolean ribbonOn() {
+        return this.ribbon.get();
+    }
+
     public String status() {
         return this.status;
     }
@@ -84,6 +105,10 @@ public class CustomSwordsModule extends Module {
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof net.developer.chromavisuals.client.gui.SwordPickerScreen) {
+            // пока выбирают меч, ресурсы не перезагружаем: всё применится после закрытия экрана
+            return;
+        }
         String key = key();
         if (key.equals(this.appliedKey)) {
             return;
