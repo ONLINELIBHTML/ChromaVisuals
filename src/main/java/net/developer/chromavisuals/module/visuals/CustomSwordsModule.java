@@ -35,6 +35,14 @@ public class CustomSwordsModule extends Module {
             "Palette", "Colors of the blade. Material keeps the usual tier colors", SwordArt.PALETTES, 1));
     private final BooleanSetting tierGuard = register(new BooleanSetting(
             "Tier Color Pommel", "Paint the pommel in the tier color so you can still tell iron from netherite", true));
+    private final ModeSetting diamondStyle = register(new ModeSetting(
+            "Diamond Sword", "Own shape for the diamond sword, or the same as Style", withSame(SwordArt.STYLES), 0));
+    private final ModeSetting diamondPalette = register(new ModeSetting(
+            "Diamond Colors", "Own colors for the diamond sword, or the same as Palette", withSame(SwordArt.PALETTES), 0));
+    private final ModeSetting netheriteStyle = register(new ModeSetting(
+            "Netherite Sword", "Own shape for the netherite sword, or the same as Style", withSame(SwordArt.STYLES), 0));
+    private final ModeSetting netheritePalette = register(new ModeSetting(
+            "Netherite Colors", "Own colors for the netherite sword, or the same as Palette", withSame(SwordArt.PALETTES), 0));
     private final ModeSetting resolution = register(new ModeSetting(
             "Resolution", "Texture size. 64 and 128 are smoother, 32 is closest to vanilla pixels", new String[]{"32x", "64x", "128x"}, 0));
     private final BooleanSetting ribbon = register(new BooleanSetting(
@@ -96,7 +104,8 @@ public class CustomSwordsModule extends Module {
     }
 
     private String key() {
-        return this.style.index() + ":" + this.palette.index() + ":" + this.tierGuard.get() + ":" + this.outline.get() + ":" + this.ribbon.get() + ":" + this.resolution.index();
+        return this.style.index() + ":" + this.palette.index() + ":" + this.tierGuard.get() + ":" + this.outline.get() + ":" + this.ribbon.get() + ":" + this.resolution.index()
+                + ":" + this.diamondStyle.index() + ":" + this.diamondPalette.index() + ":" + this.netheriteStyle.index() + ":" + this.netheritePalette.index();
     }
 
     private void apply(Minecraft mc, String key) {
@@ -128,10 +137,20 @@ public class CustomSwordsModule extends Module {
         Files.writeString(dir.resolve("pack.mcmeta"),
                 "{\n  \"pack\": {\n    \"description\": \"Swords drawn by ChromaVisuals\",\n"
                         + "    \"min_format\": 84,\n    \"max_format\": 999\n  }\n}\n", StandardCharsets.UTF_8);
-        int st = Math.max(0, Math.min(SwordArt.STYLES.length - 1, this.style.index()));
-        int pal = Math.max(0, Math.min(SwordArt.PALETTES.length - 1, this.palette.index()));
+        int baseStyle = this.style.index();
+        int basePal = Math.max(0, Math.min(SwordArt.PALETTES.length - 1, this.palette.index()));
         int res = 32 << Math.max(0, Math.min(2, this.resolution.index()));
         for (int m = 0; m < SwordArt.MATERIALS.length; m++) {
+            int styleIdx = baseStyle;
+            int pal = basePal;
+            if (m == 4) {
+                styleIdx = this.diamondStyle.index() > 0 ? this.diamondStyle.index() - 1 : styleIdx;
+                pal = this.diamondPalette.index() > 0 ? this.diamondPalette.index() - 1 : pal;
+            } else if (m == 5) {
+                styleIdx = this.netheriteStyle.index() > 0 ? this.netheriteStyle.index() - 1 : styleIdx;
+                pal = this.netheritePalette.index() > 0 ? this.netheritePalette.index() - 1 : pal;
+            }
+            int st = SwordArt.styleId(styleIdx);
             int[] px = SwordArt.render(st, pal, m, this.tierGuard.get(), this.outline.get(), this.ribbon.get(), res);
             writePng(px, res, tex.resolve(SwordArt.MATERIALS[m] + "_sword.png"));
             if (m == 4) {
@@ -139,6 +158,13 @@ public class CustomSwordsModule extends Module {
             }
         }
         Files.writeString(dir.resolve("chromavisuals.txt"), key, StandardCharsets.UTF_8);
+    }
+
+    private static String[] withSame(String[] names) {
+        String[] out = new String[names.length + 1];
+        out[0] = "Same";
+        System.arraycopy(names, 0, out, 1, names.length);
+        return out;
     }
 
     private static void writePng(int[] argb, int n, Path file) throws IOException {

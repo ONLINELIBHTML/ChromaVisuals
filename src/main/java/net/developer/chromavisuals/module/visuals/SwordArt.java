@@ -9,8 +9,15 @@ package net.developer.chromavisuals.module.visuals;
 public final class SwordArt {
 
     public static final int SIZE = 32;
-    public static final String[] STYLES = {"Classic", "Katana", "Excalibur", "Short", "Crystal", "Reaver", "Fang"};
-    public static final String[] PALETTES = {"Material", "Black & Gold", "Neon", "Sunset", "Ice", "Blood", "Emerald", "Galaxy"};
+    public static final String[] STYLES = {"Katana", "Night Katana", "Reaver", "Classic", "Excalibur", "Short", "Crystal", "Fang"};
+    /** Порядок в меню -> номер формы внутри shape(). */
+    private static final int[] ORDER = {1, 7, 5, 0, 2, 3, 4, 6};
+
+    /** Номер из списка STYLES в номер формы для render(). */
+    public static int styleId(int menuIndex) {
+        return ORDER[Math.max(0, Math.min(ORDER.length - 1, menuIndex))];
+    }
+    public static final String[] PALETTES = {"Material", "Black & Gold", "Neon", "Sunset", "Ice", "Blood", "Emerald", "Galaxy", "Gold", "Ender", "Black", "White"};
     public static final String[] MATERIALS = {"wooden", "stone", "iron", "golden", "diamond", "netherite", "copper"};
 
     private static final int[] MAT_BASE = {0x9a6b3e, 0x9a9a9a, 0xd8dde3, 0xf8d548, 0x4fe0d6, 0x5a4f55, 0xe58a5c};
@@ -26,6 +33,10 @@ public final class SwordArt {
             {0x7a0a18, 0xd01c30, 0x2a2226, 0x1c1014, 0xff2040, -1},
             {0x0f9a48, 0x52f08a, 0xe8c050, 0x1c2a1e, 0x7dffb0, -1},
             {0x3a1a8a, 0xb04cff, 0x9090c0, 0x1a1430, 0x80f0ff, -1},
+            {0xc8901a, 0xffd84a, 0xffcf40, 0x3a2a10, 0xff5030, -1},
+            {0x1c0f30, 0x3a1d66, 0xb45cff, 0x140a22, 0xe09cff, 0xc77dff},
+            {0x121214, 0x1c1c20, 0x2c2c32, 0x0c0c0e, 0x40404a, 0x4c4c58},
+            {0xdfe4ea, 0xffffff, 0xe6e9ee, 0xb4b8c2, 0xffffff, 0xffffff},
     };
 
     private static final int EMPTY = 0, BLADE = 1, GUARD = 2, GRIP = 3, POMMEL = 4, GEM = 5, LIGHT = 6;
@@ -63,6 +74,24 @@ public final class SwordArt {
             edge = p[5];
         }
         int pommel = p != null && tierPommel ? MAT_BASE[mat] : guard;
+        int lightCol = 0xece8de;
+        if (style == 1 && p == null) {
+            // катана в цветах материала: светлое лезвие и ромбы рукояти того же оттенка
+            edge = mix(MAT_BASE[mat], 0xffffff, 0.55);
+            lightCol = MAT_BASE[mat];
+            grip = 0x2e2c32;
+        }
+        if (style == 7) {
+            // ночная катана: чёрный клинок, светлые кромки, камни вдоль клинка
+            edge = edge >= 0 ? edge : p == null ? 0xf2f2f4 : mix(b1, 0xffffff, 0.55);
+            if (p == null) {
+                gem = mat == 4 ? 0x3fd8e0 : mat == 3 ? 0xffb020 : 0x8a34e0;
+            }
+            grip = p == null ? 0x8a6a30 : guard;
+            pommel = p != null && tierPommel ? MAT_BASE[mat] : 0x1e1c22;
+            b0 = 0x141218;
+            b1 = 0x1e1b24;
+        }
         if (style == 5 || style == 6) {
             // тёмный клинок с цветной кромкой: цвет палитры уходит в кромку, гарду и навершие
             int accent = edge >= 0 ? edge : p == null ? MAT_BASE[mat] : (palette == 5 ? b1 : mix(b0, b1, 0.6));
@@ -75,6 +104,18 @@ public final class SwordArt {
             b0 = 0x2c2b31;
             b1 = 0x3c3b42;
             grip = 0x1c1b20;
+            if (palette == 9) { // Ender: фиолетово-чёрный клинок
+                b0 = 0x1a0e2c;
+                b1 = 0x2c1650;
+            } else if (palette == 10) { // Black: весь меч чёрный, кромка графитовая
+                b0 = 0x101012;
+                b1 = 0x17171a;
+                grip = 0x0a0a0c;
+            } else if (palette == 11) { // White: весь меч белый
+                b0 = 0xc4c9d2;
+                b1 = 0xdde2e8;
+                grip = 0xa8adb6;
+            }
         }
 
         int[] out = new int[n * n];
@@ -95,7 +136,7 @@ public final class SwordArt {
                 double t = clamp01((u - 12) / 28);
                 int[] r;
                 if (part == LIGHT) {
-                    r = ramp(0xece8de);
+                    r = ramp(lightCol);
                 } else if (part == BLADE && extra == 3) {
                     r = ramp(edge >= 0 ? edge : 0xe4ecf2);
                 } else if (part == BLADE && extra == 2 && edge >= 0) {
@@ -316,6 +357,37 @@ public final class SwordArt {
                         }
                         int dither = (int) Math.floor(u + v) & 1;
                         return set(res, BLADE, 0.42 - 0.12 * v + (dither == 0 ? 0.06 : -0.04));
+                    }
+                }
+            }
+            case 7 -> { // Night Katana
+                if (sq(u - 2.2) + v * v <= 2.5 * 2.5) {
+                    if (sq(u - 2.2) + v * v <= 1.2) {
+                        return set(res, GEM, 0.7 - 0.25 * v);
+                    }
+                    return set(res, POMMEL, 0.5 - 0.15 * v);
+                }
+                if (u > 4.4 && u <= 10.5 && Math.abs(v) <= 1.3) {
+                    return set(res, GRIP, ((int) Math.floor(u * 1.2) % 2 == 0 ? 0.42 : 0.68) - 0.1 * v);
+                }
+                if (u > 10.5 && u <= 11.9 && Math.abs(v) <= 2.3) {
+                    return set(res, POMMEL, 0.45 - 0.1 * v);
+                }
+                if (u > 11.9 && u <= 41.2) {
+                    double t = (u - 11.9) / 29.3;
+                    double vv = v + 3.2 * t * t;
+                    double w = 2.6;
+                    double top = u < 36 ? w : w - (u - 36) * 0.95;
+                    double bot = u < 39 ? -w : -w + (u - 39) * 1.8;
+                    if (vv >= bot && vv <= top) {
+                        if (vv < bot + 0.6 || vv > top - 0.6) {
+                            res[1] = 3;
+                            return set(res, BLADE, vv < 0 ? 0.9 : 0.72);
+                        }
+                        if (sq(mod(u - 15, 6.0) - 0.8) + vv * vv < 0.62 && u < 37) {
+                            return set(res, GEM, 0.62);
+                        }
+                        return set(res, BLADE, 0.45 - 0.08 * vv);
                     }
                 }
             }

@@ -944,5 +944,9 @@
   "Hit, crit and totem sounds": "Звуки ударов, критов и тотема",
   "Paint the pommel in the tier color so you can still tell iron from netherite": "Красить навершие в цвет материала, чтобы отличать железо от незерита",
   "Texture size. 64 and 128 are smoother, 32 is closest to vanilla pixels": "Размер текстуры. 64 и 128 глаже, 32 ближе всего к ванильным пикселям",
-  "Colored ribbon wrapped around the katana blade near the guard": "Цветная лента, обвитая вокруг клинка катаны у гарды"
+  "Colored ribbon wrapped around the katana blade near the guard": "Цветная лента, обвитая вокруг клинка катаны у гарды",
+  "Own shape for the diamond sword, or the same as Style": "Своя форма для алмазного меча или та же, что в Style",
+  "Own colors for the diamond sword, or the same as Palette": "Свои цвета для алмазного меча или те же, что в Palette",
+  "Own shape for the netherite sword, or the same as Style": "Своя форма для незеритового меча или та же, что в Style",
+  "Own colors for the netherite sword, or the same as Palette": "Свои цвета для незеритового меча или те же, что в Palette"
 }
