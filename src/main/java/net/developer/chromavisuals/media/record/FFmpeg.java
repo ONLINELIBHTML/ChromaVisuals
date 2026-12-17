@@ -85,25 +85,42 @@ public final class FFmpeg {
         return MediaSession.WINDOWS;
     }
 
-    /** Источник сборки: архив и файл с его SHA-256. */
-    private record Source(String zip, String checksums, String name) {
+    /**
+     * Источник сборки: архив и где взять его SHA-256. Либо файл с суммами (checksums),
+     * либо сумма прямо в коде (sha256), для неизменяемых файлов PyPI.
+     */
+    private record Source(String label, String zip, String checksums, String name, String sha256) {
     }
 
+    /** Колесо imageio-ffmpeg с PyPI: внутри полный статический FFmpeg 9 (x264, NVENC, AMF, QSV). */
+    private static final String WHEEL = "packages/d9/07/73b19acba7237928a8199c5526d9370b842bf51db457c4cbe835d7d2b9cd/"
+            + "imageio_ffmpeg-0.8.2-py3-none-win_amd64.whl";
+    private static final String WHEEL_SHA = "c5d528e1daa9c17c71d7a600c31e1a0983ca739a20dd014159b2b7431b0b1ea7";
+
     /**
-     * Откуда качать, по порядку. Если первый источник недоступен (ссылка сменилась, GitHub заблокирован
-     * провайдером и т.п.), пробуем следующий.
+     * Откуда качать, по порядку. Если источник недоступен (GitHub заблокирован или режется
+     * провайдером, сайт лежит), пробуем следующий. Зеркала PyPI стоят в разных странах:
+     * сам PyPI (Fastly, по всему миру), Китай (Tsinghua, Aliyun, Tencent). Сумма у колеса
+     * зашита в код, так что подменить файл зеркало не сможет.
      */
     private static final List<Source> SOURCES = List.of(
-            new Source(RELEASE + ZIP, RELEASE + "checksums.sha256", ZIP),
-            new Source(RELEASE + "ffmpeg-master-latest-win64-gpl.zip", RELEASE + "checksums.sha256", "ffmpeg-master-latest-win64-gpl.zip"),
-            new Source("https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
-                    "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256", null));
+            new Source("GitHub", RELEASE + ZIP, RELEASE + "checksums.sha256", ZIP, null),
+            new Source("PyPI", "https://files.pythonhosted.org/" + WHEEL, null, null, WHEEL_SHA),
+            new Source("Tsinghua", "https://pypi.tuna.tsinghua.edu.cn/" + WHEEL, null, null, WHEEL_SHA),
+            new Source("Aliyun", "https://mirrors.aliyun.com/pypi/" + WHEEL, null, null, WHEEL_SHA),
+            new Source("Tencent", "https://mirrors.cloud.tencent.com/pypi/" + WHEEL, null, null, WHEEL_SHA),
+            new Source("gyan.dev", "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+                    "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256", null, null));
+
+    /** С какого сервера идёт загрузка сейчас (для меню). */
+    public static volatile String downloadSource;
 
     /** Скачивает FFmpeg в config/chromavisuals/ffmpeg (Windows). Блокирующий вызов. */
     public static boolean download() {
         downloadError = null;
         StringBuilder errors = new StringBuilder();
         for (Source source : SOURCES) {
+            downloadSource = source.label();
             try {
                 if (downloadFrom(source)) {
                     downloadError = null;
@@ -114,7 +131,9 @@ public final class FFmpeg {
                 if (errors.length() > 0) {
                     errors.append("; ");
                 }
-                errors.append(msg);
+                errors.append(source.label()).append(": ").append(msg);
+            } finally {
+                downloadSource = null;
             }
         }
         downloadError = errors.length() == 0 ? "download failed" : errors.toString();
@@ -153,15 +172,18 @@ public final class FFmpeg {
                     .connectTimeout(Duration.ofSeconds(20)).build();
 
             // Ожидаемая контрольная сумма
-            HttpResponse<String> sumsResp = http.send(HttpRequest.newBuilder(URI.create(source.checksums()))
-                    .header("User-Agent", "ChromaVisuals").timeout(Duration.ofSeconds(30)).build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (sumsResp.statusCode() != 200) {
-                throw new IllegalStateException("checksums HTTP " + sumsResp.statusCode());
-            }
-            String expected = expectedHash(sumsResp.body(), source.name());
+            String expected = source.sha256();
             if (expected == null) {
-                throw new IllegalStateException("checksum not found");
+                HttpResponse<String> sumsResp = http.send(HttpRequest.newBuilder(URI.create(source.checksums()))
+                        .header("User-Agent", "ChromaVisuals").timeout(Duration.ofSeconds(30)).build(),
+                        HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (sumsResp.statusCode() != 200) {
+                    throw new IllegalStateException("checksums HTTP " + sumsResp.statusCode());
+                }
+                expected = expectedHash(sumsResp.body(), source.name());
+                if (expected == null) {
+                    throw new IllegalStateException("checksum not found");
+                }
             }
 
             HttpResponse<InputStream> resp = http.send(HttpRequest.newBuilder(URI.create(source.zip()))
@@ -171,18 +193,56 @@ public final class FFmpeg {
             }
             long total = resp.headers().firstValueAsLong("content-length").orElse(-1L);
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            try (InputStream in = resp.body(); OutputStream out = Files.newOutputStream(tmp)) {
+            InputStream body = resp.body();
+            // Сторож: если данные не идут 20 секунд или скорость меньше 40 КБ/с после 45 секунд
+            // (так выглядит замедление провайдером), обрываем и идём на следующий сервер
+            long start = System.currentTimeMillis();
+            long[] last = {start};
+            long[] got = {0};
+            boolean[] stalled = {false};
+            Thread watchdog = new Thread(() -> {
+                try {
+                    while (!Thread.currentThread().isInterrupted()) {
+                        Thread.sleep(1000);
+                        long now = System.currentTimeMillis();
+                        boolean slow = now - start > 45_000 && got[0] * 1000L / (now - start) < 40_000;
+                        if (now - last[0] > 20_000 || slow) {
+                            stalled[0] = true;
+                            body.close();
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // поток остановлен
+                }
+            }, "ChromaVisuals FFmpeg watchdog");
+            watchdog.setDaemon(true);
+            watchdog.start();
+            try (InputStream in = body; OutputStream out = Files.newOutputStream(tmp)) {
                 byte[] buf = new byte[1 << 16];
-                long done = 0;
                 int n;
                 while ((n = in.read(buf)) > 0) {
                     out.write(buf, 0, n);
                     sha.update(buf, 0, n);
-                    done += n;
+                    got[0] += n;
+                    last[0] = System.currentTimeMillis();
                     if (total > 0) {
-                        downloadProgress = Math.min(0.99f, done / (float) total);
+                        downloadProgress = Math.min(0.99f, got[0] / (float) total);
                     }
                 }
+            } catch (Exception e) {
+                if (stalled[0]) {
+                    throw new IllegalStateException("too slow");
+                }
+                throw e;
+            } finally {
+                watchdog.interrupt();
+            }
+            if (stalled[0]) {
+                throw new IllegalStateException("too slow");
+            }
+            if (total > 0 && got[0] < total) {
+                throw new IllegalStateException("connection cut");
             }
             String actual = HexFormat.of().formatHex(sha.digest());
             if (!actual.equals(expected)) {
@@ -197,8 +257,13 @@ public final class FFmpeg {
                     String name = e.getName().replace('\\', '/');
                     int slash = name.lastIndexOf('/');
                     String file = name.substring(slash + 1);
-                    if (e.isDirectory() || !name.contains("/bin/") || file.isEmpty()
-                            || file.contains("..") || !(file.endsWith(".dll") || file.equals("ffmpeg.exe"))) {
+                    if (e.isDirectory() || file.isEmpty() || file.contains("..")) {
+                        continue;
+                    }
+                    // колесо PyPI: один статический exe с версией в имени
+                    if (name.startsWith("imageio_ffmpeg/binaries/") && file.startsWith("ffmpeg") && file.endsWith(".exe")) {
+                        file = "ffmpeg.exe";
+                    } else if (!name.contains("/bin/") || !(file.endsWith(".dll") || file.equals("ffmpeg.exe"))) {
                         continue;
                     }
                     Files.copy(zip, dir.resolve(file), StandardCopyOption.REPLACE_EXISTING);

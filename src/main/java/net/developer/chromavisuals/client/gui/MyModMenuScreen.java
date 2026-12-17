@@ -11,7 +11,9 @@ import net.developer.chromavisuals.api.module.ModuleManager;
 import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.api.module.Setting;
+import net.developer.chromavisuals.client.gui.components.CrosshairPreview;
 import net.developer.chromavisuals.client.gui.components.TextField;
+import net.developer.chromavisuals.module.visuals.CustomCrosshairModule;
 import net.developer.chromavisuals.client.gui.components.UiElement;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.developer.chromavisuals.client.gui.components.Widgets;
@@ -187,10 +189,11 @@ public class MyModMenuScreen extends MenuScreenBase {
         int h0 = this.winH - HEADER_H - 14 - STATUS_H;
         this.scroll.setBounds(x0, y0, w0, h0);
 
-        if (this.searching()) {
-            this.buildSearch(w0);
-        } else if (this.openModule != null) {
+        if (this.openModule != null) {
+            // открытая функция важнее поиска: из результатов поиска тоже можно зайти в настройки
             this.buildModuleDetail(w0);
+        } else if (this.searching()) {
+            this.buildSearch(w0);
         } else {
             this.buildCategory(w0);
         }
@@ -619,6 +622,30 @@ public class MyModMenuScreen extends MenuScreenBase {
             }
             rows.add(row);
             total += row.h + 2;
+        }
+
+        if (module instanceof CustomCrosshairModule crosshair) {
+            // слева живое превью прицела, справа все настройки, чтобы видеть изменения сразу
+            CrosshairPreview preview = new CrosshairPreview(crosshair, this.scroll, colW);
+            this.scroll.add(preview, 0, y);
+            if (cols == 1) {
+                y += CrosshairPreview.BOX_H + gap;
+            }
+            int sx = cols == 2 ? colW + gap : 0;
+            Box box = new Box("Settings", sx, y, colW);
+            for (UiElement row : rows) {
+                box.add(row);
+            }
+            int bottom = box.close();
+            Box controls = new Box("Controls", sx, bottom + gap, colW);
+            controls.add(new Widgets.KeybindRow("Feature key", module.keybind(), controls.inner())
+                    .tooltip("Click, then press a key. Backspace or right click clears the binding, Esc cancels"));
+            bottom = controls.close();
+            if (cols == 2) {
+                preview.column(bottom - y);
+            }
+            this.scroll.extendTo(Math.max(bottom, y + CrosshairPreview.BOX_H));
+            return;
         }
 
         Box left = new Box("Settings", 0, y, colW);

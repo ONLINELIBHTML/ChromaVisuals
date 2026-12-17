@@ -71,7 +71,7 @@ The mod only connects to the internet for features you turn on:
 - **Lyrics** — looks up lyrics of the current track on lrclib.net;
 - **Discord RPC** — your skin head picture is loaded by Discord from mc-heads.net;
 - **Music Player** — the Online tab searches and streams tracks from the open Audius catalog (api.audius.co);
-- **Video Recorder** — on Windows it can download FFmpeg (~90 MB) from the official BtbN builds on GitHub (or gyan.dev),
+- **Video Recorder** — on Windows it can download FFmpeg (~90 MB) from the official BtbN builds on GitHub, falling back to the imageio-ffmpeg build on PyPI and its mirrors (Tsinghua, Aliyun, Tencent) or gyan.dev; every file is checked by SHA-256,
   **only if you allow it** in its settings.
 No analytics, no telemetry, no accounts.
 

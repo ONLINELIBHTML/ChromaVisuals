@@ -46,7 +46,6 @@ public class CustomCrosshairModule extends Module {
         int cx = client.getWindow().getGuiScaledWidth() / 2;
         int cy = client.getWindow().getGuiScaledHeight() / 2;
 
-        int th = Math.round(this.thickness.get());
         int gp = Math.round(this.gap.get());
 
         if (this.dynamic.get()) {
@@ -54,9 +53,12 @@ public class CustomCrosshairModule extends Module {
             gp += Math.round(Math.min(6f, speed * 40f));
         }
 
-        int ccx = cx + Math.round(this.offsetX.get());
-        int ccy = cy + Math.round(this.offsetY.get());
+        this.draw(graphics, cx + Math.round(this.offsetX.get()), cy + Math.round(this.offsetY.get()), gp);
+    }
 
+    /** Draws the crosshair with the current settings, used by the menu preview too. */
+    public void draw(GuiGraphicsExtractor graphics, int ccx, int ccy, int gp) {
+        int th = Math.round(this.thickness.get());
         int left = Math.round(this.lenLeft.get());
         int right = Math.round(this.lenRight.get());
         int up = Math.round(this.lenUp.get());

@@ -77,7 +77,7 @@
 - **Lyrics** — текст текущего трека ищется на lrclib.net;
 - **Discord RPC** — картинку головы скина Discord берёт с mc-heads.net;
 - **Music Player** — вкладка «Online» ищет и играет треки из открытого каталога Audius (api.audius.co);
-- **Video Recorder** — на Windows может скачать FFmpeg (~90 МБ) из официальных сборок BtbN на GitHub (или с gyan.dev),
+- **Video Recorder** — на Windows может скачать FFmpeg (~90 МБ) из официальных сборок BtbN на GitHub, а если GitHub недоступен, то сборку imageio-ffmpeg с PyPI и его зеркал (Tsinghua, Aliyun, Tencent) или с gyan.dev; каждый файл проверяется по SHA-256,
   **только если вы это разрешили** в настройках.
 Никакой аналитики, телеметрии и аккаунтов.
 

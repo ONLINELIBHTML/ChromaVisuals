@@ -212,6 +212,7 @@ public class VideoRecorderModule extends Module implements HudDraggable {
             }
             case PREPARING -> FFmpeg.downloadProgress >= 0
                     ? Translations.description("Downloading FFmpeg") + " " + Math.round(FFmpeg.downloadProgress * 100) + "%"
+                            + (FFmpeg.downloadSource != null ? " (" + FFmpeg.downloadSource + ")" : "")
                     : Translations.description(VideoRecorder.status());
             case SAVING -> Translations.description("Saving…");
             default -> "";
