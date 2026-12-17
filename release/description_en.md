@@ -41,7 +41,7 @@ and an optimization mode for low-end PCs.
   Crit Stars, Level Up Effect, Lens Flare, Speed Lines, Rain on Screen, Cinematic Bars,
   Lava Embers, Heal Hearts, Enchanted Sparkles, Desert Wind, Hurt Flash, Lightning Flash, Film Grain, Scanlines.
 - **Music Player (M)** — built-in player: search and stream full tracks online (Audius), your own mp3, ogg and wav
-  library, favorites, shuffle, repeat, album covers and internet radio (works with the widget, lyrics and Discord).
+  library, favorites, queue, shuffle, repeat and big album covers (works with the widget, lyrics and Discord).
 - **Streamer Mode** — replaces your nick everywhere (chat, Tab, name tags), hides coordinates in any text,
   command arguments, the server address and the F3 screen while you stream.
 - **Chat Translator** — translates every chat message into your language, understands slang (gg, idk, wsg, спс),
@@ -71,7 +71,6 @@ The mod only connects to the internet for features you turn on:
 - **Lyrics** — looks up lyrics of the current track on lrclib.net;
 - **Discord RPC** — your skin head picture is loaded by Discord from mc-heads.net;
 - **Music Player** — the Online tab searches and streams tracks from the open Audius catalog (api.audius.co);
-  the Radio tab searches stations in the open radio-browser.info catalog and plays the stream you pick;
 - **Video Recorder** — on Windows it can download FFmpeg (~90 MB) from the official BtbN builds on GitHub (or gyan.dev),
   **only if you allow it** in its settings.
 No analytics, no telemetry, no accounts.

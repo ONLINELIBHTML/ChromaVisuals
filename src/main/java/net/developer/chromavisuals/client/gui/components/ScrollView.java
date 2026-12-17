@@ -52,6 +52,11 @@ public final class ScrollView {
         this.contentH = Math.max(this.contentH, relY + element.h);
     }
 
+    /** Содержимое не короче этой высоты (для фона, размер которого известен позже). */
+    public void extendTo(int bottom) {
+        this.contentH = Math.max(this.contentH, bottom);
+    }
+
     public void addPadding(int extra) {
         this.contentH += extra;
     }

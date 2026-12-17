@@ -3,7 +3,7 @@ package net.developer.chromavisuals.media.player;
 import java.nio.file.Path;
 import java.util.Locale;
 
-/** Трек библиотеки (файл), радиостанция или трек из интернета (Audius). */
+/** Трек библиотеки (файл) или трек из интернета (Audius). */
 public final class PlayerTrack {
 
     public final Path file;
@@ -40,17 +40,10 @@ public final class PlayerTrack {
         return new PlayerTrack(file, null, title, artist, album, null, durationMs);
     }
 
-    public static PlayerTrack radio(String url, String name, String country, String info) {
-        return new PlayerTrack(null, url, name, country, "", info, 0);
-    }
 
     public static PlayerTrack online(String id, String streamUrl, String title, String artist, String genre,
                                      long durationMs, String coverUrl) {
         return new PlayerTrack(null, streamUrl, title, artist, genre, null, durationMs, id, coverUrl);
-    }
-
-    public boolean isRadio() {
-        return this.url != null && this.onlineId == null;
     }
 
     public boolean isOnline() {
@@ -58,7 +51,7 @@ public final class PlayerTrack {
     }
 
     public String id() {
-        return this.isOnline() ? "audius:" + this.onlineId : this.isRadio() ? this.url : this.file.toString();
+        return this.isOnline() ? "audius:" + this.onlineId : this.file.toString();
     }
 
     /** Все слова запроса есть в названии, исполнителе или альбоме. */

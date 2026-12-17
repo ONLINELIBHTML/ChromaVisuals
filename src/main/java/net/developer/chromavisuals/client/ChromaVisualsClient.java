@@ -207,6 +207,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.hud.PlayerBarsModule());
         ModuleManager.register(new net.developer.chromavisuals.module.hud.TargetHudModule());
         ModuleManager.register(new net.developer.chromavisuals.module.effects.TrailsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.GlowEffectsModule());
         ModuleManager.register(new net.developer.chromavisuals.module.effects.AmbientMistModule());
         ModuleManager.register(new net.developer.chromavisuals.module.effects.WinterModule());
         ModuleManager.register(new net.developer.chromavisuals.module.effects.OptimizationModule());

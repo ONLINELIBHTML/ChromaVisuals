@@ -44,7 +44,7 @@ public class TrailsModule extends Module {
     private final NumberSetting length = register(new NumberSetting(
             "Length", "How long the trail stays, in seconds", 0.3f, 3f, 0.1f, 1.2f, " s"));
     private final NumberSetting width = register(new NumberSetting(
-            "Ribbon Height", "Height of the ribbon", 0.1f, 2f, 0.05f, 0.6f, " bl."));
+            "Trail Height", "How tall the ribbon is", 0.1f, 3f, 0.05f, 2f, " bl."));
     private final NumberSetting brightness = register(new NumberSetting(
             "Brightness", "How bright the ribbon glows", 0.1f, 1f, 0.05f, 0.85f, ""));
     private final ModeSetting particleType = register(new ModeSetting(
@@ -53,7 +53,7 @@ public class TrailsModule extends Module {
     private final NumberSetting density = register(new NumberSetting(
             "Density", "Particles per tick", 1, 8, 1, 2, ""));
     private final NumberSetting height = register(new NumberSetting(
-            "Height", "How high above the feet the trail starts", 0, 2, 0.1f, 0.15f, " bl."));
+            "Start Height", "How high above the feet the trail starts", 0, 2, 0.05f, 0f, " bl."));
     private final BooleanSetting others = register(new BooleanSetting(
             "Other Players", "Also draw trails behind other players", false));
 
@@ -161,15 +161,21 @@ public class TrailsModule extends Module {
                 // свечение поверх
                 vertex(vc, pose, x0, y0, z0, c0, a0 * 0.6f);
                 vertex(vc, pose, x1, y1, z1, c1, a1 * 0.6f);
-                vertex(vc, pose, x1, y1 + h * 0.6f, z1, c1, 0f);
-                vertex(vc, pose, x0, y0 + h * 0.6f, z0, c0, 0f);
+                vertex(vc, pose, x1, y1 + h * 0.8f, z1, c1, 0f);
+                vertex(vc, pose, x0, y0 + h * 0.8f, z0, c0, 0f);
                 prev = p;
                 i++;
                 continue;
             }
             // тело ленты: низ плотный, к верху плавно гаснет (обычная прозрачность, видно и на снегу)
+            // нижние две трети почти ровные, верхняя треть плавно гаснет
+            float hm = h * 0.65f;
             vertex(vc, pose, x0, y0, z0, c0, a0 * 0.55f);
             vertex(vc, pose, x1, y1, z1, c1, a1 * 0.55f);
+            vertex(vc, pose, x1, y1 + hm, z1, c1, a1 * 0.32f);
+            vertex(vc, pose, x0, y0 + hm, z0, c0, a0 * 0.32f);
+            vertex(vc, pose, x0, y0 + hm, z0, c0, a0 * 0.32f);
+            vertex(vc, pose, x1, y1 + hm, z1, c1, a1 * 0.32f);
             vertex(vc, pose, x1, y1 + h, z1, c1, 0f);
             vertex(vc, pose, x0, y0 + h, z0, c0, 0f);
             // яркая кромка снизу

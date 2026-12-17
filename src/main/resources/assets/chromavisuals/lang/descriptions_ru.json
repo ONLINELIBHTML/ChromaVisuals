@@ -880,5 +880,10 @@
   "Translate only this language. Any: everything not in yours": "Переводить только с этого языка. Any: всё, что не на вашем",
   "Expands gg, idk, wsg, спс and similar before translating": "Раскрывает gg, idk, wsg, спс и т.п. перед переводом",
   "Start a message with !en, !de, !es... to send it translated": "Начните сообщение с !en, !de, !es... и оно уйдёт переведённым",
-  "Shows which language the message was in": "Показывает, на каком языке было сообщение"
+  "Shows which language the message was in": "Показывает, на каком языке было сообщение",
+  "How tall the ribbon is": "Высота ленты",
+  "All mod effects glow like Trails": "Все эффекты мода светятся, как Trails",
+  "What the glowing bits look like": "Форма светящихся частиц",
+  "Size of the glowing bits": "Размер светящихся частиц",
+  "How bright they glow": "Яркость свечения"
 }

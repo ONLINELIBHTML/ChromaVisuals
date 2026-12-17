@@ -51,14 +51,21 @@ public class MyModMenuScreen extends MenuScreenBase {
         super("ChromaVisuals — Control Center");
     }
 
+    private static final int STATUS_H = 18;
+    private static final int FOOTER_H = 74;
+    private static final String VERSION = "1.0.0-beta.1";
+    /** Цвет точки у каждой вкладки (как цветные маркеры в боковом меню). */
+    private static final int[] DOTS = {0xFFFF4F7A, 0xFFFF8A3C, 0xFFFFC93C, 0xFFB6F23C, 0xFF3DD68C, 0xFF2FD9C4,
+            0xFF35B6FF, 0xFF5B6CFF, 0xFF8B5CFF, 0xFFC04BFF, 0xFFFF4FD2, 0xFFFF7A9C, 0xFFFFB84F, 0xFF7CF2FF, 0xFFB9BED4};
+
     @Override
     protected int preferredWidth() {
-        return 600;
+        return 660;
     }
 
     @Override
     protected int preferredHeight() {
-        return 360;
+        return 390;
     }
 
     private Category currentTab() {
@@ -79,7 +86,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         for (Category c : this.categories) {
             longest = Math.max(longest, ModFont.width(this.font, c.displayName()));
         }
-        this.sideW = Math.max(96, Math.min(Math.max(96, this.winW * 3 / 10), longest + 62));
+        this.sideW = Math.max(120, Math.min(Math.max(120, this.winW * 3 / 10), longest + 78));
 
         int closeSize = 20;
         int top = this.winY + (HEADER_H - closeSize) / 2;
@@ -96,8 +103,8 @@ public class MyModMenuScreen extends MenuScreenBase {
         this.languageButton.tooltip("Language of feature descriptions: EN / RU (the menu itself stays in English)");
         this.addFixed(this.languageButton, langX, top, langW, closeSize);
 
-        int searchX = this.winX + this.sideW + 8;
-        int searchW = Math.max(80, Math.min(260, langX - 8 - searchX));
+        int searchW = Math.max(80, Math.min(190, (langX - 8 - this.winX) / 3));
+        int searchX = langX - 8 - searchW;
 
         this.search = new TextField("Search features and settings…")
                 .maxLength(40)
@@ -114,13 +121,17 @@ public class MyModMenuScreen extends MenuScreenBase {
         this.addField(this.search.rightPadding(22), searchX, top, searchW, closeSize);
         this.search.setValue(this.searchText);
 
-        this.tabTop = this.winY + HEADER_H + 6;
-        int available = this.winH - HEADER_H - 16;
-        this.tabH = Math.max(14, Math.min(20, available / this.categories.size()));
+        this.tabTop = this.winY + HEADER_H + 8;
+        int available = this.winH - HEADER_H - 16 - STATUS_H - FOOTER_H;
+        this.tabH = Math.max(13, Math.min(22, available / this.categories.size()));
 
         for (int i = 0; i < this.categories.size(); i++) {
-            this.addFixed(new TabItem(i), this.winX + 6, this.tabTop + i * this.tabH, this.sideW - 12, this.tabH - 1);
+            this.addFixed(new TabItem(i), this.winX + 8, this.tabTop + i * this.tabH, this.sideW - 16, this.tabH - 2);
         }
+
+        // красная кнопка закрытия внизу боковой панели
+        Widgets.Button exit = new Widgets.Button("CLOSE MENU", Widgets.Button.DANGER, this::onClose);
+        this.addFixed(exit, this.winX + 10, this.winY + this.winH - STATUS_H - 30, this.sideW - 20, 20);
 
         this.rebuildContent();
     }
@@ -170,10 +181,10 @@ public class MyModMenuScreen extends MenuScreenBase {
     private void rebuildContent() {
         this.scroll.clear();
 
-        int x0 = this.winX + this.sideW + 8;
+        int x0 = this.winX + this.sideW + 10;
         int y0 = this.winY + HEADER_H + 8;
-        int w0 = this.winW - this.sideW - 8 - 18;
-        int h0 = this.winH - HEADER_H - 16;
+        int w0 = this.winW - this.sideW - 10 - 18;
+        int h0 = this.winH - HEADER_H - 14 - STATUS_H;
         this.scroll.setBounds(x0, y0, w0, h0);
 
         if (this.searching()) {
@@ -234,21 +245,102 @@ public class MyModMenuScreen extends MenuScreenBase {
         return y + s.h + 2;
     }
 
-    private int grid(List<Module> modules, int w, int y) {
-        int cols = w >= 560 ? 3 : w >= 300 ? 2 : 1;
-        int gap = 5;
-        int cardW = (w - gap * (cols - 1)) / cols;
-        int cardH = 0;
+    /** Открытая панель: строки складываются внутрь, высота выставляется при закрытии. */
+    private final class Box {
+        final Widgets.Panel panel;
+        final int x;
+        final int y;
+        final int w;
+        int cy;
 
-        for (int i = 0; i < modules.size(); i++) {
-            Module module = modules.get(i);
-            Widgets.ModuleCard card = new Widgets.ModuleCard(module, cardW, () -> this.openModuleView(module), null);
-            cardH = card.h;
-            this.scroll.add(card, (i % cols) * (cardW + gap), y + (i / cols) * (cardH + gap));
+        Box(String title, int x, int y, int w) {
+            this.panel = new Widgets.Panel(title, w);
+            this.x = x;
+            this.y = y;
+            this.w = w;
+            MyModMenuScreen.this.scroll.add(this.panel, x, y);
+            this.cy = y + (title == null || title.isEmpty() ? 8 : Widgets.Panel.HEADER);
         }
 
-        int rows = (modules.size() + cols - 1) / cols;
-        return y + rows * (cardH + gap);
+        int inner() {
+            return this.w - 16;
+        }
+
+        Box add(UiElement e) {
+            MyModMenuScreen.this.scroll.add(e, this.x + 8, this.cy);
+            this.cy += e.h + 2;
+            return this;
+        }
+
+        /** Нижний край панели. */
+        int close() {
+            this.panel.size(this.w, this.cy - this.y + 6);
+            MyModMenuScreen.this.scroll.extendTo(this.y + this.panel.h);
+            return this.y + this.panel.h;
+        }
+    }
+
+    /** Группа функций для одной панели. */
+    private record Group(String title, List<Module> modules) {
+    }
+
+    /** Высота панели с группой функций. */
+    private static int groupHeight(Group g) {
+        return Widgets.Panel.HEADER + g.modules().size() * (Widgets.ModuleCard.HEIGHT + 2) + 6;
+    }
+
+    /** Панели в две колонки: каждая следующая встаёт в более короткую колонку. */
+    private int panels(List<Group> groups, int w, int y) {
+        int cols = w >= 380 ? 2 : 1;
+        int gap = 10;
+        int colW = (w - gap * (cols - 1)) / cols;
+        int[] heights = new int[cols];
+        java.util.Arrays.fill(heights, y);
+        for (Group group : groups) {
+            int c = 0;
+            for (int i = 1; i < cols; i++) {
+                if (heights[i] < heights[c]) {
+                    c = i;
+                }
+            }
+            Box box = new Box(group.title(), c * (colW + gap), heights[c], colW);
+            for (Module module : group.modules()) {
+                box.add(new Widgets.ModuleCard(module, box.inner(), () -> this.openModuleView(module), null));
+            }
+            heights[c] = box.close() + gap;
+        }
+        int bottom = y;
+        for (int h : heights) {
+            bottom = Math.max(bottom, h);
+        }
+        return bottom;
+    }
+
+    /** Делит длинный список на панели по 9-12 функций, подписывая диапазон букв. */
+    private static List<Group> chunk(String title, List<Module> modules) {
+        List<Group> out = new ArrayList<>();
+        int parts = Math.max(1, (int) Math.ceil(modules.size() / 11.0));
+        if (parts > 1 && parts % 2 == 1) {
+            parts++; // чётное число: колонки ровнее
+        }
+        int per = (int) Math.ceil(modules.size() / (double) parts);
+        List<Module> sorted = new ArrayList<>(modules);
+        sorted.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
+        for (int i = 0; i < sorted.size(); i += per) {
+            List<Module> part = sorted.subList(i, Math.min(sorted.size(), i + per));
+            String t = title;
+            if (parts > 1) {
+                char from = Character.toUpperCase(part.get(0).name().charAt(0));
+                char to = Character.toUpperCase(part.get(part.size() - 1).name().charAt(0));
+                t = title + "  " + from + (from == to ? "" : " - " + to);
+            }
+            out.add(new Group(t, new ArrayList<>(part)));
+        }
+        return out;
+    }
+
+    private int grid(List<Module> modules, int w, int y) {
+        return this.panels(chunk("Features", modules), w, y);
     }
 
     private void buildCategory(int w) {
@@ -280,28 +372,29 @@ public class MyModMenuScreen extends MenuScreenBase {
                         w, UiTheme.TEXT_FAINT), y);
                 return;
             }
-            this.grid(favs, w, y);
+            this.panels(chunk("Favorites", favs), w, y);
             return;
         }
 
         if (tab == Category.MEDIA) {
-            y = this.section("Music Player", w, y);
+            Box box = new Box("Music player", 0, y, w);
             Widgets.Button open = new Widgets.Button("Open music player", Widgets.Button.PRIMARY,
                     () -> Minecraft.getInstance().setScreen(new MusicPlayerScreen(this)));
-            open.size(w, 26);
-            y = this.put(open, y);
-            y = this.section("Features", w, y + 2);
+            open.size(box.inner(), 24);
+            box.add(open);
+            y = box.close() + 10;
         }
 
         if (tab == Category.WORLD) {
-            y = this.section("Waypoints", w, y);
+            Box box = new Box("Waypoints", 0, y, w);
             Widgets.Button manage = new Widgets.Button("Manage waypoints", Widgets.Button.PRIMARY,
                     () -> Minecraft.getInstance().setScreen(new WaypointListScreen(this)));
-            manage.size(w, 26);
-            y = this.put(manage, y);
-            y = this.put(new Widgets.ToggleRow("Auto death waypoint", "Creates a waypoint where you died",
-                    () -> ModConfig.autoDeathWaypoint, v -> ModConfig.autoDeathWaypoint = v, w), y);
-            y = this.section("Features", w, y + 2);
+            manage.size(box.inner(), 24);
+            box.add(manage);
+            box.add(new Widgets.ToggleRow("Auto death waypoint", "",
+                    () -> ModConfig.autoDeathWaypoint, v -> ModConfig.autoDeathWaypoint = v, box.inner())
+                    .tooltip("Creates a waypoint where you died"));
+            y = box.close() + 10;
         }
 
         // Вкладка с разделами (Info): сначала свои функции, затем каждый раздел под своим заголовком
@@ -314,19 +407,18 @@ public class MyModMenuScreen extends MenuScreenBase {
         }
 
         if (hasSections) {
+            List<Group> groups = new ArrayList<>();
             List<Module> own = ModuleManager.byCategory(tab);
             if (!own.isEmpty()) {
-                y = this.section("General", w, y);
-                y = this.grid(own, w, y);
+                groups.addAll(chunk("General", own));
             }
-
             for (Category c : ALL_CATEGORIES) {
                 List<Module> group = c != tab && c.tab() == tab ? ModuleManager.byCategory(c) : List.of();
                 if (!group.isEmpty()) {
-                    y = this.section(c.displayName(), w, y + 2);
-                    y = this.grid(group, w, y);
+                    groups.addAll(chunk(c.displayName(), group));
                 }
             }
+            this.panels(groups, w, y);
             return;
         }
 
@@ -337,7 +429,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             return;
         }
 
-        this.grid(modules, w, y);
+        this.panels(chunk(tab.displayName(), modules), w, y);
     }
 
     private void buildActive(int w) {
@@ -351,8 +443,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             return;
         }
 
-        y = this.section("Enabled features (" + enabled.size() + ")", w, y);
-        y = this.grid(enabled, w, y);
+        y = this.panels(chunk("Enabled (" + enabled.size() + ")", enabled), w, y);
 
         Widgets.Button off = new Widgets.Button("Turn everything off", Widgets.Button.DANGER, () -> {
             for (Module module : ModuleManager.enabled()) {
@@ -389,8 +480,7 @@ public class MyModMenuScreen extends MenuScreenBase {
                 continue;
             }
 
-            y = this.section(category.displayName(), w, y);
-            y = this.grid(group, w, y);
+            y = this.panels(chunk(category.displayName(), group), w, y);
         }
 
         // Совпадения по настройкам: клик открывает окно нужной функции
@@ -447,65 +537,58 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void buildSettings(int w) {
-        int y = 0;
+        int cols = w >= 380 ? 2 : 1;
+        int gap = 10;
+        int colW = (w - gap * (cols - 1)) / cols;
+        int rightX = cols == 2 ? colW + gap : 0;
 
-        y = this.section("Configurations", w, y);
+        Box cfg = new Box("Configurations", 0, 0, colW);
         Widgets.Button configs = new Widgets.Button("Save / load a settings profile", Widgets.Button.PRIMARY,
                 () -> Minecraft.getInstance().setScreen(new ConfigsScreen(this)));
-        configs.size(w, 24);
-        y = this.put(configs, y);
+        configs.size(cfg.inner(), 24);
+        cfg.add(configs);
+        int leftY = cfg.close() + gap;
 
-        y = this.section("HUD", w, y + 4);
-        y = this.put(new Widgets.ModeRow("HUD style", ModConfig.HUD_STYLES,
-                () -> ModConfig.hudStyle, v -> ModConfig.hudStyle = v, w)
+        Box hud = new Box("HUD", 0, leftY, colW);
+        int iw = hud.inner();
+        hud.add(new Widgets.ModeRow("HUD style", ModConfig.HUD_STYLES,
+                () -> ModConfig.hudStyle, v -> ModConfig.hudStyle = v, iw)
                 .tooltip("Glass: rounded translucent panels with soft shadow. Minimal: text only with a light shadow. "
-                        + "Classic: the old flat panels"), y);
-        y = this.put(new Widgets.ToggleRow("Show HUD",
-                "Show the mod's HUD elements. To move them, open the chat and drag them",
-                () -> ModConfig.hudEnabled, v -> ModConfig.hudEnabled = v, w), y);
-        y = this.put(new Widgets.ToggleRow("Match HUD to menu color",
-                "HUD colors follow the menu accent color (white and gray stay as they are)",
-                () -> ModConfig.hudSyncAccent, v -> ModConfig.hudSyncAccent = v, w), y);
-        y = this.put(new Widgets.SliderRow("Info panel opacity", 0.2f, 1.0f, 0.05f, "",
-                () -> ModConfig.hudOpacity, v -> ModConfig.hudOpacity = v, w), y);
+                        + "Classic: the old flat panels"));
+        hud.add(new Widgets.ToggleRow("Show HUD", "", () -> ModConfig.hudEnabled, v -> ModConfig.hudEnabled = v, iw)
+                .tooltip("Show the mod's HUD elements. To move them, open the chat and drag them"));
+        hud.add(new Widgets.ToggleRow("Match HUD to menu color", "", () -> ModConfig.hudSyncAccent, v -> ModConfig.hudSyncAccent = v, iw)
+                .tooltip("HUD colors follow the menu accent color (white and gray stay as they are)"));
+        hud.add(new Widgets.SliderRow("Info panel opacity", 0.2f, 1.0f, 0.05f, "",
+                () -> ModConfig.hudOpacity, v -> ModConfig.hudOpacity = v, iw));
+        leftY = hud.close() + gap;
 
-        y = this.section("Accent color", w, y + 4);
+        int rightY = cols == 2 ? 0 : leftY;
+        Box accent = new Box("Accent color", rightX, rightY, colW);
+        net.developer.chromavisuals.api.module.ColorSetting color = new net.developer.chromavisuals.api.module.ColorSetting(
+                "Menu color", "", ModConfig.menuAccentR, ModConfig.menuAccentG, ModConfig.menuAccentB, 255, c -> {
+            ModConfig.menuAccentR = c.rawR();
+            ModConfig.menuAccentG = c.rawG();
+            ModConfig.menuAccentB = c.rawB();
+        });
+        accent.add(new Widgets.ColorRow("Menu color", color, false, accent.inner()));
+        rightY = accent.close() + gap;
 
-        int[] presets = {
-                UiTheme.argb(119, 0, 238),
-                UiTheme.argb(0, 180, 220),
-                UiTheme.argb(59, 130, 246),
-                UiTheme.argb(60, 200, 110),
-                UiTheme.argb(245, 158, 11),
-                UiTheme.argb(236, 72, 153),
-                UiTheme.argb(220, 60, 60)
-        };
-
-        y = this.put(new Widgets.SwatchRow(presets, color -> {
-            ModConfig.menuAccentR = (color >> 16) & 0xFF;
-            ModConfig.menuAccentG = (color >> 8) & 0xFF;
-            ModConfig.menuAccentB = color & 0xFF;
-        }, w), y);
-        y = this.put(new Widgets.SliderRow("Red", 0, 255, 1, "",
-                () -> (float) ModConfig.menuAccentR, v -> ModConfig.menuAccentR = Math.round(v), w).tint(0xFFE5484D), y);
-        y = this.put(new Widgets.SliderRow("Green", 0, 255, 1, "",
-                () -> (float) ModConfig.menuAccentG, v -> ModConfig.menuAccentG = Math.round(v), w).tint(0xFF3DD68C), y);
-        y = this.put(new Widgets.SliderRow("Blue", 0, 255, 1, "",
-                () -> (float) ModConfig.menuAccentB, v -> ModConfig.menuAccentB = Math.round(v), w).tint(0xFF5B8DEF), y);
-
-        y = this.section("Menu interface", w, y + 4);
-        y = this.put(new Widgets.SliderRow("Animation speed", 0.5f, 2.0f, 0.1f, "x",
-                () -> ModConfig.menuAnimationSpeed, v -> ModConfig.menuAnimationSpeed = v, w), y);
-        y = this.put(new Widgets.SliderRow("Background dimming", 0, 255, 5, "",
-                () -> (float) ModConfig.menuBackgroundDim, v -> ModConfig.menuBackgroundDim = Math.round(v), w), y);
-        y = this.put(new Widgets.ModeRow("Menu size", ModConfig.MENU_SIZES, () -> ModConfig.menuSize, v -> {
+        Box menu = new Box("Menu interface", rightX, cols == 2 ? rightY : rightY, colW);
+        int mw = menu.inner();
+        menu.add(new Widgets.SliderRow("Animation speed", 0.5f, 2.0f, 0.1f, "x",
+                () -> ModConfig.menuAnimationSpeed, v -> ModConfig.menuAnimationSpeed = v, mw));
+        menu.add(new Widgets.SliderRow("Background dimming", 0, 255, 5, "",
+                () -> (float) ModConfig.menuBackgroundDim, v -> ModConfig.menuBackgroundDim = Math.round(v), mw));
+        menu.add(new Widgets.ModeRow("Menu size", ModConfig.MENU_SIZES, () -> ModConfig.menuSize, v -> {
             ModConfig.menuSize = v;
             this.rebuildWidgets();
-        }, w).tooltip("Compact keeps the menu small even with a large game GUI scale. "
-                + "\"Game GUI scale\" follows the game's own setting"), y);
-        this.put(new Widgets.SliderRow("Window scale", 0.85f, 1.25f, 0.05f, "x",
-                () -> ModConfig.menuUiScale, v -> ModConfig.menuUiScale = v, w)
-                .onRelease(this::rebuildWidgets), y);
+        }, mw).tooltip("Compact keeps the menu small even with a large game GUI scale. "
+                + "\"Game GUI scale\" follows the game's own setting"));
+        menu.add(new Widgets.SliderRow("Window scale", 0.85f, 1.25f, 0.05f, "x",
+                () -> ModConfig.menuUiScale, v -> ModConfig.menuUiScale = v, mw)
+                .onRelease(this::rebuildWidgets));
+        menu.close();
     }
 
     private void buildModuleDetail(int w) {
@@ -514,75 +597,116 @@ public class MyModMenuScreen extends MenuScreenBase {
 
         ModuleHeader header = new ModuleHeader(this.font, module, w, this::closeModuleView);
         this.scroll.add(header, 0, y);
-        y += header.h + 6;
+        y += header.h + 10;
 
-        boolean any = false;
+        int cols = w >= 400 ? 2 : 1;
+        int gap = 10;
+        int colW = (w - gap * (cols - 1)) / cols;
 
+        // строки создаём заранее, чтобы разложить их по двум панелям поровну по высоте
+        List<UiElement> rows = new ArrayList<>();
+        int total = 0;
         for (Setting setting : module.settings()) {
             if (!setting.isVisible()) {
                 continue;
             }
-
-            UiElement row = SettingRows.create(setting, w);
-
+            UiElement row = SettingRows.create(setting, colW - 16);
+            if (row == null) {
+                continue;
+            }
             if (row instanceof TextField field) {
                 this.registerScrollField(field);
             }
-
-            if (row != null) {
-                y = this.put(row, y);
-                any = true;
-            }
+            rows.add(row);
+            total += row.h + 2;
         }
 
-        if (!any) {
-            y = this.put(new Widgets.TextBlock(this.font, "This feature has no extra settings.", w,
-                    UiTheme.TEXT_FAINT), y);
+        Box left = new Box("Settings", 0, y, colW);
+        Box right = cols == 2 && rows.size() > 1 ? new Box("More", colW + gap, y, colW) : null;
+        int used = 0;
+        for (UiElement row : rows) {
+            boolean toRight = right != null && used + row.h / 2 > total / 2;
+            (toRight ? right : left).add(row);
+            used += row.h + 2;
         }
+        if (rows.isEmpty()) {
+            left.add(new Widgets.TextBlock(this.font, "This feature has no extra settings.", left.inner(), UiTheme.TEXT_FAINT));
+        }
+        int leftBottom = left.close();
+        int rightBottom = right != null ? right.close() : leftBottom;
 
-        y = this.section("Controls", w, y + 4);
-        UiElement key = new Widgets.KeybindRow("Feature key", module.keybind(), w)
-                .tooltip("Click, then press a key. Backspace or right click clears the binding, Esc cancels");
-        this.put(key, y);
+        boolean underRight = right != null && rightBottom < leftBottom;
+        Box controls = new Box("Controls", underRight ? colW + gap : 0, (underRight ? rightBottom : leftBottom) + gap,
+                right != null ? colW : w);
+        controls.add(new Widgets.KeybindRow("Feature key", module.keybind(), controls.inner())
+                .tooltip("Click, then press a key. Backspace or right click clears the binding, Esc cancels"));
+        controls.close();
     }
 
     @Override
     protected void drawChrome(GuiGraphicsExtractor g, int mouseX, int mouseY, float dt) {
         Font font = this.font;
+        Minecraft mc = Minecraft.getInstance();
 
-        // Логотип и заголовок (над боковой панелью)
-        int lx = this.winX + 10;
-        int ly = this.winY + (HEADER_H - 20) / 2;
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, LOGO, lx, ly, 0f, 0f, 20, 20, 64, 64, 64, 64, 0xFFFFFFFF);
+        // заголовок: логотип, название и строка версии
+        int lx = this.winX + 12;
+        int ly = this.winY + (HEADER_H - 18) / 2;
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, LOGO, lx, ly, 0f, 0f, 18, 18, 64, 64, 64, 64, 0xFFFFFFFF);
+        int tx = lx + 24;
+        int ty = this.winY + (HEADER_H - font.lineHeight) / 2 + 1;
+        UiTheme.textBold(g, font, "ChromaVisuals", tx, ty, UiTheme.TEXT);
+        String sub = "  \u2022  v" + VERSION + " [beta] - Minecraft 26.1.2";
+        int subX = tx + UiTheme.widthBold(font, "ChromaVisuals");
+        int subMax = (this.search != null ? this.search.x : this.winX + this.winW) - 10 - subX;
+        UiTheme.textFit(g, font, sub, subX, ty, subMax, UiTheme.TEXT_FAINT);
 
-        int titleMax = this.sideW - 40;
-        if (UiTheme.widthBold(font, "ChromaVisuals") <= titleMax) {
-            UiTheme.textBold(g, font, "ChromaVisuals", lx + 26, ly + 1, UiTheme.TEXT);
-            UiTheme.text(g, font, "Control Center", lx + 26, ly + 11, UiTheme.TEXT_FAINT);
-        } else {
-            UiTheme.textBold(g, font, "Chroma", lx + 26, ly + 6, UiTheme.TEXT);
-        }
-
-        // Линии-разделители
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H, this.winX + this.winW - 1, this.winY + HEADER_H + 1, 0x1AFFFFFF);
-        UiTheme.fill(g, this.winX + this.sideW, this.winY + HEADER_H + 8, this.winX + this.sideW + 1,
-                this.winY + this.winH - 8, 0x14FFFFFF);
 
-        // Плавный индикатор выбранной вкладки
+        // боковая панель
+        int sideBottom = this.winY + this.winH - STATUS_H;
+        UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H + 1, this.winX + this.sideW, sideBottom, 0x40080910);
+        UiTheme.fill(g, this.winX + this.sideW, this.winY + HEADER_H + 1, this.winX + this.sideW + 1, sideBottom, 0x14FFFFFF);
+
+        // плавная подсветка выбранной вкладки
         int position = Math.max(0, this.categories.indexOf(this.currentTab()));
         float target = this.tabTop + position * this.tabH;
-
         if (Float.isNaN(this.indicatorY)) {
             this.indicatorY = target;
         }
-
         this.indicatorY = UiTheme.approach(this.indicatorY, target, dt, 18f);
-
         if (!this.searching()) {
             int iy = Math.round(this.indicatorY);
-            UiTheme.rrect(g, this.winX + 6, iy, this.sideW - 12, this.tabH - 2, 6, UiTheme.withAlpha(UiTheme.accent(), 0.2f));
-            UiTheme.rrect(g, this.winX + 6, iy + 4, 3, this.tabH - 10, 1, UiTheme.accent());
+            int ih = this.tabH - 2;
+            UiTheme.rrect(g, this.winX + 8, iy, this.sideW - 16, ih, 6, 0xFF1D1F30);
+            UiTheme.rrectBorder(g, this.winX + 8, iy, this.sideW - 16, ih, 6, UiTheme.BORDER);
+            UiTheme.rrect(g, this.winX + 8, iy + 3, 3, ih - 6, 1, UiTheme.accent());
         }
+
+        // сведения внизу боковой панели
+        String user = mc.getUser() != null ? mc.getUser().getName() : "Player";
+        if (net.developer.chromavisuals.module.overview.StreamerModeModule.hideName()) {
+            user = net.developer.chromavisuals.module.overview.StreamerModeModule.fakeName();
+        }
+        int infoY = this.winY + this.winH - STATUS_H - 30 - 3 * 11 - 6;
+        UiTheme.textFit(g, font, "User: " + user, this.winX + 12, infoY, this.sideW - 20, UiTheme.TEXT_FAINT);
+        UiTheme.textFit(g, font, "Version: " + VERSION, this.winX + 12, infoY + 11, this.sideW - 20, UiTheme.TEXT_FAINT);
+        UiTheme.textFit(g, font, "Enabled: " + ModuleManager.enabled().size() + " features", this.winX + 12, infoY + 22,
+                this.sideW - 20, UiTheme.TEXT_FAINT);
+
+        // строка состояния
+        int sy = this.winY + this.winH - STATUS_H;
+        UiTheme.fill(g, this.winX + 1, sy, this.winX + this.winW - 1, sy + 1, 0x1AFFFFFF);
+        String ping = "-";
+        if (mc.getConnection() != null && mc.player != null) {
+            var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            if (info != null) {
+                ping = info.getLatency() + "ms";
+            }
+        }
+        String where = this.searching() ? "Search" : this.openModule != null ? this.openModule.name() : this.currentTab().displayName();
+        String status = "Status: Ready  \u2022  FPS: " + mc.getFps() + "  \u2022  Ping: " + ping
+                + "  \u2022  Enabled: " + ModuleManager.enabled().size() + "  \u2022  Page: " + where;
+        UiTheme.textFit(g, font, status, this.winX + 12, sy + (STATUS_H - font.lineHeight) / 2 + 1, this.winW - 24, UiTheme.TEXT_FAINT);
     }
 
     @Override
@@ -621,7 +745,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             boolean selected = !MyModMenuScreen.this.searching() && MyModMenuScreen.this.currentTab() == category;
 
             if (this.hoverAnim > 0.01f && !selected) {
-                UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, UiTheme.withAlpha(0xFFFFFFFF, 0.06f * this.hoverAnim));
+                UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, UiTheme.withAlpha(0xFFFFFFFF, 0.05f * this.hoverAnim));
             }
 
             int color = selected ? UiTheme.TEXT : UiTheme.lerpColor(UiTheme.TEXT_DIM, UiTheme.TEXT, this.hoverAnim);
@@ -649,9 +773,11 @@ public class MyModMenuScreen extends MenuScreenBase {
                 UiTheme.textCentered(g, font, n, bx + badgeW / 2, ty, strong ? 0xFFFFFFFF : UiTheme.accentLight());
             }
 
+            int dot = DOTS[this.index % DOTS.length];
+            UiTheme.rrect(g, this.x + 8, this.y + this.h / 2 - 2, 4, 4, 2, dot);
             int iconColor = selected ? UiTheme.accentLight() : color;
-            Widgets.drawCategoryIcon(g, category, this.x + 13, this.y + this.h / 2, iconColor);
-            UiTheme.textFit(g, font, category.displayName(), this.x + 24, ty, this.w - 28 - badgeW, color);
+            Widgets.drawCategoryIcon(g, category, this.x + 24, this.y + this.h / 2, iconColor);
+            UiTheme.textFit(g, font, category.displayName(), this.x + 36, ty, this.w - 40 - badgeW, color);
         }
 
         @Override

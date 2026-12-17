@@ -11,8 +11,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.SourceDataLine;
-import java.net.HttpURLConnection;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -45,7 +43,6 @@ public final class MusicPlayer {
     private static volatile List<PlayerTrack> library = List.of();
     private static volatile boolean scanning;
     private static final Set<String> favorites = Collections.synchronizedSet(new LinkedHashSet<>());
-    private static final Map<String, PlayerTrack> favoriteStations = Collections.synchronizedMap(new LinkedHashMap<>());
     private static final Map<String, PlayerTrack> favoriteOnline = Collections.synchronizedMap(new LinkedHashMap<>());
     private static String extraFolder = "";
     private static boolean systemFolder = true;
@@ -65,7 +62,6 @@ public final class MusicPlayer {
     private static volatile long durationMs;
     private static volatile float level;
     private static volatile String status = "";
-    private static volatile String streamTitle = "";
     private static volatile String coverPath;
     private static int failures;
     private static boolean loaded;
@@ -141,14 +137,6 @@ public final class MusicPlayer {
                     favorites.add(e.getAsString());
                 }
             }
-            if (o.has("stations")) {
-                for (JsonElement e : o.getAsJsonArray("stations")) {
-                    JsonObject s = e.getAsJsonObject();
-                    PlayerTrack t = PlayerTrack.radio(s.get("url").getAsString(), s.get("name").getAsString(),
-                            s.has("country") ? s.get("country").getAsString() : "", s.has("info") ? s.get("info").getAsString() : "");
-                    favoriteStations.put(t.url, t);
-                }
-            }
             if (o.has("online")) {
                 for (JsonElement e : o.getAsJsonArray("online")) {
                     JsonObject s = e.getAsJsonObject();
@@ -173,18 +161,6 @@ public final class MusicPlayer {
             favorites.forEach(fav::add);
         }
         o.add("favorites", fav);
-        JsonArray st = new JsonArray();
-        synchronized (favoriteStations) {
-            for (PlayerTrack t : favoriteStations.values()) {
-                JsonObject s = new JsonObject();
-                s.addProperty("url", t.url);
-                s.addProperty("name", t.title);
-                s.addProperty("country", t.artist);
-                s.addProperty("info", t.extra);
-                st.add(s);
-            }
-        }
-        o.add("stations", st);
         JsonArray on = new JsonArray();
         synchronized (favoriteOnline) {
             for (PlayerTrack t : favoriteOnline.values()) {
@@ -280,27 +256,17 @@ public final class MusicPlayer {
         return out;
     }
 
-    public static List<PlayerTrack> favoriteStations() {
-        synchronized (favoriteStations) {
-            return new ArrayList<>(favoriteStations.values());
-        }
-    }
-
     public static boolean isFavorite(PlayerTrack t) {
         if (t.isOnline()) {
             return favoriteOnline.containsKey(t.id());
         }
-        return t.isRadio() ? favoriteStations.containsKey(t.url) : favorites.contains(t.id());
+        return favorites.contains(t.id());
     }
 
     public static void toggleFavorite(PlayerTrack t) {
         if (t.isOnline()) {
             if (favoriteOnline.remove(t.id()) == null) {
                 favoriteOnline.put(t.id(), t);
-            }
-        } else if (t.isRadio()) {
-            if (favoriteStations.remove(t.url) == null) {
-                favoriteStations.put(t.url, t);
             }
         } else if (!favorites.remove(t.id())) {
             favorites.add(t.id());
@@ -366,7 +332,7 @@ public final class MusicPlayer {
     }
 
     public static void previous() {
-        if (current != null && !current.isRadio() && positionMs > 3000) {
+        if (current != null && positionMs > 3000) {
             seek(0);
             return;
         }
@@ -413,7 +379,7 @@ public final class MusicPlayer {
     }
 
     public static void seek(long ms) {
-        if (current != null && !current.isRadio()) {
+        if (current != null) {
             seekRequest = Math.max(0, ms);
         }
     }
@@ -433,6 +399,19 @@ public final class MusicPlayer {
     }
 
     // ------------------------------------------------------------------ состояние для интерфейса
+
+    /** Очередь воспроизведения (копия) и номер играющего в ней. */
+    public static List<PlayerTrack> queue() {
+        synchronized (LOCK) {
+            return new ArrayList<>(queue);
+        }
+    }
+
+    public static int queueIndex() {
+        synchronized (LOCK) {
+            return index;
+        }
+    }
 
     public static PlayerTrack current() {
         return current;
@@ -484,14 +463,6 @@ public final class MusicPlayer {
         if (t == null) {
             return null;
         }
-        if (t.isRadio()) {
-            String s = streamTitle;
-            int dash = s.indexOf(" - ");
-            if (dash > 0) {
-                return new String[]{s.substring(dash + 3).strip(), s.substring(0, dash).strip(), t.title};
-            }
-            return new String[]{s.isEmpty() ? t.title : s, s.isEmpty() ? "Radio" : t.title, t.title};
-        }
         return new String[]{t.title, t.artist, t.album};
     }
 
@@ -519,36 +490,6 @@ public final class MusicPlayer {
         };
     }
 
-    private static AudioDecoder openRadio(PlayerTrack t) throws Exception {
-        String url = t.url;
-        HttpURLConnection c = null;
-        for (int redirects = 0; redirects < 5; redirects++) {
-            c = (HttpURLConnection) URI.create(url).toURL().openConnection();
-            c.setConnectTimeout(6000);
-            c.setReadTimeout(15000);
-            c.setInstanceFollowRedirects(false);
-            c.setRequestProperty("User-Agent", "ChromaVisuals");
-            c.setRequestProperty("Icy-MetaData", "1");
-            int code = c.getResponseCode();
-            if (code / 100 == 3 && c.getHeaderField("Location") != null) {
-                url = URI.create(url).resolve(c.getHeaderField("Location")).toString();
-                c.disconnect();
-                continue;
-            }
-            if (code != 200) {
-                throw new Exception("HTTP " + code);
-            }
-            break;
-        }
-        int metaInt = 0;
-        try {
-            metaInt = Integer.parseInt(c.getHeaderField("icy-metaint").strip());
-        } catch (Exception ignored) {
-        }
-        streamTitle = "";
-        return new Mp3Decoder(new IcyStream(c.getInputStream(), metaInt, title -> streamTitle = title));
-    }
-
     private static void startCurrent() {
         PlayerTrack track;
         int gen;
@@ -563,7 +504,7 @@ public final class MusicPlayer {
             positionMs = 0;
             durationMs = track.durationMs;
             seekRequest = -1;
-            status = track.isRadio() || track.isOnline() ? "Connecting..." : "";
+            status = track.isOnline() ? "Connecting..." : "";
             coverPath = null;
         }
         Thread t = new Thread(() -> playLoop(track, gen), "ChromaVisuals-MusicPlayer");
@@ -576,11 +517,11 @@ public final class MusicPlayer {
         SourceDataLine line = null;
         boolean finished = false;
         try {
-            decoder = track.isRadio() ? openRadio(track) : open(track);
+            decoder = open(track);
             if (gen != generation) {
                 return;
             }
-            if (!track.isRadio()) {
+            {
                 track.durationMs = decoder.durationMs();
                 durationMs = decoder.durationMs();
                 if (track.isOnline()) {
@@ -658,8 +599,8 @@ public final class MusicPlayer {
                 status = "Can't play: " + msg;
                 failures++;
                 // у онлайн-треков ошибка обычно сетевая: не перебираем весь список
-                finished = !track.isRadio() && failures < (track.isOnline() ? 3 : Math.max(3, queueSize()));
-                if (track.isRadio() || !finished) {
+                finished = failures < (track.isOnline() ? 3 : Math.max(3, queueSize()));
+                if (!finished) {
                     paused = true; // дальше не пробуем: кнопка снова показывает «играть»
                 }
             }
@@ -677,12 +618,7 @@ public final class MusicPlayer {
             level = 0f;
         }
         if (finished && gen == generation) {
-            if (track.isRadio()) {
-                // поток оборвался: переподключаемся
-                startCurrent();
-            } else {
-                advance(false, true);
-            }
+            advance(false, true);
         }
     }
 

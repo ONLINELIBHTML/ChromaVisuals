@@ -28,6 +28,9 @@ public final class ModParticles {
         if (mc.level == null || mc.particleEngine == null) {
             return;
         }
+        if (GlowFx.convert(options, x, y, z, xd, yd, zd)) {
+            return;
+        }
         depth++;
         try {
             mc.particleEngine.createParticle(options, x, y, z, xd, yd, zd);

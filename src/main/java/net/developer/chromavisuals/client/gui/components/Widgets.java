@@ -147,13 +147,45 @@ public final class Widgets {
         }
     }
 
+    /** Переключатель в старом месте: теперь это чекбокс по центру отведённой области. */
     public static void drawSwitch(GuiGraphicsExtractor g, int x, int y, int w, int h, float t) {
-        int track = UiTheme.lerpColor(UiTheme.TRACK, UiTheme.accent(), t);
-        UiTheme.rrect(g, x, y, w, h, h / 2, track);
+        int s = h + 2;
+        drawCheck(g, x + w - s, y + (h - s) / 2, s, t);
+    }
 
-        int knob = h - 4;
-        int kx = x + 2 + Math.round((w - knob - 4) * t);
-        UiTheme.rrect(g, kx, y + 2, knob, knob, knob / 2, UiTheme.lerpColor(0xFFB9BED4, 0xFFFFFFFF, t));
+    /** Чекбокс с крестиком: рамка, а при включении подсветка и X цвета темы. */
+    public static void drawCheck(GuiGraphicsExtractor g, int x, int y, int s, float t) {
+        int fill = UiTheme.lerpColor(0xFF0F111B, UiTheme.withAlpha(UiTheme.accent(), 0.28f), t);
+        UiTheme.rrect(g, x, y, s, s, 3, fill);
+        UiTheme.rrectBorder(g, x, y, s, s, 3, UiTheme.lerpColor(UiTheme.BORDER_STRONG, UiTheme.accentLight(), t));
+        if (t > 0.02f) {
+            float c = s / 2f;
+            float r = s * 0.24f * (0.6f + 0.4f * t);
+            int col = UiTheme.withAlpha(UiTheme.lerpColor(UiTheme.accentLight(), 0xFFFFFFFF, 0.25f), t);
+            UiTheme.line(g, x + c - r, y + c - r, x + c + r, y + c + r, 1.4f, col);
+            UiTheme.line(g, x + c - r, y + c + r, x + c + r, y + c - r, 1.4f, col);
+        }
+    }
+
+    /** Карточка-панель с заголовком капсом и линией под ним (как блоки в современных меню). */
+    public static final class Panel extends UiElement {
+        public static final int HEADER = 28;
+        private final String title;
+
+        public Panel(String title, int width) {
+            this.title = title == null ? "" : title.toUpperCase(Locale.ROOT);
+            this.size(width, HEADER + 8);
+        }
+
+        @Override
+        public void render(GuiGraphicsExtractor g, Font font, float dt) {
+            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 8, 0xC012141F);
+            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 8, UiTheme.BORDER);
+            if (!this.title.isEmpty()) {
+                UiTheme.textBold(g, font, UiTheme.fit(font, this.title, this.w - 24), this.x + 12, this.y + 10, UiTheme.TEXT_DIM);
+                UiTheme.fill(g, this.x + 12, this.y + HEADER - 5, this.x + this.w - 12, this.y + HEADER - 4, 0x1AFFFFFF);
+            }
+        }
     }
 
     private static int textY(Font font, int y, int h) {
@@ -310,10 +342,11 @@ public final class Widgets {
         }
     }
 
+    /** Строки лежат на панелях: фон только при наведении. */
     private static void rowBackground(GuiGraphicsExtractor g, UiElement e) {
-        int fill = UiTheme.lerpColor(UiTheme.CARD, UiTheme.CARD_HOVER, e.hoverAnim);
-        UiTheme.rrect(g, e.x, e.y, e.w, e.h, 6, fill);
-        UiTheme.rrectBorder(g, e.x, e.y, e.w, e.h, 6, UiTheme.lerpColor(UiTheme.BORDER, UiTheme.BORDER_STRONG, e.hoverAnim));
+        if (e.hoverAnim > 0.01f) {
+            UiTheme.rrect(g, e.x, e.y, e.w, e.h, 5, UiTheme.withAlpha(0xFFFFFFFF, 0.045f * e.hoverAnim));
+        }
     }
 
     public static final class ToggleRow extends UiElement {
@@ -343,16 +376,17 @@ public final class Widgets {
             this.anim = UiTheme.approach(this.anim, on ? 1f : 0f, dt, 16f);
             rowBackground(g, this);
 
-            int textMax = this.w - 70;
+            int box = 14;
+            drawCheck(g, this.x + 6, this.y + (this.h - box) / 2, box, this.anim);
+            int tx = this.x + 6 + box + 9;
+            int textMax = this.x + this.w - 8 - tx;
 
             if (this.desc.isEmpty()) {
-                UiTheme.textFit(g, font, this.name, this.x + 10, textY(font, this.y, this.h), textMax, UiTheme.TEXT);
+                UiTheme.textFit(g, font, this.name, tx, textY(font, this.y, this.h), textMax, UiTheme.TEXT);
             } else {
-                UiTheme.textFit(g, font, this.name, this.x + 10, this.y + 7, textMax, UiTheme.TEXT);
-                UiTheme.textFit(g, font, this.desc, this.x + 10, this.y + 19, textMax, UiTheme.TEXT_FAINT);
+                UiTheme.textFit(g, font, this.name, tx, this.y + 7, textMax, UiTheme.TEXT);
+                UiTheme.textFit(g, font, this.desc, tx, this.y + 19, textMax, UiTheme.TEXT_FAINT);
             }
-
-            drawSwitch(g, this.x + this.w - 34, this.y + (this.h - 12) / 2, 24, 12, this.anim);
         }
 
         @Override
@@ -388,7 +422,7 @@ public final class Widgets {
             this.suffix = suffix == null ? "" : suffix;
             this.getter = getter;
             this.setter = setter;
-            this.size(width, UiTheme.ROW_H);
+            this.size(width, 36);
         }
 
         private int trackX;
@@ -453,34 +487,37 @@ public final class Widgets {
 
             rowBackground(g, this);
 
-            // Одна строка: название | дорожка | значение
-            int ty0 = textY(font, this.y, this.h);
+            // «Название: значение» сверху, ниже дорожка и значение в рамке справа
             String valueText = this.format(value);
-            int valueW = Math.max(ModFont.width(font, valueText), ModFont.width(font, this.format(this.max)));
-            int nameW = Math.round(this.w * 0.34f); // одинаковая колонка названий - ползунки выровнены
-            this.trackX = this.x + 10 + nameW + 10;
-            this.trackW = Math.max(30, this.x + this.w - 10 - valueW - 10 - this.trackX);
+            UiTheme.textFit(g, font, this.name + ": " + valueText, this.x + 8, this.y + 5, this.w - 16, UiTheme.TEXT);
 
-            UiTheme.textFit(g, font, this.name, this.x + 10, ty0, nameW, UiTheme.TEXT);
-            UiTheme.text(g, font, valueText, this.x + this.w - 10 - ModFont.width(font, valueText), ty0,
-                    UiTheme.lerpColor(UiTheme.TEXT_DIM, UiTheme.accentLight(), Math.max(this.hoverAnim, this.dragging ? 1f : 0f)));
+            String boxText = "[" + valueText.strip() + "]";
+            int boxW = Math.max(ModFont.width(font, "[" + this.format(this.max).strip() + "]"), ModFont.width(font, boxText)) + 14;
+            int boxX = this.x + this.w - 6 - boxW;
+            int trackMid = this.y + 25;
+            UiTheme.rrect(g, boxX, trackMid - 8, boxW, 16, 4, 0xFF0F111B);
+            UiTheme.rrectBorder(g, boxX, trackMid - 8, boxW, 16, 4,
+                    UiTheme.lerpColor(UiTheme.BORDER, UiTheme.withAlpha(UiTheme.accent(), 0.7f), Math.max(this.hoverAnim, this.dragging ? 1f : 0f)));
+            UiTheme.textCentered(g, font, boxText, boxX + boxW / 2, trackMid - 3, UiTheme.TEXT_DIM);
 
+            this.trackX = this.x + 12;
+            this.trackW = Math.max(30, boxX - 12 - this.trackX);
             int tx = this.trackX;
             int tw = this.trackW;
-            int ty = this.y + this.h / 2 - 2;
+            int ty = trackMid - 2;
             int fillColor = this.tint != 0 ? this.tint : UiTheme.accent();
 
             UiTheme.rrect(g, tx, ty, tw, 4, 2, UiTheme.TRACK);
-
             int fw = Math.round(tw * this.shown);
             if (fw > 0) {
-                UiTheme.rrect(g, tx, ty, Math.max(fw, 4), 4, 2, fillColor);
+                UiTheme.rrect(g, tx, ty, Math.max(fw, 4), 4, 2, UiTheme.lerpColor(fillColor, UiTheme.accentLight(), 0.25f));
             }
 
-            int kx = tx + Math.round((tw - 8) * this.shown);
+            // круглая ручка с ореолом
+            int kx = tx + Math.round((tw - 10) * this.shown);
             float grow = Math.max(this.hoverAnim * 0.6f, this.dragging ? 1f : 0f);
-            UiTheme.rrect(g, kx - 2, ty - 4, 12, 12, 6, UiTheme.withAlpha(fillColor, 0.35f * grow));
-            UiTheme.rrect(g, kx, ty - 2, 8, 8, 4, 0xFFFFFFFF);
+            UiTheme.rrect(g, kx - 3, ty - 6, 16, 16, 8, UiTheme.withAlpha(fillColor, 0.25f + 0.3f * grow));
+            UiTheme.rrect(g, kx, ty - 3, 10, 10, 5, UiTheme.lerpColor(fillColor, 0xFFFFFFFF, 0.35f));
         }
 
         @Override
@@ -649,89 +686,149 @@ public final class Widgets {
         }
     }
 
+    /** Выбор цвета: круг оттенков, яркость, прозрачность и палитра готовых цветов. */
     public static final class ColorRow extends UiElement {
-        private static final String[] LETTERS = {"R", "G", "B", "A"};
-        private static final int[] LETTER_COLORS = {0xFFE5484D, 0xFF3DD68C, 0xFF5B8DEF, 0xFFB9BED4};
+        private static final int[] PALETTE = {
+                0xFFFFFFFF, 0xFFB9BED4, 0xFF5C6070, 0xFF000000, 0xFFFF3B5C, 0xFFFF7A2F, 0xFFFFC93C, 0xFFB6F23C,
+                0xFF3DD68C, 0xFF2FD9C4, 0xFF35B6FF, 0xFF5B6CFF, 0xFF8B5CFF, 0xFFC04BFF, 0xFFFF4FD2, 0xFFFF8FB1};
+        private static final int WHEEL = 70;
+        private static final int SWATCH = 11;
+        private static final int GAP = 4;
 
         private final String name;
         private final ColorSetting setting;
         private final boolean withAlpha;
-        private int activeChannel = -1;
+        /** 0 ничего, 1 круг, 2 яркость, 3 прозрачность. */
+        private int dragging;
+        private float hue;
+        private float sat;
+        private int lastRgb = -1;
 
         public ColorRow(String name, ColorSetting setting, boolean withAlpha, int width) {
             this.name = name;
             this.setting = setting;
             this.withAlpha = withAlpha;
-            this.size(width, 62);
+            // высота: круг или палитра под ползунками, что выше
+            int sideW = Math.max(60, width - 12 - (12 + WHEEL + 14));
+            int perRow = Math.max(1, (sideW + GAP) / (SWATCH + GAP));
+            int rows = (PALETTE.length + perRow - 1) / perRow;
+            int paletteBottom = 6 + (withAlpha ? 2 : 1) * 18 + 2 + 8 + rows * (SWATCH + GAP);
+            this.size(width, setting.isThemed() ? 62 : 26 + Math.max(WHEEL, paletteBottom) + 8);
         }
 
-        private int channels() {
-            return this.withAlpha ? 4 : 3;
+        private int rawRgb() {
+            return (this.setting.rawR() << 16) | (this.setting.rawG() << 8) | this.setting.rawB();
         }
 
-        private int columnWidth() {
-            int gap = 10;
-            return (this.w - 24 - gap * (this.channels() - 1)) / this.channels();
-        }
-
-        private int channelAt(double mx) {
-            int cw = this.columnWidth();
-            int best = 0;
-
-            for (int i = 0; i < this.channels(); i++) {
-                int cx = this.x + 12 + i * (cw + 10);
-                if (mx >= cx - 5) {
-                    best = i;
+        /** Оттенок помним сами: у чёрного и серого его нет, и он не должен сбрасываться. */
+        private float[] hsv() {
+            int rgb = this.rawRgb();
+            float[] h = ColorWheel.rgbToHsv(rgb);
+            if (rgb != this.lastRgb) {
+                this.lastRgb = rgb;
+                if (h[1] > 0.01f && h[2] > 0.01f) {
+                    this.hue = h[0];
+                }
+                if (h[2] > 0.01f) {
+                    this.sat = h[1];
                 }
             }
-
-            return best;
+            return new float[]{this.hue, this.sat, h[2]};
         }
 
-        private int get(int ch) {
-            return switch (ch) {
-                case 0 -> this.setting.rawR();
-                case 1 -> this.setting.rawG();
-                case 2 -> this.setting.rawB();
-                default -> this.setting.a();
-            };
+        private void apply(float h, float s, float v) {
+            this.hue = h;
+            this.sat = s;
+            int rgb = net.minecraft.util.Mth.hsvToRgb(h, s, v) & 0xFFFFFF;
+            this.lastRgb = rgb;
+            this.setting.setRgb(rgb);
         }
 
-        private void set(int ch, int v) {
-            switch (ch) {
-                case 0 -> this.setting.setR(v);
-                case 1 -> this.setting.setG(v);
-                case 2 -> this.setting.setB(v);
-                default -> this.setting.setA(v);
+        private int wheelX() {
+            return this.x + 12;
+        }
+
+        private int wheelY() {
+            return this.y + 26;
+        }
+
+        private int sideX() {
+            return this.wheelX() + WHEEL + 14;
+        }
+
+        private int sideW() {
+            return Math.max(60, this.x + this.w - 12 - this.sideX());
+        }
+
+        private int sliderY(int index) {
+            return this.wheelY() + 6 + index * 18;
+        }
+
+        private int paletteY() {
+            return this.sliderY(this.withAlpha ? 2 : 1) + 2;
+        }
+
+        private int swatchAt(double mx, double my) {
+            int perRow = Math.max(1, (this.sideW() + GAP) / (SWATCH + GAP));
+            for (int i = 0; i < PALETTE.length; i++) {
+                int sx = this.sideX() + (i % perRow) * (SWATCH + GAP);
+                int sy = this.paletteY() + (i / perRow) * (SWATCH + GAP);
+                if (sy + SWATCH > this.y + this.h - 4) {
+                    return -1;
+                }
+                if (mx >= sx && mx < sx + SWATCH && my >= sy && my < sy + SWATCH) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private void drag(double mx, double my) {
+            float[] hsv = this.hsv();
+            switch (this.dragging) {
+                case 1 -> {
+                    float[] p = ColorWheel.pick(mx, my, this.wheelX(), this.wheelY(), WHEEL, true);
+                    this.apply(p[0], p[1], hsv[2] < 0.05f ? 1f : hsv[2]);
+                }
+                case 2 -> this.apply(hsv[0], hsv[1], UiTheme.clamp01((float) ((mx - this.sideX()) / this.sideW())));
+                case 3 -> this.setting.setA(Math.round(UiTheme.clamp01((float) ((mx - this.sideX()) / this.sideW())) * 255));
+                default -> {
+                }
             }
         }
 
-        private void applyMouse(double mx) {
-            if (this.activeChannel < 0) {
-                return;
+        private void slider(GuiGraphicsExtractor g, Font font, String label, int y, float value, int from, int to) {
+            int sx = this.sideX();
+            int sw = this.sideW();
+            UiTheme.text(g, font, label, sx, y - 10, UiTheme.TEXT_FAINT);
+            String pct = Math.round(value * 100) + "%";
+            UiTheme.text(g, font, pct, sx + sw - ModFont.width(font, pct), y - 10, UiTheme.TEXT_DIM);
+            // градиент полосы: несколько отрезков
+            int steps = 12;
+            for (int i = 0; i < steps; i++) {
+                int x0 = sx + sw * i / steps;
+                int x1 = sx + sw * (i + 1) / steps;
+                UiTheme.fill(g, x0, y, x1, y + 5, UiTheme.lerpColor(from, to, (i + 0.5f) / steps));
             }
-
-            int cw = this.columnWidth();
-            int cx = this.x + 12 + this.activeChannel * (cw + 10);
-            float t = UiTheme.clamp01((float) ((mx - cx) / Math.max(1, cw)));
-            this.set(this.activeChannel, Math.round(t * 255f));
+            UiTheme.rrectBorder(g, sx, y, sw, 5, 2, UiTheme.BORDER);
+            int kx = sx + Math.round((sw - 8) * value);
+            UiTheme.rrect(g, kx, y - 2, 8, 9, 4, 0xFFFFFFFF);
         }
 
         @Override
         public void render(GuiGraphicsExtractor g, Font font, float dt) {
             rowBackground(g, this);
-
             UiTheme.textFit(g, font, this.name, this.x + 12, this.y + 8, this.w - 130, UiTheme.TEXT);
 
             String hex = String.format("#%06X", this.setting.rgbHex());
-            int sw = 26;
-            int sx = this.x + this.w - 12 - sw;
-            UiTheme.text(g, font, hex, sx - 8 - ModFont.width(font, hex), this.y + 8, UiTheme.TEXT_DIM);
-
-            // Образец цвета с подложкой, чтобы была видна прозрачность
-            UiTheme.rrect(g, sx, this.y + 6, sw, 13, 4, 0xFF2B2F45);
-            UiTheme.rrect(g, sx, this.y + 6, sw, 13, 4, this.setting.argb());
-            UiTheme.rrectBorder(g, sx, this.y + 6, sw, 13, 4, UiTheme.BORDER_STRONG);
+            int pw = ModFont.width(font, hex) + 14;
+            int px = this.x + this.w - 12 - pw;
+            // цветная «таблетка» с hex, как в современных меню
+            UiTheme.rrect(g, px, this.y + 5, pw, 15, 5, 0xFF2B2F45);
+            UiTheme.rrect(g, px, this.y + 5, pw, 15, 5, this.setting.argb());
+            float[] lum = ColorWheel.rgbToHsv(this.setting.rgbHex());
+            boolean light = lum[2] > 0.75f && lum[1] < 0.5f || lum[2] > 0.9f;
+            UiTheme.text(g, font, hex, px + 7, this.y + 9, light ? 0xFF101218 : 0xFFFFFFFF);
 
             if (this.setting.isThemed()) {
                 UiTheme.text(g, font, "Synced with the menu color", this.x + 12, this.y + this.h - 24, UiTheme.accentLight());
@@ -740,27 +837,35 @@ public final class Widgets {
                 return;
             }
 
-            int cw = this.columnWidth();
+            float[] hsv = this.hsv();
+            ColorWheel.draw(g, this.wheelX(), this.wheelY(), WHEEL, Math.max(0.25f, hsv[2]));
+            // метка на круге
+            double ang = hsv[0] * Math.PI * 2;
+            int mx = this.wheelX() + WHEEL / 2 + (int) Math.round(Math.cos(ang) * hsv[1] * (WHEEL / 2.0 - 2));
+            int my = this.wheelY() + WHEEL / 2 + (int) Math.round(Math.sin(ang) * hsv[1] * (WHEEL / 2.0 - 2));
+            UiTheme.rrect(g, mx - 4, my - 4, 9, 9, 4, 0xFF000000);
+            UiTheme.rrect(g, mx - 3, my - 3, 7, 7, 3, 0xFFFFFFFF);
+            UiTheme.rrect(g, mx - 2, my - 2, 5, 5, 2, 0xFF000000 | this.rawRgb());
 
-            for (int i = 0; i < this.channels(); i++) {
-                int cx = this.x + 12 + i * (cw + 10);
-                int value = this.get(i);
-                int ty = this.y + 27;
+            int full = 0xFF000000 | (net.minecraft.util.Mth.hsvToRgb(hsv[0], hsv[1], 1f) & 0xFFFFFF);
+            this.slider(g, font, "Brightness", this.sliderY(0) + 4, hsv[2], 0xFF000000, full);
+            if (this.withAlpha) {
+                this.slider(g, font, "Opacity", this.sliderY(1) + 4, this.setting.a() / 255f, 0xFF2B2F45, full);
+            }
 
-                UiTheme.text(g, font, LETTERS[i], cx, ty, LETTER_COLORS[i]);
-                String vt = Integer.toString(value);
-                UiTheme.text(g, font, vt, cx + cw - ModFont.width(font, vt), ty, UiTheme.TEXT_DIM);
-
-                int trackY = this.y + this.h - 16;
-                UiTheme.rrect(g, cx, trackY, cw, 5, 2, UiTheme.TRACK);
-
-                int fw = Math.round(cw * value / 255f);
-                if (fw > 0) {
-                    UiTheme.rrect(g, cx, trackY, Math.max(fw, 4), 5, 2, LETTER_COLORS[i]);
+            int perRow = Math.max(1, (this.sideW() + GAP) / (SWATCH + GAP));
+            int over = this.hovered ? this.swatchAt(this.mouseX, this.mouseY) : -1;
+            for (int i = 0; i < PALETTE.length; i++) {
+                int sx = this.sideX() + (i % perRow) * (SWATCH + GAP);
+                int sy = this.paletteY() + (i / perRow) * (SWATCH + GAP) + 8;
+                if (sy + SWATCH > this.y + this.h - 2) {
+                    break;
                 }
-
-                int kx = cx + Math.round((cw - 7) * value / 255f);
-                UiTheme.rrect(g, kx, trackY - 1, 7, 7, 3, 0xFFFFFFFF);
+                boolean sel = (PALETTE[i] & 0xFFFFFF) == this.rawRgb();
+                if (sel || i == over) {
+                    UiTheme.rrectBorder(g, sx - 2, sy - 2, SWATCH + 4, SWATCH + 4, 7, sel ? 0xFFFFFFFF : 0x88FFFFFF);
+                }
+                UiTheme.rrect(g, sx, sy, SWATCH, SWATCH, SWATCH / 2, PALETTE[i]);
             }
         }
 
@@ -769,26 +874,39 @@ public final class Widgets {
             if (button != 0) {
                 return false;
             }
-
-            // Клик по верхней строке (имя/образец) выбирает канал только в зоне ползунков
-            if (this.setting.isThemed() || my < this.y + 24) {
+            if (this.setting.isThemed() || my < this.y + 22) {
                 return true;
             }
-
-            this.activeChannel = this.channelAt(mx);
-            this.applyMouse(mx);
+            if (ColorWheel.pick(mx, my, this.wheelX(), this.wheelY(), WHEEL, false) != null) {
+                this.dragging = 1;
+            } else if (mx >= this.sideX() - 4 && mx <= this.sideX() + this.sideW() + 4
+                    && Math.abs(my - (this.sliderY(0) + 6)) <= 6) {
+                this.dragging = 2;
+            } else if (this.withAlpha && mx >= this.sideX() - 4 && mx <= this.sideX() + this.sideW() + 4
+                    && Math.abs(my - (this.sliderY(1) + 6)) <= 6) {
+                this.dragging = 3;
+            } else {
+                int i = this.swatchAt(mx, my - 8);
+                if (i >= 0) {
+                    playClick();
+                    this.lastRgb = -1;
+                    this.setting.setRgb(PALETTE[i] & 0xFFFFFF);
+                }
+                return true;
+            }
+            this.drag(mx, my);
             return true;
         }
 
         @Override
         public boolean mouseDragged(double mx, double my, int button) {
-            this.applyMouse(mx);
-            return this.activeChannel >= 0;
+            this.drag(mx, my);
+            return this.dragging != 0;
         }
 
         @Override
         public boolean mouseReleased(double mx, double my, int button) {
-            this.activeChannel = -1;
+            this.dragging = 0;
             return true;
         }
     }
@@ -1000,7 +1118,7 @@ public final class Widgets {
     }
 
     public static final class ModuleCard extends UiElement {
-        public static final int HEIGHT = 34;
+        public static final int HEIGHT = 24;
         private static final int ICON_W = 16;
 
         private final Module module;
@@ -1022,7 +1140,7 @@ public final class Widgets {
         }
 
         private int switchX() {
-            return this.x + this.w - 30;
+            return this.x + this.w - 2;
         }
 
         private int gearX() {
@@ -1061,38 +1179,47 @@ public final class Widgets {
             }
             this.anim = UiTheme.approach(this.anim, on ? 1f : 0f, dt, 14f);
 
-            int fill = UiTheme.lerpColor(UiTheme.CARD, UiTheme.CARD_HOVER, this.hoverAnim);
-            fill = UiTheme.lerpColor(fill, UiTheme.withAlpha(UiTheme.accent(), 1f), this.anim * 0.10f);
-            int border = UiTheme.lerpColor(
-                    UiTheme.lerpColor(UiTheme.BORDER, UiTheme.BORDER_STRONG, this.hoverAnim),
-                    UiTheme.withAlpha(UiTheme.accent(), 0.7f), this.anim);
-
-            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, fill);
-            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 6, border);
-
-            // Точка-индикатор состояния слева
-            int dotColor = UiTheme.lerpColor(0xFF3A3F57, UiTheme.accent(), this.anim);
-            UiTheme.rrect(g, this.x + 7, this.y + this.h / 2 - 3, 6, 6, 3, dotColor);
-            if (this.anim > 0.05f) {
-                UiTheme.rrect(g, this.x + 5, this.y + this.h / 2 - 5, 10, 10, 5, UiTheme.withAlpha(UiTheme.accent(), 0.25f * this.anim));
+            if (this.hoverAnim > 0.01f) {
+                UiTheme.rrect(g, this.x, this.y, this.w, this.h, 5, UiTheme.withAlpha(0xFFFFFFFF, 0.045f * this.hoverAnim));
             }
 
-            int textX = this.x + 19;
+            int box = 14;
+            drawCheck(g, this.x + 6, this.y + (this.h - box) / 2, box, this.anim);
+
+            int textX = this.x + 6 + box + 9;
             int iconsLeft = (this.hoverAnim > 0.05f || fav) ? this.starX() : this.gearX();
-            int textMax = iconsLeft - 4 - textX;
+
+            // цвет функции «таблеткой» с hex, если он есть
+            ColorSetting color = null;
+            for (net.developer.chromavisuals.api.module.Setting st : this.module.settings()) {
+                if (st instanceof ColorSetting c && st.isVisible()) {
+                    color = c;
+                    break;
+                }
+            }
+            if (color != null && this.w > 220) {
+                String hex = String.format("#%06X", color.rgbHex());
+                int pw = ModFont.width(font, hex) + 10;
+                int px = iconsLeft - 4 - pw;
+                UiTheme.rrect(g, px, this.y + 5, pw, this.h - 10, 4, 0xFF000000 | color.rgbHex());
+                float[] hsv = ColorWheel.rgbToHsv(color.rgbHex());
+                UiTheme.text(g, font, hex, px + 5, textY(font, this.y, this.h), hsv[2] > 0.8f && hsv[1] < 0.5f ? 0xFF101218 : 0xFFFFFFFF);
+                iconsLeft = px;
+            }
+            int textMax = iconsLeft - 6 - textX;
 
             String key = this.module.keybind().isBound() ? KeybindRow.keyName(this.module.keybind().key()) : null;
-            int keyW = key != null ? ModFont.width(font, key) + 6 : 0;
-            String name = UiTheme.fit(font, this.module.name(), textMax - (keyW > 0 ? keyW + 4 : 0));
-            UiTheme.text(g, font, name, textX, this.y + 6, UiTheme.TEXT);
+            int keyW = key != null ? ModFont.width(font, key) + 12 : 0;
+            String name = UiTheme.fit(font, this.module.name(), textMax - (keyW > 0 ? keyW + 6 : 0));
+            int ty = textY(font, this.y, this.h);
+            UiTheme.text(g, font, name, textX, ty, UiTheme.lerpColor(UiTheme.TEXT_DIM, UiTheme.TEXT, Math.max(this.anim, this.hoverAnim)));
 
             if (key != null) {
-                int kx = textX + ModFont.width(font, name) + 4;
-                UiTheme.rrect(g, kx, this.y + 4, keyW, 11, 3, 0xFF0F111B);
-                UiTheme.textCentered(g, font, key, kx + keyW / 2, this.y + 6, UiTheme.TEXT_DIM);
+                int kx = textX + ModFont.width(font, name) + 6;
+                UiTheme.rrect(g, kx, this.y + 4, keyW, this.h - 8, 4, 0xFF0F111B);
+                UiTheme.rrectBorder(g, kx, this.y + 4, keyW, this.h - 8, 4, UiTheme.BORDER_STRONG);
+                UiTheme.textCentered(g, font, key, kx + keyW / 2, ty, UiTheme.TEXT);
             }
-
-            UiTheme.textFit(g, font, this.module.description(), textX, this.y + 19, textMax, UiTheme.TEXT_FAINT);
 
             // Иконки: звезда (видна при наведении или если в избранном), настройки, переключатель
             boolean starOver = this.hovered && this.over(this.starX(), this.mouseX, this.mouseY);
@@ -1114,7 +1241,6 @@ public final class Widgets {
             drawIcon(g, Icon.SLIDERS, gx + ICON_W / 2, cy,
                     UiTheme.lerpColor(UiTheme.TEXT_FAINT, 0xFFFFFFFF, Math.max(this.gearHover, this.hoverAnim * 0.5f)));
 
-            drawSwitch(g, this.switchX(), cy - 6, 22, 12, this.anim);
         }
 
         @Override

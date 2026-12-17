@@ -30,19 +30,81 @@ public final class OnlineMusic {
     private OnlineMusic() {
     }
 
-    /** Пустой запрос: популярное за неделю. Бросает исключение, если сервис недоступен. */
+    /**
+     * Пустой запрос: популярное за неделю. Иначе ищем сразу несколько вариантов: сам запрос,
+     * его транслит (кириллица и латиница в обе стороны) и треки найденных исполнителей,
+     * так что находится музыка на любом языке. Бросает исключение, если сервис недоступен.
+     */
     public static List<PlayerTrack> search(String query) throws Exception {
         String q = query == null ? "" : query.strip();
-        String url = q.isEmpty() ? API + "/tracks/trending?time=week&limit=50&" + APP
-                : API + "/tracks/search?limit=50&query=" + URLEncoder.encode(q, StandardCharsets.UTF_8) + "&" + APP;
+        if (q.isEmpty()) {
+            return parseTracks(get(API + "/tracks/trending?time=week&limit=60&" + APP));
+        }
+        java.util.LinkedHashMap<String, PlayerTrack> out = new java.util.LinkedHashMap<>();
+        Exception first = null;
+        java.util.LinkedHashSet<String> variants = new java.util.LinkedHashSet<>();
+        variants.add(q);
+        String latin = Translit.toLatin(q);
+        if (!latin.equalsIgnoreCase(q)) {
+            variants.add(latin);
+        }
+        String cyr = Translit.toCyrillic(q);
+        if (!cyr.equalsIgnoreCase(q)) {
+            variants.add(cyr);
+        }
+        for (String v : variants) {
+            try {
+                for (PlayerTrack t : parseTracks(get(API + "/tracks/search?limit=50&query=" + enc(v) + "&" + APP))) {
+                    out.putIfAbsent(t.id(), t);
+                }
+            } catch (Exception e) {
+                if (first == null) {
+                    first = e;
+                }
+            }
+        }
+        // исполнители с таким именем: их треки тоже в выдачу
+        try {
+            JsonElement users = JsonParser.parseString(get(API + "/users/search?limit=3&query=" + enc(q) + "&" + APP))
+                    .getAsJsonObject().get("data");
+            int taken = 0;
+            for (JsonElement e : users.getAsJsonArray()) {
+                JsonObject u = e.getAsJsonObject();
+                int count = u.has("track_count") && !u.get("track_count").isJsonNull() ? u.get("track_count").getAsInt() : 0;
+                if (count <= 0 || taken >= 2) {
+                    continue;
+                }
+                taken++;
+                for (PlayerTrack t : parseTracks(get(API + "/users/" + enc(str(u, "id")) + "/tracks?limit=20&sort=plays&" + APP))) {
+                    out.putIfAbsent(t.id(), t);
+                }
+            }
+        } catch (Exception ignored) {
+            // поиск исполнителей не обязателен
+        }
+        if (out.isEmpty() && first != null) {
+            throw first;
+        }
+        return new ArrayList<>(out.values());
+    }
+
+    private static String enc(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    private static String get(String url) throws Exception {
         HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10))
                 .header("User-Agent", "ChromaVisuals").header("Accept", "application/json").GET().build();
         HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (resp.statusCode() != 200) {
             throw new Exception("HTTP " + resp.statusCode());
         }
+        return resp.body();
+    }
+
+    private static List<PlayerTrack> parseTracks(String body) {
         List<PlayerTrack> out = new ArrayList<>();
-        for (JsonElement e : JsonParser.parseString(resp.body()).getAsJsonObject().getAsJsonArray("data")) {
+        for (JsonElement e : JsonParser.parseString(body).getAsJsonObject().getAsJsonArray("data")) {
             JsonObject o = e.getAsJsonObject();
             if (o.has("is_streamable") && !o.get("is_streamable").isJsonNull() && !o.get("is_streamable").getAsBoolean()) {
                 continue;

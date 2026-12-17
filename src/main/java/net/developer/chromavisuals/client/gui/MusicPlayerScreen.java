@@ -9,7 +9,6 @@ import net.developer.chromavisuals.media.CoverArt;
 import net.developer.chromavisuals.media.player.MusicPlayer;
 import net.developer.chromavisuals.media.player.OnlineMusic;
 import net.developer.chromavisuals.media.player.PlayerTrack;
-import net.developer.chromavisuals.media.player.RadioBrowser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,116 +21,107 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Встроенный плеер: библиотека, избранное, интернет-радио, поиск и панель управления. */
+/**
+ * Встроенный плеер: слева разделы (главная, поиск в интернете, своя музыка, избранное, очередь),
+ * в центре список треков, справа «Сейчас играет» с большой обложкой и управлением.
+ */
 public class MusicPlayerScreen extends MenuScreenBase {
 
-    private static final int TAB_LIBRARY = 0;
-    private static final int TAB_ONLINE = 1;
-    private static final int TAB_FAVORITES = 2;
-    private static final int TAB_RADIO = 3;
-    private static final String[] TAB_NAMES = {"Library", "Online", "Favorites", "Radio"};
-    private static final int BAR_H = 66;
+    private static final int PAGE_HOME = 0;
+    private static final int PAGE_SEARCH = 1;
+    private static final int PAGE_LIBRARY = 2;
+    private static final int PAGE_FAVORITES = 3;
+    private static final int PAGE_QUEUE = 4;
+    private static final String[] PAGE_NAMES = {"Home", "Search", "My Music", "Favorites", "Queue"};
+    private static final int SIDE_W = 118;
+    private static final int NOW_W = 176;
     private static final int MAX_ROWS = 1500;
 
-    private static int tab = TAB_LIBRARY;
+    private static int page = PAGE_HOME;
     private static String query = "";
-    private static List<PlayerTrack> radioResults;
-    private static String radioQuery;
-    private static volatile String radioStatus = "";
-    private static List<PlayerTrack> onlineResults;
-    private static String onlineQuery;
-    private static volatile String onlineStatus = "";
-    private static boolean opened;
+    private static List<PlayerTrack> trending;
+    private static volatile String trendingStatus = "";
+    private static List<PlayerTrack> results;
+    private static String resultsQuery;
+    private static volatile String searchStatus = "";
 
     private final Screen parent;
-    private final Widgets.Button[] tabs = new Widgets.Button[TAB_NAMES.length];
     private TextField search;
-    private List<PlayerTrack> shown = List.of();
-    private List<PlayerTrack> builtFrom;
+    private int builtPage = -1;
+    private Object builtFrom;
     private int builtFavorites = -1;
-    private int builtTab = -1;
+    private int builtQueue = -1;
+    private int listX;
+    private int listW;
 
     public MusicPlayerScreen(Screen parent) {
         super("Music Player");
         this.parent = parent;
         MusicPlayer.ensureLoaded();
-        if (!opened) {
-            opened = true;
-            // своей музыки нет: сразу показываем поиск в интернете
-            if (MusicPlayer.library().isEmpty()) {
-                tab = TAB_ONLINE;
-            }
-        }
     }
 
     @Override
     protected int preferredWidth() {
-        return 600;
+        return 660;
     }
 
     @Override
     protected int preferredHeight() {
-        return 420;
+        return 400;
     }
 
     @Override
     protected void build() {
         if (this.parent != null) {
-            this.addFixed(new Widgets.IconButton(Widgets.Icon.BACK, false, this::goBack), this.winX + 10, this.winY + 8, 24, 24);
+            this.addFixed(new Widgets.IconButton(Widgets.Icon.BACK, false, this::goBack), this.winX + 8, this.winY + 6, 20, 20);
         }
-        this.addFixed(new Widgets.IconButton(Widgets.Icon.CLOSE, true, this::onClose), this.winX + this.winW - 34, this.winY + 8, 24, 24);
+        this.addFixed(new Widgets.IconButton(Widgets.Icon.CLOSE, true, this::onClose), this.winX + this.winW - 30, this.winY + 6, 20, 20);
 
-        int x = this.winX + 14;
-        int y = this.winY + HEADER_H + 10;
-        int w = this.winW - 28;
-        int tx = x;
-        for (int i = 0; i < TAB_NAMES.length; i++) {
-            int index = i;
-            int tw = 66;
-            this.tabs[i] = this.addFixed(new Widgets.Button(TAB_NAMES[i], Widgets.Button.NEUTRAL, () -> this.switchTab(index)),
-                    tx, y, tw, 24);
-            tx += tw + 6;
+        int top = this.winY + HEADER_H + 8;
+        for (int i = 0; i < PAGE_NAMES.length; i++) {
+            this.addFixed(new NavItem(i), this.winX + 8, top + i * 24, SIDE_W - 16, 22);
         }
-        int buttonsW = 150;
-        this.search = new TextField("Search songs, artists, stations").maxLength(64)
-                .onChange(text -> {
-                    query = text;
-                    if (tab != TAB_RADIO && tab != TAB_ONLINE) {
-                        this.fillList();
-                    } else if (tab == TAB_ONLINE) {
-                        this.builtTab = -1;
-                    }
-                })
-                .onEnter(() -> {
-                    if (tab == TAB_RADIO) {
-                        this.searchRadio();
-                    } else if (tab == TAB_ONLINE) {
-                        this.searchOnline();
-                    }
-                });
-        this.addField(this.search, tx + 4, y, w - (tx + 4 - x) - buttonsW - 6, 24);
-        this.search.setValue(query);
-
+        int by = this.winY + this.winH - 34;
         Widgets.Button folder = this.addFixed(new Widgets.Button("Folder", Widgets.Button.NEUTRAL, () -> {
             try {
                 java.nio.file.Files.createDirectories(MusicPlayer.modFolder());
             } catch (Exception ignored) {
             }
             Util.getPlatform().openPath(MusicPlayer.modFolder());
-        }), x + w - buttonsW, y, 72, 24);
+        }), this.winX + 10, by, (SIDE_W - 26) / 2, 22);
         folder.tooltip("Opens the music folder of the mod. Put mp3, ogg or wav files there. Your system Music folder is read too");
         Widgets.Button rescan = this.addFixed(new Widgets.Button("Rescan", Widgets.Button.NEUTRAL, MusicPlayer::rescan),
-                x + w - buttonsW + 78, y, 72, 24);
+                this.winX + 16 + (SIDE_W - 26) / 2, by, (SIDE_W - 26) / 2, 22);
         rescan.tooltip("Look for new files in the music folders");
 
-        int listTop = y + 24 + 10;
-        int listBottom = this.winY + this.winH - BAR_H - 10;
-        this.scroll.setBounds(x, listTop, w - 6, Math.max(40, listBottom - listTop));
+        this.listX = this.winX + SIDE_W + 10;
+        this.listW = this.winW - SIDE_W - NOW_W - 30;
+        this.search = new TextField("Search any song or artist, any language").maxLength(64)
+                .onChange(text -> {
+                    query = text;
+                    if (page == PAGE_LIBRARY || page == PAGE_FAVORITES || page == PAGE_QUEUE) {
+                        this.fillList();
+                    } else {
+                        this.builtPage = -1;
+                    }
+                })
+                .onEnter(() -> {
+                    if (page == PAGE_HOME) {
+                        page = PAGE_SEARCH;
+                    }
+                    if (page == PAGE_SEARCH) {
+                        this.runSearch();
+                    }
+                });
+        this.addField(this.search, this.listX, this.winY + HEADER_H + 8, this.listW, 22);
+        this.search.setValue(query);
 
-        this.addFixed(new PlayerBar(), this.winX + 10, this.winY + this.winH - BAR_H - 4, this.winW - 20, BAR_H);
+        int listTop = this.winY + HEADER_H + 8 + 22 + 8;
+        this.scroll.setBounds(this.listX, listTop, this.listW - 6, this.winY + this.winH - 10 - listTop);
 
-        this.refreshTabs();
-        this.builtTab = -1;
+        this.addFixed(new NowPlaying(), this.winX + this.winW - NOW_W - 10, this.winY + HEADER_H + 8, NOW_W,
+                this.winH - HEADER_H - 18);
+        this.builtPage = -1;
         this.fillList();
     }
 
@@ -144,71 +134,49 @@ public class MusicPlayerScreen extends MenuScreenBase {
         this.onClose();
     }
 
-    private void switchTab(int index) {
-        tab = index;
-        this.refreshTabs();
+    private void open(int p) {
+        page = p;
         this.scroll.resetScroll();
-        if (tab == TAB_RADIO && radioResults == null) {
-            this.searchRadio();
-        }
-        if (tab == TAB_ONLINE && onlineResults == null) {
-            this.searchOnline();
-        }
-        this.fillList();
+        this.builtPage = -1;
     }
 
-    private void refreshTabs() {
-        for (int i = 0; i < TAB_NAMES.length; i++) {
-            this.tabs[i].setStyle(i == tab ? Widgets.Button.PRIMARY : Widgets.Button.NEUTRAL);
+    private static void loadTrending() {
+        if (trending != null || "Loading...".equals(trendingStatus)) {
+            return;
         }
-    }
-
-    private void searchRadio() {
-        String q = query;
-        radioStatus = "Searching...";
-        radioQuery = q;
+        trendingStatus = "Loading...";
         Thread t = new Thread(() -> {
             try {
-                List<PlayerTrack> found = RadioBrowser.search(q);
-                if (q.equals(radioQuery)) {
-                    radioResults = found;
-                    radioStatus = found.isEmpty() ? "No stations found" : "";
-                }
+                trending = OnlineMusic.search("");
+                trendingStatus = trending.isEmpty() ? "Nothing here right now" : "";
             } catch (Exception e) {
-                radioResults = List.of();
-                radioStatus = "Radio catalog is not reachable: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                trendingStatus = "Music catalog is not reachable: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             }
-            Minecraft.getInstance().execute(() -> {
-                if (Minecraft.getInstance().screen == this) {
-                    this.builtTab = -1;
-                }
-            });
-        }, "ChromaVisuals-RadioSearch");
+        }, "ChromaVisuals-Trending");
         t.setDaemon(true);
         t.start();
     }
 
-    private void searchOnline() {
-        String q = query;
-        onlineStatus = "Searching...";
-        onlineQuery = q;
-        this.builtTab = -1;
+    private void runSearch() {
+        String q = query.strip();
+        if (q.isEmpty()) {
+            return;
+        }
+        searchStatus = "Searching...";
+        resultsQuery = q;
+        results = null;
+        this.builtPage = -1;
         Thread t = new Thread(() -> {
             try {
                 List<PlayerTrack> found = OnlineMusic.search(q);
-                if (q.equals(onlineQuery)) {
-                    onlineResults = found;
-                    onlineStatus = found.isEmpty() ? "Nothing found" : "";
+                if (q.equals(resultsQuery)) {
+                    results = found;
+                    searchStatus = found.isEmpty() ? "Nothing found for \"" + q + "\"" : "";
                 }
             } catch (Exception e) {
-                onlineResults = List.of();
-                onlineStatus = "Music catalog is not reachable: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                results = List.of();
+                searchStatus = "Music catalog is not reachable: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             }
-            Minecraft.getInstance().execute(() -> {
-                if (Minecraft.getInstance().screen == this) {
-                    this.builtTab = -1;
-                }
-            });
         }, "ChromaVisuals-OnlineSearch");
         t.setDaemon(true);
         t.start();
@@ -216,78 +184,97 @@ public class MusicPlayerScreen extends MenuScreenBase {
 
     @Override
     protected void frameUpdate() {
-        // библиотека сканируется в фоне: обновляем список, когда она меняется
-        int fav = MusicPlayer.favoriteTracks().size() + MusicPlayer.favoriteStations().size() * 31;
-        if (this.builtTab != tab || this.builtFrom != MusicPlayer.library() || this.builtFavorites != fav && tab == TAB_FAVORITES) {
+        Object from = switch (page) {
+            case PAGE_HOME -> trending == null ? trendingStatus : trending;
+            case PAGE_SEARCH -> results == null ? searchStatus : results;
+            case PAGE_LIBRARY -> MusicPlayer.library();
+            default -> null;
+        };
+        int fav = MusicPlayer.favoriteTracks().size();
+        int q = MusicPlayer.queue().size() * 7919 + MusicPlayer.queueIndex();
+        if (this.builtPage != page || from != this.builtFrom || page == PAGE_FAVORITES && fav != this.builtFavorites
+                || page == PAGE_QUEUE && q != this.builtQueue) {
             this.fillList();
         }
     }
 
     private void fillList() {
-        this.builtTab = tab;
-        this.builtFrom = MusicPlayer.library();
-        this.builtFavorites = MusicPlayer.favoriteTracks().size() + MusicPlayer.favoriteStations().size() * 31;
+        this.builtPage = page;
+        this.builtFavorites = MusicPlayer.favoriteTracks().size();
+        this.builtQueue = MusicPlayer.queue().size() * 7919 + MusicPlayer.queueIndex();
         this.scroll.clear();
-        int rowW = this.scroll.w - 8;
-        int y = 0;
+        int rowW = this.scroll.w - 4;
 
-        if (tab == TAB_ONLINE) {
-            if (onlineResults == null && onlineStatus.isEmpty()) {
-                this.searchOnline();
+        switch (page) {
+            case PAGE_HOME -> {
+                loadTrending();
+                this.builtFrom = trending == null ? trendingStatus : trending;
+                int y = this.section("Trending this week", 0, rowW);
+                if (trending == null) {
+                    this.note(trendingStatus, y, rowW);
+                } else {
+                    y = this.rows(trending, y, rowW);
+                    this.note("Music by independent artists from Audius, streamed for free", y + 4, rowW);
+                }
             }
-            String title = onlineQuery == null || onlineQuery.isBlank() ? "Trending this week" : "Results for \"" + onlineQuery + "\"";
-            if (!query.equals(onlineQuery == null ? "" : onlineQuery)) {
-                title += "  (press Enter to search)";
+            case PAGE_SEARCH -> {
+                this.builtFrom = results == null ? searchStatus : results;
+                if (resultsQuery == null) {
+                    this.note("Type a song or an artist above and press Enter. Any language works: "
+                            + "кино, Okean Elzy, 米津玄師, Bad Bunny...", 0, rowW);
+                    return;
+                }
+                int y = this.section("Results for \"" + resultsQuery + "\"", 0, rowW);
+                if (results == null || results.isEmpty()) {
+                    this.note(searchStatus, y, rowW);
+                } else {
+                    this.rows(results, y, rowW);
+                }
             }
-            y = this.section(title, y, rowW);
-            if (!onlineStatus.isEmpty()) {
-                this.scroll.add(new Widgets.TextBlock(this.font, onlineStatus, rowW, UiTheme.TEXT_FAINT), 0, y);
-            } else if (onlineResults != null) {
-                y = this.rows(onlineResults, y, rowW);
-                this.scroll.add(new Widgets.TextBlock(this.font, "Music by independent artists from Audius, streamed for free",
-                        rowW, UiTheme.TEXT_FAINT), 0, y + 4);
+            case PAGE_QUEUE -> {
+                List<PlayerTrack> list = MusicPlayer.queue();
+                int y = this.section("Up next", 0, rowW);
+                if (list.isEmpty()) {
+                    this.note("The queue is empty. Play any song and the list it came from becomes the queue.", y, rowW);
+                } else {
+                    this.rows(list, y, rowW);
+                }
             }
-            return;
+            default -> {
+                boolean favs = page == PAGE_FAVORITES;
+                List<PlayerTrack> base = favs ? MusicPlayer.favoriteTracks() : MusicPlayer.library();
+                this.builtFrom = favs ? null : MusicPlayer.library();
+                List<PlayerTrack> shown = MusicPlayer.filter(base, query);
+                int y = this.section(favs ? "Favorites" : "My music", 0, rowW);
+                if (shown.isEmpty()) {
+                    String text;
+                    if (!favs && MusicPlayer.scanning()) {
+                        text = "Scanning your music folders...";
+                    } else if (!query.isBlank()) {
+                        text = "Nothing found for \"" + query + "\"";
+                    } else if (favs) {
+                        text = "No favorites yet. Click the heart next to a song to add it here.";
+                    } else {
+                        text = "No music found. Press Folder and put mp3, ogg or wav files there, or set your own folder "
+                                + "in the Music Player settings. Then press Rescan.";
+                    }
+                    this.note(text, y, rowW);
+                    return;
+                }
+                this.rows(shown, y, rowW);
+            }
         }
-
-        if (tab == TAB_RADIO) {
-            List<PlayerTrack> favs = MusicPlayer.filter(MusicPlayer.favoriteStations(), query);
-            if (!favs.isEmpty()) {
-                y = this.section("Saved stations", y, rowW);
-                y = this.rows(favs, y, rowW);
-                y += 6;
-            }
-            y = this.section(query.isBlank() ? "Popular stations" : "Search results (press Enter to search)", y, rowW);
-            if (!radioStatus.isEmpty()) {
-                this.scroll.add(new Widgets.TextBlock(this.font, radioStatus, rowW, UiTheme.TEXT_FAINT), 0, y);
-            } else if (radioResults != null) {
-                this.rows(radioResults, y, rowW);
-            }
-            return;
-        }
-
-        List<PlayerTrack> base = tab == TAB_FAVORITES ? MusicPlayer.favoriteTracks() : MusicPlayer.library();
-        this.shown = MusicPlayer.filter(base, query);
-        if (this.shown.isEmpty()) {
-            String text;
-            if (MusicPlayer.scanning()) {
-                text = "Scanning your music folders...";
-            } else if (!query.isBlank()) {
-                text = "Nothing found for \"" + query + "\"";
-            } else if (tab == TAB_FAVORITES) {
-                text = "No favorites yet. Click the heart next to a song to add it here.";
-            } else {
-                text = "No music found. Press Folder and put mp3, ogg or wav files there, or set your own folder in the Music Player settings. Then press Rescan.";
-            }
-            this.scroll.add(new Widgets.TextBlock(this.font, text, rowW, UiTheme.TEXT_FAINT), 0, 0);
-            return;
-        }
-        this.rows(this.shown, 0, rowW);
     }
 
     private int section(String title, int y, int w) {
         this.scroll.add(new Widgets.Section(title, w), 0, y);
         return y + 20;
+    }
+
+    private void note(String text, int y, int w) {
+        if (text != null && !text.isEmpty()) {
+            this.scroll.add(new Widgets.TextBlock(this.font, text, w, UiTheme.TEXT_FAINT), 0, y);
+        }
     }
 
     private int rows(List<PlayerTrack> list, int y, int w) {
@@ -298,8 +285,7 @@ public class MusicPlayerScreen extends MenuScreenBase {
             y += row.h + 3;
         }
         if (list.size() > MAX_ROWS) {
-            this.scroll.add(new Widgets.TextBlock(this.font, (list.size() - MAX_ROWS) + " more, use the search to find them",
-                    w, UiTheme.TEXT_FAINT), 0, y);
+            this.note((list.size() - MAX_ROWS) + " more, use the search to find them", y, w);
             y += 14;
         }
         return y;
@@ -307,14 +293,69 @@ public class MusicPlayerScreen extends MenuScreenBase {
 
     @Override
     protected void drawChrome(GuiGraphicsExtractor g, int mouseX, int mouseY, float dt) {
-        int tx = this.winX + (this.parent != null ? 44 : 16);
-        UiTheme.textBold(g, this.font, "Music Player", tx, this.winY + 16, UiTheme.TEXT);
-        String count = MusicPlayer.scanning() ? "scanning..." : MusicPlayer.library().size() + " songs";
+        int tx = this.winX + (this.parent != null ? 36 : 14);
+        int ty = this.winY + (HEADER_H - this.font.lineHeight) / 2 + 1;
+        UiTheme.textBold(g, this.font, "Music", tx, ty, UiTheme.TEXT);
+        String count = MusicPlayer.scanning() ? "scanning..." : MusicPlayer.library().size() + " songs on PC";
         int cw = ModFont.width(this.font, count) + 10;
-        int cx = tx + UiTheme.widthBold(this.font, "Music Player") + 8;
-        UiTheme.rrect(g, cx, this.winY + 14, cw, 14, 7, UiTheme.withAlpha(UiTheme.accent(), 0.28f));
-        UiTheme.textCentered(g, this.font, count, cx + cw / 2, this.winY + 17, UiTheme.accentLight());
+        int cx = tx + UiTheme.widthBold(this.font, "Music") + 8;
+        UiTheme.rrect(g, cx, ty - 3, cw, 14, 7, UiTheme.withAlpha(UiTheme.accent(), 0.28f));
+        UiTheme.textCentered(g, this.font, count, cx + cw / 2, ty, UiTheme.accentLight());
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H, this.winX + this.winW - 1, this.winY + HEADER_H + 1, 0x1AFFFFFF);
+        UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H + 1, this.winX + SIDE_W, this.winY + this.winH - 1, 0x40080910);
+        UiTheme.fill(g, this.winX + SIDE_W, this.winY + HEADER_H + 1, this.winX + SIDE_W + 1, this.winY + this.winH - 8, 0x14FFFFFF);
+    }
+
+    /** Пункт бокового меню плеера. */
+    private final class NavItem extends UiElement {
+        private final int index;
+
+        NavItem(int index) {
+            this.index = index;
+        }
+
+        @Override
+        public void render(GuiGraphicsExtractor g, Font font, float dt) {
+            boolean sel = page == this.index;
+            if (sel) {
+                UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, 0xFF1D1F30);
+                UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 6, UiTheme.BORDER);
+                UiTheme.rrect(g, this.x, this.y + 3, 3, this.h - 6, 1, UiTheme.accent());
+            } else if (this.hoverAnim > 0.01f) {
+                UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, UiTheme.withAlpha(0xFFFFFFFF, 0.05f * this.hoverAnim));
+            }
+            int color = sel ? UiTheme.TEXT : UiTheme.lerpColor(UiTheme.TEXT_DIM, UiTheme.TEXT, this.hoverAnim);
+            int icon = sel ? UiTheme.accentLight() : color;
+            int cx = this.x + 14;
+            int cy = this.y + this.h / 2;
+            switch (this.index) {
+                case PAGE_HOME -> {
+                    UiTheme.line(g, cx - 5f, cy, cx, cy - 5f, 1.2f, icon);
+                    UiTheme.line(g, cx, cy - 5f, cx + 5f, cy, 1.2f, icon);
+                    UiTheme.rrectBorder(g, cx - 3, cy - 1, 7, 6, 1, icon);
+                }
+                case PAGE_SEARCH -> Widgets.drawIcon(g, Widgets.Icon.SEARCH, cx, cy, icon);
+                case PAGE_LIBRARY -> UiTheme.text(g, font, "\u266B", cx - 3, cy - 4, icon);
+                case PAGE_FAVORITES -> heart(g, cx, cy, sel, false);
+                default -> {
+                    UiTheme.fill(g, cx - 5, cy - 4, cx + 5, cy - 3, icon);
+                    UiTheme.fill(g, cx - 5, cy, cx + 5, cy + 1, icon);
+                    UiTheme.fill(g, cx - 5, cy + 4, cx + 2, cy + 5, icon);
+                }
+            }
+            UiTheme.textFit(g, font, PAGE_NAMES[this.index], this.x + 26, this.y + (this.h - font.lineHeight) / 2 + 1,
+                    this.w - 30, color);
+        }
+
+        @Override
+        public boolean mouseClicked(double mx, double my, int button) {
+            if (button != 0) {
+                return false;
+            }
+            playClick();
+            MusicPlayerScreen.this.open(this.index);
+            return true;
+        }
     }
 
     static String time(long ms) {
@@ -387,16 +428,14 @@ public class MusicPlayerScreen extends MenuScreenBase {
 
             int textX = this.x + 34;
             int right = this.x + this.w - 34;
-            String dur = this.track.isRadio() ? this.track.artist : this.track.durationMs > 0 ? time(this.track.durationMs) : "";
+            String dur = this.track.durationMs > 0 ? time(this.track.durationMs) : "";
             int dw = ModFont.width(font, dur);
             UiTheme.text(g, font, dur, right - dw, this.y + 10, UiTheme.TEXT_DIM);
             int textW = right - dw - 10 - textX;
             UiTheme.textFit(g, font, this.track.title, textX, this.y + 5, textW, isCurrent ? UiTheme.accentLight() : UiTheme.TEXT);
-            String sub = this.track.isRadio() ? this.track.extra
-                    : this.track.isOnline() ? this.track.artist + (this.track.album.isEmpty() ? "" : "  ·  " + this.track.album)
-                    : this.track.artist + (this.track.album.isEmpty() ? "" : "  ·  " + this.track.album);
+            String sub = this.track.artist + (this.track.album.isEmpty() ? "" : "  ·  " + this.track.album);
             if (sub.isBlank()) {
-                sub = this.track.isRadio() ? "Radio" : "Unknown artist";
+                sub = "Unknown artist";
             }
             UiTheme.textFit(g, font, sub, textX, this.y + 16, textW, UiTheme.TEXT_FAINT);
 
@@ -425,9 +464,9 @@ public class MusicPlayerScreen extends MenuScreenBase {
         }
     }
 
-    // ------------------------------------------------------------------ панель управления
+    // ------------------------------------------------------------------ «Сейчас играет»
 
-    private final class PlayerBar extends UiElement {
+    private final class NowPlaying extends UiElement {
         private static final int ZONE_NONE = 0;
         private static final int ZONE_SHUFFLE = 1;
         private static final int ZONE_PREV = 2;
@@ -439,50 +478,67 @@ public class MusicPlayerScreen extends MenuScreenBase {
         private static final int ZONE_HEART = 8;
 
         private int dragging = ZONE_NONE;
+        private float dragSeek = -1f;
 
-        private int centerX() {
-            return this.x + this.w / 2;
+        private int coverSize() {
+            return Math.min(this.w - 24, this.h - 150);
         }
 
-        private int seekX() {
-            return this.x + 210;
+        private int coverY() {
+            return this.y + 12;
         }
 
-        private int seekW() {
-            return this.w - 210 - 150;
+        private int titleY() {
+            return this.coverY() + this.coverSize() + 10;
         }
 
-        private int volX() {
-            return this.x + this.w - 108;
+        private int seekY() {
+            return this.titleY() + 34;
+        }
+
+        private int buttonsY() {
+            return this.seekY() + 30;
+        }
+
+        private int volY() {
+            return this.buttonsY() + 28;
+        }
+
+        private int barX() {
+            return this.x + 12;
+        }
+
+        private int barW() {
+            return this.w - 24;
         }
 
         private int zoneAt(double mx, double my) {
-            int cx = this.centerX();
-            int by = this.y + 10;
-            if (my >= by && my < by + 26) {
+            int cx = this.x + this.w / 2;
+            int by = this.buttonsY();
+            if (Math.abs(my - by) <= 13) {
                 if (Math.abs(mx - cx) <= 14) {
                     return ZONE_PLAY;
                 }
-                if (Math.abs(mx - (cx - 36)) <= 11) {
+                if (Math.abs(mx - (cx - 34)) <= 11) {
                     return ZONE_PREV;
                 }
-                if (Math.abs(mx - (cx + 36)) <= 11) {
+                if (Math.abs(mx - (cx + 34)) <= 11) {
                     return ZONE_NEXT;
                 }
-                if (Math.abs(mx - (cx - 70)) <= 11) {
+                if (Math.abs(mx - (cx - 64)) <= 11) {
                     return ZONE_SHUFFLE;
                 }
-                if (Math.abs(mx - (cx + 70)) <= 11) {
+                if (Math.abs(mx - (cx + 64)) <= 11) {
                     return ZONE_REPEAT;
                 }
             }
-            if (my >= this.y + 40 && my < this.y + 56 && mx >= this.seekX() - 4 && mx <= this.seekX() + this.seekW() + 4) {
+            if (Math.abs(my - this.seekY()) <= 6 && mx >= this.barX() - 4 && mx <= this.barX() + this.barW() + 4) {
                 return ZONE_SEEK;
             }
-            if (my >= this.y + 20 && my < this.y + 46 && mx >= this.volX() - 4 && mx <= this.volX() + 94) {
+            if (Math.abs(my - this.volY()) <= 7 && mx >= this.barX() + 14 && mx <= this.barX() + this.barW() + 4) {
                 return ZONE_VOLUME;
             }
-            if (Math.abs(mx - (this.seekX() - 22)) <= 7 && Math.abs(my - (this.y + 22)) <= 7 && MusicPlayer.current() != null) {
+            if (MusicPlayer.current() != null && mx >= this.x + this.w - 24 && Math.abs(my - (this.titleY() + 5)) <= 8) {
                 return ZONE_HEART;
             }
             return ZONE_NONE;
@@ -490,45 +546,70 @@ public class MusicPlayerScreen extends MenuScreenBase {
 
         @Override
         public void render(GuiGraphicsExtractor g, Font font, float dt) {
-            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 10, 0xFF11131D);
-            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 10, UiTheme.BORDER);
+            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 8, 0xC012141F);
+            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 8, UiTheme.BORDER);
 
             PlayerTrack cur = MusicPlayer.current();
             String[] np = MusicPlayer.nowPlaying();
             int over = this.hovered ? this.zoneAt(this.mouseX, this.mouseY) : ZONE_NONE;
 
-            // обложка и название
-            int coverSize = this.h - 16;
-            int cx0 = this.x + 8;
+            // большая обложка
+            int cs = this.coverSize();
+            int cx0 = this.x + (this.w - cs) / 2;
+            int cy0 = this.coverY();
             Identifier cover = MusicPlayer.coverPath() != null ? CoverArt.get(MusicPlayer.coverPath()) : null;
             if (cover != null) {
-                g.blit(RenderPipelines.GUI_TEXTURED, cover, cx0, this.y + 8, 0f, 0f, coverSize, coverSize, 128, 128, 128, 128, 0xFFFFFFFF);
+                g.blit(RenderPipelines.GUI_TEXTURED, cover, cx0, cy0, 0f, 0f, cs, cs, 128, 128, 128, 128, 0xFFFFFFFF);
             } else {
-                UiTheme.rrect(g, cx0, this.y + 8, coverSize, coverSize, 6, UiTheme.withAlpha(UiTheme.accent(), 0.25f));
-                UiTheme.textCentered(g, font, cur != null && cur.isRadio() ? "\u25CE" : "\u266B", cx0 + coverSize / 2,
-                        this.y + 8 + coverSize / 2 - 4, UiTheme.accentLight());
+                // заглушка: градиент цвета темы и нота
+                for (int i = 0; i < cs; i += 2) {
+                    float t = i / (float) cs;
+                    UiTheme.fill(g, cx0, cy0 + i, cx0 + cs, cy0 + Math.min(cs, i + 2),
+                            UiTheme.lerpColor(UiTheme.withAlpha(UiTheme.accent(), 0.45f), 0xFF151826, t));
+                }
+                UiTheme.textCentered(g, font, "\u266B", cx0 + cs / 2, cy0 + cs / 2 - 4, UiTheme.accentLight());
             }
-            int tx = cx0 + coverSize + 8;
-            int tw = this.seekX() - 16 - tx - (cur != null ? 14 : 0);
+            UiTheme.rrectBorder(g, cx0, cy0, cs, cs, 6, UiTheme.BORDER);
+
+            // название и исполнитель
+            int tx = this.x + 12;
+            int tw = this.w - 24 - (cur != null ? 18 : 0);
             String status = MusicPlayer.status();
             if (np != null) {
-                UiTheme.textFit(g, font, np[0], tx, this.y + 16, tw, UiTheme.TEXT);
+                UiTheme.textFit(g, font, np[0], tx, this.titleY(), tw, UiTheme.TEXT);
                 if (!status.isEmpty()) {
-                    UiTheme.textFit(g, font, status, tx, this.y + 28, tw + 14,
+                    UiTheme.textFit(g, font, status, tx, this.titleY() + 12, this.w - 24,
                             status.startsWith("Can't") ? UiTheme.DANGER : UiTheme.TEXT_FAINT);
                 } else {
-                    UiTheme.textFit(g, font, np[1].isEmpty() ? "Unknown artist" : np[1], tx, this.y + 28, tw, UiTheme.TEXT_DIM);
+                    UiTheme.textFit(g, font, np[1].isEmpty() ? "Unknown artist" : np[1], tx, this.titleY() + 12, tw, UiTheme.TEXT_DIM);
                 }
-                boolean fav = MusicPlayer.isFavorite(cur);
-                heart(g, this.seekX() - 22, this.y + 22, fav, over == ZONE_HEART);
+                heart(g, this.x + this.w - 16, this.titleY() + 5, MusicPlayer.isFavorite(cur), over == ZONE_HEART);
             } else {
-                UiTheme.textFit(g, font, "Nothing playing", tx, this.y + 16, tw, UiTheme.TEXT_DIM);
-                UiTheme.textFit(g, font, "Pick a song", tx, this.y + 28, tw, UiTheme.TEXT_FAINT);
+                UiTheme.textFit(g, font, "Nothing playing", tx, this.titleY(), tw, UiTheme.TEXT_DIM);
+                UiTheme.textFit(g, font, "Pick a song on the left", tx, this.titleY() + 12, tw, UiTheme.TEXT_FAINT);
             }
 
+            // перемотка
+            int sx = this.barX();
+            int sw = this.barW();
+            int sy = this.seekY();
+            long dur = MusicPlayer.duration();
+            long pos = this.dragSeek >= 0 ? Math.round(this.dragSeek * dur) : MusicPlayer.position();
+            UiTheme.rrect(g, sx, sy - 2, sw, 4, 2, UiTheme.TRACK);
+            if (dur > 0) {
+                int filled = Math.round(sw * Math.min(1f, pos / (float) dur));
+                UiTheme.rrect(g, sx, sy - 2, Math.max(4, filled), 4, 2, UiTheme.accent());
+                if (over == ZONE_SEEK || this.dragging == ZONE_SEEK) {
+                    UiTheme.rrect(g, sx + filled - 5, sy - 5, 10, 10, 5, 0xFFFFFFFF);
+                }
+            }
+            UiTheme.text(g, font, time(pos), sx, sy + 6, UiTheme.TEXT_FAINT);
+            String total = dur > 0 ? time(dur) : "";
+            UiTheme.text(g, font, total, sx + sw - ModFont.width(font, total), sy + 6, UiTheme.TEXT_FAINT);
+
             // кнопки
-            int cx = this.centerX();
-            int by = this.y + 23;
+            int cx = this.x + this.w / 2;
+            int by = this.buttonsY();
             UiTheme.rrect(g, cx - 13, by - 13, 26, 26, 13, over == ZONE_PLAY ? UiTheme.accentLight() : UiTheme.accent());
             if (MusicPlayer.isPlaying()) {
                 UiTheme.fill(g, cx - 5, by - 6, cx - 2, by + 6, 0xFFFFFFFF);
@@ -537,62 +618,42 @@ public class MusicPlayerScreen extends MenuScreenBase {
                 triangle(g, cx - 3, by, 10, 1, 0xFFFFFFFF);
             }
             int prevColor = over == ZONE_PREV ? UiTheme.TEXT : UiTheme.TEXT_DIM;
-            UiTheme.fill(g, cx - 43, by - 5, cx - 41, by + 5, prevColor);
-            triangle(g, cx - 41, by, 9, -1, prevColor);
+            UiTheme.fill(g, cx - 41, by - 5, cx - 39, by + 5, prevColor);
+            triangle(g, cx - 39, by, 9, -1, prevColor);
             int nextColor = over == ZONE_NEXT ? UiTheme.TEXT : UiTheme.TEXT_DIM;
-            triangle(g, cx + 32, by, 9, 1, nextColor);
-            UiTheme.fill(g, cx + 41, by - 5, cx + 43, by + 5, nextColor);
-
+            triangle(g, cx + 30, by, 9, 1, nextColor);
+            UiTheme.fill(g, cx + 39, by - 5, cx + 41, by + 5, nextColor);
             int sh = MusicPlayer.shuffle() ? UiTheme.accentLight() : over == ZONE_SHUFFLE ? UiTheme.TEXT : UiTheme.TEXT_FAINT;
-            UiTheme.line(g, cx - 77, by - 4, cx - 63, by + 4, 1.5f, sh);
-            UiTheme.line(g, cx - 77, by + 4, cx - 63, by - 4, 1.5f, sh);
+            UiTheme.line(g, cx - 71, by - 4, cx - 57, by + 4, 1.5f, sh);
+            UiTheme.line(g, cx - 71, by + 4, cx - 57, by - 4, 1.5f, sh);
             int rp = MusicPlayer.repeat() != MusicPlayer.REPEAT_OFF ? UiTheme.accentLight() : over == ZONE_REPEAT ? UiTheme.TEXT : UiTheme.TEXT_FAINT;
-            UiTheme.rrectBorder(g, cx + 63, by - 5, 14, 10, 3, rp);
-            UiTheme.fill(g, cx + 74, by - 7, cx + 76, by - 3, rp);
+            UiTheme.rrectBorder(g, cx + 57, by - 5, 14, 10, 3, rp);
+            UiTheme.fill(g, cx + 68, by - 7, cx + 70, by - 3, rp);
             if (MusicPlayer.repeat() == MusicPlayer.REPEAT_ONE) {
-                UiTheme.textCentered(g, font, "1", cx + 70, by - 3, rp);
+                UiTheme.textCentered(g, font, "1", cx + 64, by - 3, rp);
             }
-
-            // полоса прокрутки трека
-            int sx = this.seekX();
-            int sw = this.seekW();
-            int sy = this.y + 47;
-            long dur = MusicPlayer.duration();
-            long pos = MusicPlayer.position();
-            boolean radio = cur != null && cur.isRadio();
-            UiTheme.rrect(g, sx, sy, sw, 4, 2, UiTheme.TRACK);
-            if (dur > 0 && !radio) {
-                int filled = Math.round(sw * Math.min(1f, pos / (float) dur));
-                UiTheme.rrect(g, sx, sy, Math.max(4, filled), 4, 2, UiTheme.accent());
-                if (over == ZONE_SEEK || this.dragging == ZONE_SEEK) {
-                    UiTheme.rrect(g, sx + filled - 4, sy - 2, 8, 8, 4, 0xFFFFFFFF);
-                }
-            } else if (radio) {
-                float lvl = MusicPlayer.level();
-                UiTheme.rrect(g, sx, sy, Math.max(4, Math.round(sw * lvl)), 4, 2, UiTheme.withAlpha(UiTheme.accent(), 0.8f));
-            }
-            String left = radio ? "LIVE" : time(pos);
-            String rightText = radio ? "" : dur > 0 ? time(dur) : "";
-            UiTheme.text(g, font, left, sx - ModFont.width(font, left) - 6, sy - 2, radio ? UiTheme.DANGER : UiTheme.TEXT_FAINT);
-            UiTheme.text(g, font, rightText, sx + sw + 6, sy - 2, UiTheme.TEXT_FAINT);
 
             // громкость
-            int vx = this.volX();
-            int vy = this.y + 31;
-            UiTheme.text(g, font, "\u266A", vx - 12, vy - 3, UiTheme.TEXT_DIM);
-            UiTheme.rrect(g, vx, vy, 90, 4, 2, UiTheme.TRACK);
-            int vol = Math.round(90 * MusicPlayer.volume());
-            UiTheme.rrect(g, vx, vy, Math.max(4, vol), 4, 2, UiTheme.accentLight());
+            int vy = this.volY();
+            UiTheme.text(g, font, "\u266A", sx, vy - 4, UiTheme.TEXT_DIM);
+            int vx = sx + 14;
+            int vw = sw - 14;
+            UiTheme.rrect(g, vx, vy - 2, vw, 4, 2, UiTheme.TRACK);
+            int vol = Math.round(vw * MusicPlayer.volume());
+            UiTheme.rrect(g, vx, vy - 2, Math.max(4, vol), 4, 2, UiTheme.accentLight());
             if (over == ZONE_VOLUME || this.dragging == ZONE_VOLUME) {
-                UiTheme.rrect(g, vx + vol - 4, vy - 2, 8, 8, 4, 0xFFFFFFFF);
+                UiTheme.rrect(g, vx + vol - 4, vy - 4, 8, 8, 4, 0xFFFFFFFF);
                 String pct = Math.round(MusicPlayer.volume() * 100) + "%";
-                UiTheme.textCentered(g, font, pct, vx + 45, vy - 12, UiTheme.TEXT_DIM);
+                UiTheme.textCentered(g, font, pct, vx + vw / 2, vy + 6, UiTheme.TEXT_DIM);
             }
         }
 
         private void dragTo(double mx) {
+            float t = UiTheme.clamp01((float) ((mx - this.barX()) / this.barW()));
             if (this.dragging == ZONE_VOLUME) {
-                MusicPlayer.setVolume((float) ((mx - this.volX()) / 90.0));
+                MusicPlayer.setVolume(UiTheme.clamp01((float) ((mx - this.barX() - 14) / (this.barW() - 14))));
+            } else if (this.dragging == ZONE_SEEK) {
+                this.dragSeek = t;
             }
         }
 
@@ -630,13 +691,13 @@ public class MusicPlayerScreen extends MenuScreenBase {
 
         @Override
         public boolean mouseReleased(double mx, double my, int button) {
-            if (this.dragging == ZONE_SEEK && MusicPlayer.duration() > 0) {
-                float t = (float) ((mx - this.seekX()) / this.seekW());
-                MusicPlayer.seek(Math.round(Math.max(0f, Math.min(1f, t)) * MusicPlayer.duration()));
+            if (this.dragging == ZONE_SEEK && MusicPlayer.duration() > 0 && this.dragSeek >= 0) {
+                MusicPlayer.seek(Math.round(this.dragSeek * MusicPlayer.duration()));
             }
             if (this.dragging == ZONE_VOLUME) {
                 MusicPlayer.save();
             }
+            this.dragSeek = -1f;
             this.dragging = ZONE_NONE;
             return true;
         }
@@ -646,9 +707,5 @@ public class MusicPlayerScreen extends MenuScreenBase {
     public void removed() {
         super.removed();
         MusicPlayer.save();
-    }
-
-    static List<PlayerTrack> copy(List<PlayerTrack> l) {
-        return new ArrayList<>(l);
     }
 }
