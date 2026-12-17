@@ -793,7 +793,6 @@
   "Key: previous song": "Клавиша: предыдущая песня",
   "Record video (F9) or the last 30 s (F10)": "Запись видео (F9) или 30 сек (F10)",
   "Show your game in Discord": "Игра в профиле Discord",
-  "Music player with online search (M)": "Музыкальный плеер с поиском (M)",
   "Distance to your last death": "Расстояние до места смерти",
   "CPU load of the game and PC": "Нагрузка на процессор",
   "Network packets per second": "Сетевые пакеты в секунду",
@@ -885,5 +884,6 @@
   "All mod effects glow like Trails": "Все эффекты мода светятся, как Trails",
   "What the glowing bits look like": "Форма светящихся частиц",
   "Size of the glowing bits": "Размер светящихся частиц",
-  "How bright they glow": "Яркость свечения"
+  "How bright they glow": "Яркость свечения",
+  "Music player with online search (M), beta": "Музыкальный плеер с поиском (M), бета"
 }

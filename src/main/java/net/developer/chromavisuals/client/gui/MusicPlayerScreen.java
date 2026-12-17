@@ -301,6 +301,15 @@ public class MusicPlayerScreen extends MenuScreenBase {
         int cx = tx + UiTheme.widthBold(this.font, "Music") + 8;
         UiTheme.rrect(g, cx, ty - 3, cw, 14, 7, UiTheme.withAlpha(UiTheme.accent(), 0.28f));
         UiTheme.textCentered(g, this.font, count, cx + cw / 2, ty, UiTheme.accentLight());
+        // плеер пока в бете: метка в заголовке, подсказка при наведении
+        String beta = "BETA";
+        int bw = ModFont.width(this.font, beta) + 10;
+        int bx = cx + cw + 6;
+        UiTheme.rrect(g, bx, ty - 3, bw, 14, 7, UiTheme.withAlpha(UiTheme.WARNING, 0.25f));
+        UiTheme.textCentered(g, this.font, beta, bx + bw / 2, ty, UiTheme.WARNING);
+        String note = "The player is in beta: the online catalog is small for now, more sources are coming";
+        int nx = bx + bw + 8;
+        UiTheme.textFit(g, this.font, note, nx, ty, this.winX + this.winW - 40 - nx, UiTheme.TEXT_FAINT);
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H, this.winX + this.winW - 1, this.winY + HEADER_H + 1, 0x1AFFFFFF);
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H + 1, this.winX + SIDE_W, this.winY + this.winH - 1, 0x40080910);
         UiTheme.fill(g, this.winX + SIDE_W, this.winY + HEADER_H + 1, this.winX + SIDE_W + 1, this.winY + this.winH - 8, 0x14FFFFFF);

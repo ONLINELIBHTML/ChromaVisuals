@@ -40,7 +40,7 @@ and an optimization mode for low-end PCs.
   Rain Ripples, Cold Breath, Wet Drips, Pollen, Breath Bubbles, Place Effects, Torch Sparks, Elytra Trail, Big Splash,
   Crit Stars, Level Up Effect, Lens Flare, Speed Lines, Rain on Screen, Cinematic Bars,
   Lava Embers, Heal Hearts, Enchanted Sparkles, Desert Wind, Hurt Flash, Lightning Flash, Film Grain, Scanlines.
-- **Music Player (M)** — built-in player: search and stream full tracks online (Audius), your own mp3, ogg and wav
+- **Music Player (M, beta)** — built-in player: search and stream full tracks online (Audius), your own mp3, ogg and wav
   library, favorites, queue, shuffle, repeat and big album covers (works with the widget, lyrics and Discord).
 - **Streamer Mode** — replaces your nick everywhere (chat, Tab, name tags), hides coordinates in any text,
   command arguments, the server address and the F3 screen while you stream.
