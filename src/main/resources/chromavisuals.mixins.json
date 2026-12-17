@@ -3,6 +3,7 @@
   "package": "net.developer.chromavisuals.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "FakePlayerSkinMixin",
     "FogMixin",
     "PlayerFreeLookMixin",
     "CameraFreeLookMixin",

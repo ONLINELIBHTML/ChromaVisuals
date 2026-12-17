@@ -925,5 +925,21 @@
   "Do not leave gaps for missing armor": "Не оставлять пустые места на месте отсутствующей брони",
   "Also show for mobs in armor (zombies, skeletons, piglins)": "Показывать и для мобов в броне (зомби, скелеты, пиглины)",
   "Size of the icons": "Размер иконок",
-  "How high above the head, so it does not cover the name tag": "Высота над головой, чтобы не закрывать ник"
+  "How high above the head, so it does not cover the name tag": "Высота над головой, чтобы не закрывать ник",
+  "Client-only dummy to hit and test visuals on, nobody else sees it": "Манекен только у вас в клиенте: бейте его и проверяйте визуалы, другие его не видят",
+  "Name above the dummy": "Ник над манекеном",
+  "The dummy uses your skin instead of the default one": "Манекен носит ваш скин вместо стандартного",
+  "Armor set the dummy wears": "Комплект брони на манекене",
+  "Armor has Protection IV, damage is reduced like on a real PvP set": "Броня с Защитой IV, урон режется как на настоящем PvP-сете",
+  "What the dummy holds. The sword and axe match the armor tier": "Что манекен держит в руке. Меч и топор того же материала, что и броня",
+  "Hold a totem in the offhand while totems are left": "Тотем во второй руке, пока они не кончились",
+  "How many totems the dummy has. Each one saves it from death once": "Сколько у манекена тотемов. Каждый один раз спасает от смерти",
+  "Totems never run out": "Тотемы не кончаются",
+  "Health of the dummy (20 = 10 hearts)": "Здоровье манекена (20 = 10 сердец)",
+  "How fast the dummy heals": "Как быстро манекен лечится",
+  "Hits push the dummy back": "Удары отбрасывают манекен",
+  "After a couple of seconds without hits the dummy walks back to where it stood": "Через пару секунд без ударов манекен возвращается на своё место",
+  "The dummy turns its head toward you": "Манекен поворачивается к вам",
+  "Come back with full health a moment after dying": "После смерти манекен возвращается с полным здоровьем",
+  "Hit, crit and totem sounds": "Звуки ударов, критов и тотема"
 }
