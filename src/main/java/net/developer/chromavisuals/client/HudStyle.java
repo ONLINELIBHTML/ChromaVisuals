@@ -77,18 +77,29 @@ public final class HudStyle {
                 }
                 case CLASSIC -> {
                     g.fill(x, y, x + w, y + h, UiTheme.withAlpha(UiTheme.hudPanel(opacityAlpha(0.69f)), alpha));
-                    UiTheme.hudAccentBar(g, x, y, w, h, UiTheme.withAlpha(UiTheme.hudAccent(), alpha));
+                    if (ModConfig.hudAccentStrip) {
+                        UiTheme.hudAccentBar(g, x, y, w, h, UiTheme.withAlpha(UiTheme.hudAccent(), alpha));
+                    }
                 }
                 default -> {
                     int fillA = opacityAlpha(0.62f);
-                    int tint = ModConfig.hudSyncAccent ? UiTheme.lerpColor(0xFF0B0C14, UiTheme.hudAccent(), 0.08f) : 0xFF0B0C14;
+                    int tint = tint();
+                    int r = radius();
 
-                    UiTheme.shadow(g, x, y, w, h, RADIUS, 6, Math.round(60 * ModConfig.hudOpacity));
-                    UiTheme.rrect(g, x, y, w, h, RADIUS, (fillA << 24) | (tint & 0xFFFFFF));
-                    UiTheme.rrectBorder(g, x, y, w, h, RADIUS, 0x1CFFFFFF);
+                    if (ModConfig.hudShadow) {
+                        UiTheme.shadow(g, x, y, w, h, r, 6, Math.round(60 * ModConfig.hudOpacity));
+                    }
+                    UiTheme.rrect(g, x, y, w, h, r, (fillA << 24) | (tint & 0xFFFFFF));
+                    if (ModConfig.hudBorder) {
+                        UiTheme.rrectBorder(g, x, y, w, h, r, 0x1CFFFFFF);
+                    }
                     // лёгкий блик сверху - эффект стекла
-                    UiTheme.fill(g, x + RADIUS, y + 1, x + w - RADIUS, y + 2, 0x10FFFFFF);
-                    accentPill(g, x, y, w, h);
+                    if (ModConfig.hudShine) {
+                        UiTheme.fill(g, x + r, y + 1, x + w - r, y + 2, 0x10FFFFFF);
+                    }
+                    if (ModConfig.hudAccentStrip) {
+                        accentPill(g, x, y, w, h);
+                    }
                 }
             }
         } finally {
@@ -110,15 +121,29 @@ public final class HudStyle {
                 return;
             }
 
-            int tint = ModConfig.hudSyncAccent ? UiTheme.lerpColor(0xFF0B0C14, UiTheme.hudAccent(), 0.08f) : 0xFF0B0C14;
-            if (style() == GLASS) {
-                UiTheme.shadow(g, x, y, w, h, RADIUS, 4, Math.round(50 * ModConfig.hudOpacity));
+            int tint = tint();
+            int r = radius();
+            if (style() == GLASS && ModConfig.hudShadow) {
+                UiTheme.shadow(g, x, y, w, h, r, 4, Math.round(50 * ModConfig.hudOpacity));
             }
-            UiTheme.rrect(g, x, y, w, h, RADIUS, (opacityAlpha(0.62f) << 24) | (tint & 0xFFFFFF));
-            UiTheme.rrectBorder(g, x, y, w, h, RADIUS, 0x1CFFFFFF);
+            UiTheme.rrect(g, x, y, w, h, r, (opacityAlpha(0.62f) << 24) | (tint & 0xFFFFFF));
+            if (ModConfig.hudBorder) {
+                UiTheme.rrectBorder(g, x, y, w, h, r, 0x1CFFFFFF);
+            }
         } finally {
             UiTheme.fade = old;
         }
+    }
+
+    /** Скругление углов панелей из настроек. */
+    public static int radius() {
+        return Math.max(0, Math.min(10, ModConfig.hudRadius));
+    }
+
+    /** Цвет фона панелей: свой из настроек, с лёгким оттенком цвета меню. */
+    private static int tint() {
+        int base = 0xFF000000 | (ModConfig.hudPanelR & 0xFF) << 16 | (ModConfig.hudPanelG & 0xFF) << 8 | (ModConfig.hudPanelB & 0xFF);
+        return ModConfig.hudSyncAccent ? UiTheme.lerpColor(base, UiTheme.hudAccent(), 0.08f) : base;
     }
 
     private static void accentPill(GuiGraphicsExtractor g, int x, int y, int w, int h) {

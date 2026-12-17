@@ -173,7 +173,7 @@ public final class ExtraInfoModules {
         private static final String[] NAMES = {"Head", "Chest", "Legs", "Feet"};
 
         public ArmorDurabilityModule() {
-            super("Armor Durability", "Durability of each armor piece", Category.ITEMS, false);
+            super("Armor Durability", "Durability of each armor piece", Category.PVP, false);
         }
 
         @Override
@@ -236,9 +236,11 @@ public final class ExtraInfoModules {
         private final BooleanSetting bottles = register(new BooleanSetting("XP Bottles", "Count Bottles o' Enchanting", false));
         private final BooleanSetting arrows = register(new BooleanSetting("Arrows", "Count Arrows", false));
         private final BooleanSetting hideZero = register(new BooleanSetting("Hide Zero", "Hide items you do not have", false));
+        private final net.developer.chromavisuals.api.module.ModeSetting display = register(new net.developer.chromavisuals.api.module.ModeSetting(
+                "Display", "Text (Totems: 5), Icons (item picture and number) or both", new String[]{"Icons", "Text", "Icons + Text"}, 0));
 
         public ItemCountersModule() {
-            super("Item Counters", "Totems, pearls, gapples you carry", Category.ITEMS, false);
+            super("Item Counters", "Totems, pearls, gapples you carry", Category.PVP, false);
         }
 
         private static int count(LocalPlayer player, Item... items) {
@@ -257,9 +259,13 @@ public final class ExtraInfoModules {
             return total;
         }
 
-        private void add(List<String> out, boolean enabled, String label, int amount) {
+        private void add(List<String> out, boolean enabled, String label, int amount, Item icon) {
             if (enabled && (amount > 0 || !this.hideZero.get())) {
-                out.add(label + ": " + amount);
+                switch (this.display.index()) {
+                    case 0 -> out.add(withItem(icon, String.valueOf(amount)));
+                    case 2 -> out.add(withItem(icon, label + ": " + amount));
+                    default -> out.add(label + ": " + amount);
+                }
             }
         }
 
@@ -271,12 +277,12 @@ public final class ExtraInfoModules {
                 return;
             }
 
-            this.add(out, this.totems.get(), "Totems", count(player, Items.TOTEM_OF_UNDYING));
-            this.add(out, this.pearls.get(), "Pearls", count(player, Items.ENDER_PEARL));
-            this.add(out, this.apples.get(), "Gapples", count(player, Items.GOLDEN_APPLE, Items.ENCHANTED_GOLDEN_APPLE));
-            this.add(out, this.crystals.get(), "Crystals", count(player, Items.END_CRYSTAL));
-            this.add(out, this.bottles.get(), "XP Bottles", count(player, Items.EXPERIENCE_BOTTLE));
-            this.add(out, this.arrows.get(), "Arrows", count(player, Items.ARROW));
+            this.add(out, this.totems.get(), "Totems", count(player, Items.TOTEM_OF_UNDYING), Items.TOTEM_OF_UNDYING);
+            this.add(out, this.pearls.get(), "Pearls", count(player, Items.ENDER_PEARL), Items.ENDER_PEARL);
+            this.add(out, this.apples.get(), "Gapples", count(player, Items.GOLDEN_APPLE, Items.ENCHANTED_GOLDEN_APPLE), Items.GOLDEN_APPLE);
+            this.add(out, this.crystals.get(), "Crystals", count(player, Items.END_CRYSTAL), Items.END_CRYSTAL);
+            this.add(out, this.bottles.get(), "XP Bottles", count(player, Items.EXPERIENCE_BOTTLE), Items.EXPERIENCE_BOTTLE);
+            this.add(out, this.arrows.get(), "Arrows", count(player, Items.ARROW), Items.ARROW);
         }
     }
 

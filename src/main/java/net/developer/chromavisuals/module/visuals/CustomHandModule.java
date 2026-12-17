@@ -26,6 +26,11 @@ public class CustomHandModule extends Module {
     private final NumberSetting scale = register(new NumberSetting("Scale", "Size of the hand and the held item", 0.3f, 1.5f, 0.05f, 1f, "x"));
     private final NumberSetting swingSpeed = register(new NumberSetting("Swing Speed",
             "Speed of the swing animation (only the look, attacks are not faster)", 0.25f, 3f, 0.05f, 1f, "x"));
+    private final net.developer.chromavisuals.api.module.ModeSetting swingStyle = register(new net.developer.chromavisuals.api.module.ModeSetting(
+            "Swing Style", "How the hand moves when you hit: Vanilla, Smooth (soft arc), Chop (from above), Stab (forward thrust), "
+            + "Spin (full turn), Slide (sideways), None (hand stays still)",
+            new String[]{"Vanilla", "Smooth", "Chop", "Stab", "Spin", "Slide", "None"}, 0));
+    private final NumberSetting swingPower = register(new NumberSetting("Swing Strength", "How big the custom swing is", 0.2f, 2f, 0.05f, 1f, "x"));
     private final BooleanSetting offhand = register(new BooleanSetting("Apply To Offhand", "Use the same settings for the left hand", true));
     private final BooleanSetting swordBlock = register(new BooleanSetting("Sword Block Pose",
             "Right click with a sword shows the old 1.8 block pose", false));
@@ -37,7 +42,12 @@ public class CustomHandModule extends Module {
     }
 
     /** Вызывается миксином перед рисованием руки; стек уже сохранён (pushPose). */
-    public void transform(PoseStack pose, InteractionHand hand, ItemStack stack) {
+    public boolean replacesSwing() {
+        return this.swingStyle.index() != 0;
+    }
+
+    public void transform(PoseStack pose, InteractionHand hand, ItemStack stack,
+                          net.minecraft.client.player.AbstractClientPlayer player, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (hand == InteractionHand.OFF_HAND && !this.offhand.get()) {
             return;
@@ -52,6 +62,32 @@ public class CustomHandModule extends Module {
             pose.translate(0.56f * side, -0.52f, -0.72f);
             pose.scale(s, s, s);
             pose.translate(-0.56f * side, 0.52f, 0.72f);
+        }
+
+        if (this.replacesSwing() && player.swingingArm == hand) {
+            float t = player.getAttackAnim(partial);
+            float arc = (float) Math.sin(t * Math.PI);
+            float p = this.swingPower.get();
+            switch (this.swingStyle.index()) {
+                case 1 -> { // плавная дуга
+                    pose.translate(-0.15f * side * arc * p, 0.08f * arc * p, -0.1f * arc * p);
+                    pose.mulPose(Axis.YP.rotationDegrees(25f * side * arc * p));
+                    pose.mulPose(Axis.XP.rotationDegrees(-30f * arc * p));
+                }
+                case 2 -> { // рубящий сверху вниз
+                    pose.translate(0f, 0.15f * arc * p, -0.1f * arc * p);
+                    pose.mulPose(Axis.XP.rotationDegrees(-70f * arc * p));
+                }
+                case 3 -> pose.translate(-0.05f * side * arc * p, 0.02f * arc, -0.45f * arc * p); // укол вперёд
+                case 4 -> pose.mulPose(Axis.YP.rotationDegrees(360f * t * side)); // оборот
+                case 5 -> { // в сторону
+                    pose.translate(-0.4f * side * arc * p, 0f, 0f);
+                    pose.mulPose(Axis.ZP.rotationDegrees(20f * side * arc * p));
+                }
+                default -> {
+                    // None: рука стоит на месте
+                }
+            }
         }
 
         if (this.swordBlock.get() && hand == InteractionHand.MAIN_HAND && stack.is(ItemTags.SWORDS)

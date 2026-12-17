@@ -31,6 +31,7 @@ public final class HudEditor {
     private static final List<HudDraggable> ELEMENTS = new ArrayList<>();
 
     private static HudDraggable dragging;
+    private static HudDraggable hovered;
     private static int grabOffsetX;
     private static int grabOffsetY;
     private static boolean wasDown;
@@ -50,6 +51,7 @@ public final class HudEditor {
             }
 
             wasDown = false;
+            hovered = null;
             return;
         }
 
@@ -74,12 +76,12 @@ public final class HudEditor {
 
         boolean down = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
 
-        HudDraggable hovered = null;
+        hovered = null;
         for (int i = ELEMENTS.size() - 1; i >= 0; i--) {
             HudDraggable element = ELEMENTS.get(i);
 
-            if (mouseX >= element.hudX() && mouseX < element.hudX() + element.hudWidth()
-                    && mouseY >= element.hudY() && mouseY < element.hudY() + element.hudHeight()) {
+            if (mouseX >= element.hudX() && mouseX < element.hudX() + sw(element)
+                    && mouseY >= element.hudY() && mouseY < element.hudY() + sh(element)) {
                 hovered = element;
                 break;
             }
@@ -97,19 +99,19 @@ public final class HudEditor {
                 int ny = mouseY - grabOffsetY;
 
                 // Примагничивание центра элемента к центровочным линиям экрана
-                snappedX = Math.abs(nx + dragging.hudWidth() / 2 - screenW / 2) <= SNAP;
-                snappedY = Math.abs(ny + dragging.hudHeight() / 2 - screenH / 2) <= SNAP;
+                snappedX = Math.abs(nx + sw(dragging) / 2 - screenW / 2) <= SNAP;
+                snappedY = Math.abs(ny + sh(dragging) / 2 - screenH / 2) <= SNAP;
 
                 if (snappedX) {
-                    nx = screenW / 2 - dragging.hudWidth() / 2;
+                    nx = screenW / 2 - sw(dragging) / 2;
                 }
 
                 if (snappedY) {
-                    ny = screenH / 2 - dragging.hudHeight() / 2;
+                    ny = screenH / 2 - sh(dragging) / 2;
                 }
 
-                nx = Math.max(0, Math.min(screenW - dragging.hudWidth(), nx));
-                ny = Math.max(0, Math.min(screenH - dragging.hudHeight(), ny));
+                nx = Math.max(0, Math.min(screenW - sw(dragging), nx));
+                ny = Math.max(0, Math.min(screenH - sh(dragging), ny));
                 dragging.setHudPosition(nx, ny);
             } else {
                 dragging = null;
@@ -139,8 +141,28 @@ public final class HudEditor {
             drawFrame(g, font, element, color);
         }
 
-        String hint = "HUD edit mode: drag the elements with the mouse";
+        String hint = "HUD edit mode: drag to move, mouse wheel over an element to resize";
         ModFont.draw(g, font, hint, screenW / 2 - ModFont.width(font, hint) / 2, 24, 0xFFE8E8F4, true);
+    }
+
+    private static int sw(HudDraggable e) {
+        return Math.round(e.hudWidth() * e.hudScale());
+    }
+
+    private static int sh(HudDraggable e) {
+        return Math.round(e.hudHeight() * e.hudScale());
+    }
+
+    /** Колёсико над элементом в режиме редактирования меняет его размер. true, если прокрутку забрали. */
+    public static boolean scroll(double amount) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof ChatScreen) || hovered == null || amount == 0) {
+            return false;
+        }
+        float step = amount > 0 ? 0.1f : -0.1f;
+        hovered.setHudScale(Math.round((hovered.hudScale() + step) * 10f) / 10f);
+        ChromaVisualsClient.saveAll();
+        return true;
     }
 
     private static void drawGuides(GuiGraphicsExtractor g, int screenW, int screenH) {
@@ -167,8 +189,8 @@ public final class HudEditor {
     private static void drawFrame(GuiGraphicsExtractor g, Font font, HudDraggable element, int color) {
         int x = element.hudX() - 2;
         int y = element.hudY() - 2;
-        int w = element.hudWidth() + 4;
-        int h = element.hudHeight() + 4;
+        int w = sw(element) + 4;
+        int h = sh(element) + 4;
 
         g.fill(x, y, x + w, y + 1, color);
         g.fill(x, y + h - 1, x + w, y + h, color);
@@ -176,6 +198,10 @@ public final class HudEditor {
         g.fill(x + w - 1, y, x + w, y + h, color);
 
         String label = element.hudLabel();
+        float scale = element.hudScale();
+        if (Math.abs(scale - 1f) > 0.01f) {
+            label += "  " + Math.round(scale * 100) + "%";
+        }
         int labelY = y > font.lineHeight + 3 ? y - font.lineHeight - 2 : y + h + 2;
 
         ModFont.draw(g, font, label, x, labelY, color, true);

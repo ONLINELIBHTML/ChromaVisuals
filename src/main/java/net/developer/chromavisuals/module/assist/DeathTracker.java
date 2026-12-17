@@ -39,6 +39,17 @@ public final class DeathTracker {
             deathZ = lastZ;
             deathDimension = lastDimension;
 
+            // запись в историю смертей блокнота
+            if (net.developer.chromavisuals.module.qol.NotepadModule.logsDeaths()) {
+                String cause = "";
+                try {
+                    cause = player.getCombatTracker().getDeathMessage().getString();
+                } catch (Exception ignored) {
+                    // на клиенте трекер урона бывает неполным
+                }
+                net.developer.chromavisuals.notepad.Notepad.logDeath(lastX, lastY, lastZ, lastDimension, cause, player.experienceLevel);
+            }
+
             if (net.developer.chromavisuals.ModConfig.autoDeathWaypoint) {
                 WaypointManager.setDeathWaypoint(lastX, lastY, lastZ, lastDimension);
             }

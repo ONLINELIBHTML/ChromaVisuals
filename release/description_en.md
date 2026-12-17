@@ -31,7 +31,7 @@ and an optimization mode for low-end PCs.
   Chunk Borders, despawn timer on dropped items, Chat Filter, Best Tool, XP Info, Rangefinder,
   Night Vision Fix, custom Window Title, Last Server button in the main menu, Reconnect button (with auto reconnect),
   Chat History+ (up to 2000 messages), Sound Filters, Skip Front View, Mute When Unfocused, Share Coordinates,
-  Borderless Window, AFK FPS limit, Analog Clock, Day Progress bar, Hotbar Numbers, F5 Crosshair,
+  Notepad (notes, to-do, places, death history), Watermark, Borderless Window, AFK FPS limit, Analog Clock, Day Progress bar, Hotbar Numbers, F5 Crosshair,
   tooltips for fuel, compost chance, inventory total and stack size, and info lines for climate, armor,
   attack damage, ore levels, mining time, frame time, slime chunks, full moon, sleep, server lag and world border, weather forecast, CPU usage, packets,
   date, odometer, phantom timer, food needed, placement facing, Paper Doll, Custom Text, Ping Graph, Chat Emojis,

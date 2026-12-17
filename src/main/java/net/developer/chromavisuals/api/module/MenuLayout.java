@@ -50,7 +50,7 @@ final class MenuLayout {
         put(Category.BLOCKS, "Best Tool", "Crop Growth", "Mining Time", "Redstone Info", "Rangefinder", "Light Level",
                 "Mining Stats", "Ore Levels");
         // Info → Items
-        put(Category.ITEMS, "Held Item Total");
+        put(Category.PVP, "Held Item Total");
     }
 
     static Category place(String name, Category fallback) {

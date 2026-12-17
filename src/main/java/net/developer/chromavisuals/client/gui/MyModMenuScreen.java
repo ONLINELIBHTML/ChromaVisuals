@@ -564,9 +564,32 @@ public class MyModMenuScreen extends MenuScreenBase {
                 .tooltip("Show enabled HUD elements while this menu is open. Hold Alt to make the menu see-through"));
         hud.add(new Widgets.ToggleRow("Match HUD to menu color", "", () -> ModConfig.hudSyncAccent, v -> ModConfig.hudSyncAccent = v, iw)
                 .tooltip("HUD colors follow the menu accent color (white and gray stay as they are)"));
-        hud.add(new Widgets.SliderRow("Info panel opacity", 0.2f, 1.0f, 0.05f, "",
-                () -> ModConfig.hudOpacity, v -> ModConfig.hudOpacity = v, iw));
         leftY = hud.close() + gap;
+
+        // вид всех панелей HUD сразу
+        Box look = new Box("HUD panels look", 0, leftY, colW);
+        int lw = look.inner();
+        look.add(new Widgets.SliderRow("Panel opacity", 0.1f, 1.0f, 0.05f, "",
+                () -> ModConfig.hudOpacity, v -> ModConfig.hudOpacity = v, lw)
+                .tooltip("How see-through the background of all HUD panels is"));
+        look.add(new Widgets.SliderRow("Corner radius", 0, 10, 1, " px",
+                () -> (float) ModConfig.hudRadius, v -> ModConfig.hudRadius = Math.round(v), lw));
+        look.add(new Widgets.ToggleRow("Border", "", () -> ModConfig.hudBorder, v -> ModConfig.hudBorder = v, lw)
+                .tooltip("Thin light outline around panels"));
+        look.add(new Widgets.ToggleRow("Shadow", "", () -> ModConfig.hudShadow, v -> ModConfig.hudShadow = v, lw)
+                .tooltip("Soft shadow under panels"));
+        look.add(new Widgets.ToggleRow("Color strip", "", () -> ModConfig.hudAccentStrip, v -> ModConfig.hudAccentStrip = v, lw)
+                .tooltip("Small colored strip on the side of panels"));
+        look.add(new Widgets.ToggleRow("Glass shine", "", () -> ModConfig.hudShine, v -> ModConfig.hudShine = v, lw)
+                .tooltip("Light line on the top edge, like glass"));
+        net.developer.chromavisuals.api.module.ColorSetting panelColor = new net.developer.chromavisuals.api.module.ColorSetting(
+                "Panel color", "", ModConfig.hudPanelR, ModConfig.hudPanelG, ModConfig.hudPanelB, 255, c -> {
+            ModConfig.hudPanelR = c.rawR();
+            ModConfig.hudPanelG = c.rawG();
+            ModConfig.hudPanelB = c.rawB();
+        });
+        look.add(new Widgets.ColorRow("Panel color", panelColor, false, lw));
+        leftY = look.close() + gap;
 
         int rightY = cols == 2 ? 0 : leftY;
         Box accent = new Box("Accent color", rightX, rightY, colW);
@@ -641,7 +664,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             int bottom = box.close();
             Box controls = new Box("Controls", sx, bottom + gap, colW);
             controls.add(new Widgets.KeybindRow("Feature key", module.keybind(), controls.inner())
-                    .tooltip("Click, then press a key. Backspace or right click clears the binding, Esc cancels"));
+                    .tooltip("Click, then press a key. Esc, Backspace or right click clears the binding"));
             bottom = controls.close();
             if (cols == 2) {
                 preview.column(bottom - y);
@@ -668,7 +691,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         Box controls = new Box("Controls", underRight ? colW + gap : 0, (underRight ? rightBottom : leftBottom) + gap,
                 right != null ? colW : w);
         controls.add(new Widgets.KeybindRow("Feature key", module.keybind(), controls.inner())
-                .tooltip("Click, then press a key. Backspace or right click clears the binding, Esc cancels"));
+                .tooltip("Click, then press a key. Esc, Backspace or right click clears the binding"));
         controls.close();
     }
 
@@ -828,12 +851,19 @@ public class MyModMenuScreen extends MenuScreenBase {
         private float anim = -1f;
         private float backHover;
         private final List<String> lines;
+        private int helpFrom = Integer.MAX_VALUE;
 
         private ModuleHeader(Font font, Module module, int width, Runnable onBack) {
             this.module = module;
             this.onBack = onBack;
-            this.lines = UiTheme.wrap(font, module.description(), width - 24, 3);
-            this.size(width, 30 + Math.max(1, this.lines.size()) * (font.lineHeight + 1) + 6);
+            this.lines = new java.util.ArrayList<>(UiTheme.wrap(font, module.description(), width - 24, 3));
+            // подробное объяснение для новичков, если оно есть
+            String help = net.developer.chromavisuals.Translations.help(module.name());
+            if (help != null) {
+                this.helpFrom = this.lines.size();
+                this.lines.addAll(UiTheme.wrap(font, help, width - 24, 6));
+            }
+            this.size(width, 30 + Math.max(1, this.lines.size()) * (font.lineHeight + 1) + 6 + (this.helpFrom < this.lines.size() ? 3 : 0));
         }
 
         private boolean overBack(double mx, double my) {
@@ -876,8 +906,11 @@ public class MyModMenuScreen extends MenuScreenBase {
             UiTheme.textFit(g, font, sub, textX, this.y + 18, maxTitle, UiTheme.accentLight());
 
             int ly = this.y + 31;
-            for (String line : this.lines) {
-                UiTheme.text(g, font, line, this.x + 10, ly, UiTheme.TEXT_DIM);
+            for (int i = 0; i < this.lines.size(); i++) {
+                if (i == this.helpFrom) {
+                    ly += 3;
+                }
+                UiTheme.text(g, font, this.lines.get(i), this.x + 10, ly, i >= this.helpFrom ? UiTheme.TEXT_FAINT : UiTheme.TEXT_DIM);
                 ly += font.lineHeight + 1;
             }
 

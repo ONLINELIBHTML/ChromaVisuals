@@ -115,19 +115,52 @@ public final class ScreenFx2Modules {
             super("Film Grain", "Film grain over the screen", Category.VISUALS, false);
         }
 
+        private static final int TILE = 128;
+        private static final net.minecraft.resources.Identifier GRAIN =
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("chromavisuals", "dynamic/film_grain");
+        private static net.minecraft.client.renderer.texture.DynamicTexture texture;
+
+        /**
+         * Шум считается один раз в маленькую текстуру, а каждый кадр она просто кладётся плиткой
+         * со случайным сдвигом. Раньше рисовались тысячи отдельных точек за кадр, отсюда и лаги.
+         */
+        private static void ensureTexture() {
+            if (texture != null) {
+                return;
+            }
+            texture = new net.minecraft.client.renderer.texture.DynamicTexture(() -> "chromavisuals film grain", TILE, TILE, false);
+            Minecraft.getInstance().getTextureManager().register(GRAIN, texture);
+            com.mojang.blaze3d.platform.NativeImage img = texture.getPixels();
+            Random r = new Random(1337);
+            for (int y = 0; y < TILE; y++) {
+                for (int x = 0; x < TILE; x++) {
+                    int px = 0;
+                    if (r.nextFloat() < 0.3f) {
+                        int a = 60 + r.nextInt(140);
+                        px = (a << 24) | (r.nextBoolean() ? 0x000000 : 0xFFFFFF);
+                    }
+                    img.setPixel(x, y, px);
+                }
+            }
+            texture.upload();
+        }
+
         @Override
         public void renderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
             if (Minecraft.getInstance().player == null) {
                 return;
             }
+            ensureTexture();
             int w = g.guiWidth();
             int h = g.guiHeight();
-            int n = Math.round(w * h / 60f * this.amount.get());
-            for (int i = 0; i < n; i++) {
-                int x = RANDOM.nextInt(w);
-                int y = RANDOM.nextInt(h);
-                int c = RANDOM.nextBoolean() ? 0x000000 : 0xFFFFFF;
-                g.fill(x, y, x + 1, y + 1, (Math.round(20 + RANDOM.nextInt(30) * this.amount.get()) << 24) | c);
+            int ox = -RANDOM.nextInt(TILE);
+            int oy = -RANDOM.nextInt(TILE);
+            int tint = UiTheme.withAlpha(0xFFFFFFFF, Math.min(1f, this.amount.get() * 0.9f));
+            for (int y = oy; y < h; y += TILE) {
+                for (int x = ox; x < w; x += TILE) {
+                    g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, GRAIN, x, y, 0f, 0f,
+                            TILE, TILE, TILE, TILE, TILE, TILE, tint);
+                }
             }
         }
     }

@@ -33,6 +33,7 @@ public class MobHealthBarsModule extends Module {
     private final net.developer.chromavisuals.api.module.ModeSetting style = register(new net.developer.chromavisuals.api.module.ModeSetting(
             "Style", "Bar, hearts like in vanilla, or both", new String[]{"Bar", "Hearts", "Both"}, 2));
     private final NumberSetting size = register(new NumberSetting("Size", "Bar size", 0.5f, 2f, 0.1f, 1f, "x"));
+    private final NumberSetting heartSize = register(new NumberSetting("Heart Size", "Size of the hearts row", 0.5f, 3f, 0.1f, 1.3f, "x"));
 
     private final List<LivingEntity> visible = new ArrayList<>();
     private final double[] proj = new double[3];
@@ -98,7 +99,7 @@ public class MobHealthBarsModule extends Module {
                     : UiTheme.lerpColor(0xFFE5484D, 0xFFF2D14A, frac * 2f);
             float absorb = e.getAbsorptionAmount();
             if (this.style.index() != 0) {
-                float hs = scale * 0.8f;
+                float hs = scale * 0.8f * this.heartSize.get();
                 int hw = Math.round(net.developer.chromavisuals.client.HeartRow.width(max, absorb) * hs);
                 int hy = this.style.index() == 2 ? py - Math.round(10 * hs) : py;
                 net.developer.chromavisuals.client.HeartRow.draw(g, px + w / 2 - hw / 2, hy, e.getHealth(), max, absorb, hs, 1f);

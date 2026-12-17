@@ -60,6 +60,11 @@ public final class HudPanels {
         }
 
         @Override
+        public String hudId() {
+            return this.id;
+        }
+
+        @Override
         public int hudX() {
             return HudLayout.get(this.id, this.defaultX, this.defaultY)[0];
         }
@@ -127,7 +132,8 @@ public final class HudPanels {
 
     /** Позиция конца id иконки в строке или -1, если иконки нет. */
     private static int iconEnd(String line) {
-        return !line.isEmpty() && line.charAt(0) == AssistModule.ICON ? line.indexOf(AssistModule.ICON_END) : -1;
+        return !line.isEmpty() && (line.charAt(0) == AssistModule.ICON || line.charAt(0) == AssistModule.ITEM)
+                ? line.indexOf(AssistModule.ICON_END) : -1;
     }
 
     public static void render(GuiGraphicsExtractor graphics) {
@@ -205,8 +211,14 @@ public final class HudPanels {
             panel.height = panel.shownLines.size() * lineH + padY * 2 - 1;
 
             // Панель не должна уехать за экран (например, после смены разрешения)
-            int x = Math.max(0, Math.min(Math.max(0, screenW - panel.width), panel.hudX()));
-            int y = Math.max(0, Math.min(Math.max(0, screenH - panel.height), panel.hudY()));
+            float scale = panel.hudScale();
+            int x = Math.max(0, Math.min(Math.max(0, screenW - Math.round(panel.width * scale)), panel.hudX()));
+            int y = Math.max(0, Math.min(Math.max(0, screenH - Math.round(panel.height * scale)), panel.hudY()));
+            var pose = graphics.pose();
+            pose.pushMatrix();
+            pose.translate(x, y);
+            pose.scale(scale, scale);
+            pose.translate(-x, -y);
 
             // Появление: лёгкий сдвиг и прозрачность
             int slide = Math.round((1f - appear) * 4f);
@@ -222,7 +234,15 @@ public final class HudPanels {
                 int cut = iconEnd(line);
                 if (cut >= 0) {
                     net.minecraft.resources.Identifier sprite = net.minecraft.resources.Identifier.tryParse(line.substring(1, cut));
-                    if (sprite != null) {
+                    if (sprite != null && line.charAt(0) == AssistModule.ITEM) {
+                        // иконка предмета, уменьшенная до высоты строки
+                        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(sprite);
+                        pose.pushMatrix();
+                        pose.translate(textX - 0.5f, ty - 1.5f);
+                        pose.scale(0.625f, 0.625f);
+                        graphics.item(new net.minecraft.world.item.ItemStack(item), 0, 0);
+                        pose.popMatrix();
+                    } else if (sprite != null) {
                         graphics.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprite, textX, ty - 1, 9, 9,
                                 net.developer.chromavisuals.client.gui.components.UiTheme.withAlpha(0xFFFFFFFF, appear));
                     }
@@ -232,6 +252,7 @@ public final class HudPanels {
                 }
                 ty += lineH;
             }
+            pose.popMatrix();
         }
     }
 }

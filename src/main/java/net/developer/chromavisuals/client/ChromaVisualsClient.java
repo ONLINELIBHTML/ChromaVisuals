@@ -407,6 +407,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.ScreenFx2Modules.ScanlinesModule());
         ModuleManager.register(new net.developer.chromavisuals.module.hud.HudPack2Modules.PaperDollModule());
         ModuleManager.register(new net.developer.chromavisuals.module.hud.HudPack2Modules.CustomTextModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.HudPack2Modules.WatermarkModule());
         ModuleManager.register(new net.developer.chromavisuals.module.hud.HudPack2Modules.PingGraphModule());
         ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPack2Modules.ChatEmojisModule());
         ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPack2Modules.ChatCalculatorModule());
@@ -421,6 +422,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.qol.QolPack2Modules.NewDayToastModule());
         ModuleManager.register(new net.developer.chromavisuals.module.overview.StreamerModeModule());
         ModuleManager.register(new net.developer.chromavisuals.module.media.MusicPlayerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.NotepadModule());
         // PLAYER
         ModuleManager.register(new InfoModules.SpeedModule());
         ModuleManager.register(new InfoModules.RotationModule());

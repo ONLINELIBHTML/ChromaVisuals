@@ -221,6 +221,11 @@ public final class HudPackModules {
         public void renderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer p = mc.player;
+            // в инвентаре и других окнах номера не нужны, они только лезут поверх
+            if (net.developer.chromavisuals.client.ChromaVisualsClient.screenHidesHud(mc)
+                    && !(mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen)) {
+                return;
+            }
             if (p == null || mc.options.hideGui || p.isSpectator()) {
                 return;
             }

@@ -35,6 +35,7 @@ public class TargetHudModule extends Module implements HudDraggable {
     private final BooleanSetting showArmor = register(new BooleanSetting("Show Armor", "Armor points of the target", true));
     private final BooleanSetting showCompare = register(new BooleanSetting(
             "Show Comparison", "Whether you are ahead or behind in health", true));
+    private final BooleanSetting mobModel = register(new BooleanSetting("Mob Avatar", "Show the mob model as the avatar instead of a letter", true));
     private final BooleanSetting hearts = register(new BooleanSetting("Hearts", "A row of hearts like in vanilla under the health bar", true));
     private final NumberSetting holdSeconds = register(new NumberSetting(
             "Hold Time", "How long to keep showing the target after you look away or stop hitting it", 0, 10, 1, 3, " s"));
@@ -126,6 +127,11 @@ public class TargetHudModule extends Module implements HudDraggable {
         int fy = py + 6;
         if (target instanceof AbstractClientPlayer other) {
             PlayerFaceExtractor.extractRenderState(g, other.getSkin(), fx, fy, face);
+        } else if (target != null && this.mobModel.get()) {
+            // у мобов в рамке их модель, смотрит на зрителя
+            UiTheme.rrect(g, fx, fy, face, face, 6, UiTheme.withAlpha(UiTheme.hudAccent(), 0.25f));
+            net.developer.chromavisuals.client.render.EntityPreview.draw(g, fx, fy, fx + face, fy + face,
+                    net.developer.chromavisuals.client.render.EntityPreview.fitSize(target, face, face), target, 25f, 0f, 0f, 1f);
         } else {
             UiTheme.rrect(g, fx, fy, face, face, 6, UiTheme.withAlpha(UiTheme.hudAccent(), 0.35f));
             String letter = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);

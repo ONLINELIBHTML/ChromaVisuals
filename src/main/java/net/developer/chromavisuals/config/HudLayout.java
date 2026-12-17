@@ -38,6 +38,21 @@ public final class HudLayout {
         POSITIONS.put(id, new int[]{x, y});
     }
 
+    /** Масштаб элемента (колёсико мыши в режиме редактирования HUD). Хранится как проценты. */
+    public static float scale(String id) {
+        int[] v = POSITIONS.get("scale:" + id);
+        return v == null ? 1f : Math.max(0.5f, Math.min(3f, v[0] / 100f));
+    }
+
+    public static void setScale(String id, float scale) {
+        int pct = Math.round(Math.max(0.5f, Math.min(3f, scale)) * 100f);
+        if (pct == 100) {
+            POSITIONS.remove("scale:" + id);
+        } else {
+            POSITIONS.put("scale:" + id, new int[]{pct, 0});
+        }
+    }
+
     public static void save() {
         SafeJsonFile.write(filePath(), GSON.toJson(POSITIONS, TYPE));
     }

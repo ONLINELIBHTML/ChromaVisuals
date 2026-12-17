@@ -18,7 +18,12 @@ public class ChatMentionsModule extends Module {
 
     public static ChatMentionsModule INSTANCE;
 
-    private final TextSetting words = register(new TextSetting("Extra Words", "More words to watch for, separated by commas", "", "base, help", 200));
+    private final TextSetting nicks = register(new TextSetting("My Other Nicks",
+            "Your other nicknames and short names, separated by commas (Steve, stev, st3ve)", "", "nick2, nick3", 300));
+    private final TextSetting words = register(new TextSetting("Extra Words", "More words to watch for, separated by commas", "", "base, help", 300));
+    private final TextSetting friends = register(new TextSetting("Friends",
+            "Nicks of friends, separated by commas: their messages get their own color", "", "friend1, friend2", 300));
+    private final ColorSetting friendColor = register(new ColorSetting("Friend Color", "Color of messages from friends", 110, 220, 140, 255));
     private final ColorSetting color = register(new ColorSetting("Color", "Color of highlighted messages", 255, 211, 74, 255));
     private final BooleanSetting sound = register(new BooleanSetting("Sound", "Play a sound when you are mentioned", true));
 
@@ -49,6 +54,10 @@ public class ChatMentionsModule extends Module {
         if (containsWord(sender, name.toLowerCase(Locale.ROOT))) {
             return contents;
         }
+        if (anyWord(sender, m.friends.get())) {
+            TextColor fc = TextColor.fromRgb(m.friendColor.argb() & 0xFFFFFF);
+            return Component.literal("▍").withStyle(s -> s.withColor(fc)).append(contents.copy());
+        }
         if (!m.mentioned(body, name.toLowerCase(Locale.ROOT))) {
             return contents;
         }
@@ -76,7 +85,12 @@ public class ChatMentionsModule extends Module {
         if (containsWord(lower, name)) {
             return true;
         }
-        for (String w : this.words.get().split(",")) {
+        return anyWord(lower, this.words.get()) || anyWord(lower, this.nicks.get());
+    }
+
+    /** Есть ли в тексте хоть одно слово из списка через запятую (или точку с запятой). */
+    private static boolean anyWord(String lower, String list) {
+        for (String w : list.split("[,;]")) {
             String word = w.trim().toLowerCase(Locale.ROOT);
             if (!word.isEmpty() && containsWord(lower, word)) {
                 return true;

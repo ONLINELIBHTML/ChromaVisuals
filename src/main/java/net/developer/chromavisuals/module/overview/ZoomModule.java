@@ -19,10 +19,15 @@ public class ZoomModule extends Module {
     private final NumberSetting zoomFov = register(new NumberSetting(
             "Field of View", "Field of view while zooming (lower means stronger zoom)", 30, 70, 1, 30, "°"));
 
+    private final net.developer.chromavisuals.api.module.BooleanSetting hideHand = register(new net.developer.chromavisuals.api.module.BooleanSetting(
+            "Hide Hand", "Hide your hand and held item while zooming", true));
+
     private Integer originalFov;
+    private static boolean zooming;
 
     public ZoomModule() {
         super("Zoom", "Zoom in while holding C", Category.OVERVIEW, true);
+        INSTANCE = this;
     }
 
     @Override
@@ -36,6 +41,7 @@ public class ZoomModule extends Module {
         boolean wantZoom = zoomKey.isDown() && mc.screen == null;
         var fov = mc.options.fov();
 
+        zooming = wantZoom;
         if (wantZoom) {
             if (this.originalFov == null) {
                 this.originalFov = fov.get();
@@ -61,7 +67,16 @@ public class ZoomModule extends Module {
         this.restore();
     }
 
+    /** Прятать ли руку прямо сейчас (вызывается из миксина руки). */
+    public static boolean hidesHand() {
+        ZoomModule m = INSTANCE;
+        return m != null && m.isEnabled() && zooming && m.hideHand.get();
+    }
+
+    private static ZoomModule INSTANCE;
+
     private void restore() {
+        zooming = false;
         if (this.originalFov != null) {
             Minecraft.getInstance().options.fov().set(this.originalFov);
             this.originalFov = null;

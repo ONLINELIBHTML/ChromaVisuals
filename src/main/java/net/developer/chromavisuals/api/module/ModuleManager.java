@@ -126,7 +126,22 @@ public final class ModuleManager {
             if (module.isEnabled()) {
                 // свой слой на каждую функцию: так игра быстрее раскладывает элементы HUD
                 graphics.nextStratum();
-                module.renderHud(graphics, deltaTracker);
+                float scale = module instanceof HudDraggable d ? d.hudScale() : 1f;
+                if (scale != 1f) {
+                    // масштаб из режима редактирования HUD: увеличиваем от левого верхнего угла элемента
+                    HudDraggable d = (HudDraggable) module;
+                    int hx = d.hudX();
+                    int hy = d.hudY();
+                    var pose = graphics.pose();
+                    pose.pushMatrix();
+                    pose.translate(hx, hy);
+                    pose.scale(scale, scale);
+                    pose.translate(-hx, -hy);
+                    module.renderHud(graphics, deltaTracker);
+                    pose.popMatrix();
+                } else {
+                    module.renderHud(graphics, deltaTracker);
+                }
             }
         }
     }

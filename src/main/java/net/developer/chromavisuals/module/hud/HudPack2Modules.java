@@ -9,6 +9,7 @@ import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -24,6 +25,10 @@ public final class HudPack2Modules {
     public static final class PaperDollModule extends HudPackModules.DraggableHud {
         private final NumberSetting size = register(new NumberSetting("Size", "Model size", 16, 60, 1, 30, ""));
         private final BooleanSetting onlyAction = register(new BooleanSetting("Only When Active", "Show only while sprinting, sneaking, swimming or flying", false));
+        private final BooleanSetting followHead = register(new BooleanSetting("Follow Head", "The model turns and tilts its head the way you look", true));
+        private final NumberSetting bodyAngle = register(new NumberSetting("Body Angle", "Turn the model to the side", -60, 60, 5, 20, "°"));
+        private float lastYaw;
+        private float headTurn;
 
         public PaperDollModule() {
             super("Paper Doll", "Your character model on screen");
@@ -63,9 +68,108 @@ public final class HudPack2Modules {
             int y = this.hudY();
             int w = this.hudWidth();
             int h = this.hudHeight();
-            // смотрит чуть в сторону, как в инвентаре
-            InventoryScreen.extractEntityInInventoryFollowsMouse(g, x, y, x + w, y + h, Math.round(this.size.get()), 0.0625f,
-                    x + w / 2f + 30, y + h / 3f, p);
+            // тело стоит чуть боком, а голова поворачивается и наклоняется так же, как у вас в игре
+            float partial = delta.getGameTimeDeltaPartialTick(false);
+            float body = this.bodyAngle.get();
+            float head = 0f;
+            if (this.followHead.get()) {
+                float yaw = net.minecraft.util.Mth.wrapDegrees(p.getYHeadRot() - this.lastYaw);
+                // голова плавно возвращается к телу, когда вы перестаёте поворачиваться
+                this.headTurn = net.minecraft.util.Mth.clamp(this.headTurn * 0.9f + yaw * 3f, -70f, 70f);
+                this.lastYaw = p.getYHeadRot();
+                head = net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRot) + this.headTurn, -75f, 75f);
+            }
+            float pitch = this.followHead.get() ? p.getXRot(partial) : 0f;
+            net.developer.chromavisuals.client.render.EntityPreview.draw(g, x, y, x + w, y + h, Math.round(this.size.get()),
+                    p, body, head, pitch, partial);
+        }
+    }
+
+    /** Логотип и название мода в углу экрана, рядом можно показать FPS, пинг и время. */
+    public static final class WatermarkModule extends HudPackModules.DraggableHud {
+        private static final net.minecraft.resources.Identifier LOGO =
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("chromavisuals", "textures/gui/logo.png");
+        private final BooleanSetting showName = register(new BooleanSetting("Show Name", "Write ChromaVisuals next to the logo", true));
+        private final BooleanSetting showVersion = register(new BooleanSetting("Show Version", "Version of the mod", false));
+        private final BooleanSetting showFps = register(new BooleanSetting("Show FPS", "Frames per second", true));
+        private final BooleanSetting showPing = register(new BooleanSetting("Show Ping", "Ping to the server", false));
+        private final BooleanSetting showTime = register(new BooleanSetting("Show Time", "Real time on your computer", false));
+        private final BooleanSetting rainbow = register(new BooleanSetting("Rainbow Name", "Animated rainbow name", false));
+
+        public WatermarkModule() {
+            super("Watermark", "Mod logo with FPS in the corner");
+        }
+
+        @Override
+        int defaultX(int sw) {
+            return sw / 2 - this.hudWidth() / 2;
+        }
+
+        @Override
+        int defaultY(int sh) {
+            return 2;
+        }
+
+        private String text() {
+            Minecraft mc = Minecraft.getInstance();
+            StringBuilder b = new StringBuilder();
+            if (this.showName.get()) {
+                b.append("ChromaVisuals");
+                if (this.showVersion.get()) {
+                    b.append(" 1.0.0-beta.1");
+                }
+            }
+            if (this.showFps.get()) {
+                b.append(b.length() > 0 ? "  |  " : "").append(mc.getFps()).append(" FPS");
+            }
+            if (this.showPing.get() && mc.getConnection() != null && mc.player != null) {
+                var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+                if (info != null) {
+                    b.append(b.length() > 0 ? "  |  " : "").append(info.getLatency()).append(" ms");
+                }
+            }
+            if (this.showTime.get()) {
+                b.append(b.length() > 0 ? "  |  " : "").append(java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
+            }
+            return b.toString();
+        }
+
+        @Override
+        public int hudWidth() {
+            String t = this.text();
+            return 20 + (t.isEmpty() ? 0 : ModFont.width(Minecraft.getInstance().font, t) + 6);
+        }
+
+        @Override
+        public int hudHeight() {
+            return 18;
+        }
+
+        @Override
+        public void renderHud(GuiGraphicsExtractor g, DeltaTracker delta) {
+            if (this.hidden()) {
+                return;
+            }
+            int x = this.hudX();
+            int y = this.hudY();
+            HudStyle.panel(g, x, y, this.hudWidth(), this.hudHeight(), 1f);
+            g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, LOGO, x + 3, y + 2, 0f, 0f, 14, 14, 64, 64, 64, 64, 0xFFFFFFFF);
+            String t = this.text();
+            if (t.isEmpty()) {
+                return;
+            }
+            Font font = Minecraft.getInstance().font;
+            int tx = x + 20;
+            if (this.showName.get()) {
+                String name = this.showVersion.get() ? "ChromaVisuals 1.0.0-beta.1" : "ChromaVisuals";
+                int c = this.rainbow.get()
+                        ? 0xFF000000 | net.minecraft.util.Mth.hsvToRgb((System.currentTimeMillis() % 4000L) / 4000f, 0.6f, 1f)
+                        : UiTheme.hudAccent();
+                ModFont.drawBold(g, font, name, tx, y + 5, c, true);
+                tx += ModFont.width(font, name);
+                t = t.substring(name.length());
+            }
+            ModFont.draw(g, font, t, tx, y + 5, 0xFFF1F3FA, true);
         }
     }
 

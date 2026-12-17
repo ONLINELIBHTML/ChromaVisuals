@@ -1064,11 +1064,8 @@ public final class Widgets {
 
             listening = null;
 
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-                return true;
-            }
-
-            if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
+            // Esc, Backspace и Delete снимают привязку (клавиша становится пустой)
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
                 row.setting.clear();
             } else {
                 row.setting.setKey(key);

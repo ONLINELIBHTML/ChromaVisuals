@@ -20,6 +20,8 @@ public class NotesModule extends Module implements HudDraggable {
 
     private final TextSetting text = register(new TextSetting("Text", "Your note. Use | to start a new line",
             "Get diamonds|Build a farm|Find a village", "your note", 300));
+    private final net.developer.chromavisuals.api.module.ModeSetting source = register(new net.developer.chromavisuals.api.module.ModeSetting(
+            "Source", "Show the text above, or the unfinished tasks from the Notepad (N)", new String[]{"Text", "Notepad To-do"}, 0));
     private final NumberSetting x = register(new NumberSetting("X", "Horizontal position", 0, 4000, 1, 6, " px"));
     private final NumberSetting y = register(new NumberSetting("Y", "Vertical position", 0, 4000, 1, 140, " px"));
 
@@ -34,6 +36,14 @@ public class NotesModule extends Module implements HudDraggable {
 
     private List<String> lines() {
         List<String> out = new ArrayList<>();
+        if (this.source.index() == 1) {
+            for (var todo : net.developer.chromavisuals.notepad.Notepad.todos()) {
+                if (!todo.done && out.size() < 10) {
+                    out.add(todo.text);
+                }
+            }
+            return out;
+        }
         for (String s : this.text.get().split("\\|")) {
             if (!s.isBlank()) {
                 out.add(s.trim());

@@ -26,6 +26,13 @@ public abstract class AssistModule extends Module {
     public static final char ICON = '\u0001';
     public static final char ICON_END = '\u0002';
 
+    /** Строка с иконкой предмета: ITEM + id предмета + ICON_END + текст. */
+    public static final char ITEM = '\u0003';
+
+    public static String withItem(net.minecraft.world.item.Item item, String text) {
+        return ITEM + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).toString() + ICON_END + text;
+    }
+
     public static String withIcon(net.minecraft.resources.Identifier sprite, String text) {
         return ICON + sprite.toString() + ICON_END + text;
     }

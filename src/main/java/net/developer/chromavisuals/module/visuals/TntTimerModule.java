@@ -22,6 +22,10 @@ public class TntTimerModule extends Module {
 
     private final NumberSetting range = register(new NumberSetting("Range", "Show timers only this close", 4, 48, 1, 24, " bl."));
 
+    private final NumberSetting size = register(new NumberSetting("Size", "Size of the timer text", 1, 4, 0.1f, 2, "x"));
+    private final net.developer.chromavisuals.api.module.BooleanSetting grow = register(new net.developer.chromavisuals.api.module.BooleanSetting(
+            "Bigger Up Close", "The timer grows when you stand near the TNT", true));
+
     private final List<PrimedTnt> visible = new ArrayList<>();
     private final double[] proj = new double[3];
 
@@ -73,11 +77,19 @@ public class TntTimerModule extends Module {
             String text = String.format(Locale.ROOT, "%.1fs", seconds);
             float k = Math.min(1f, seconds / 4f);
             int color = UiTheme.lerpColor(0xFFFF4040, 0xFF60E070, k);
+            float scale = this.size.get();
+            if (this.grow.get()) {
+                double dist = Math.sqrt(e.distanceToSqr(mc.player));
+                scale *= (float) Math.max(1.0, Math.min(1.6, 6.0 / Math.max(1.0, dist)));
+            }
             int w = ModFont.width(mc.font, text);
-            int px = (int) Math.round(this.proj[0]) - w / 2;
-            int py = (int) Math.round(this.proj[1]) - 4;
-            UiTheme.rrect(g, px - 3, py - 2, w + 6, 12, 3, 0x90101018);
-            ModFont.draw(g, mc.font, text, px, py, color, false);
+            var pose = g.pose();
+            pose.pushMatrix();
+            pose.translate((float) this.proj[0], (float) this.proj[1]);
+            pose.scale(scale, scale);
+            UiTheme.rrect(g, -w / 2 - 3, -6, w + 6, 12, 3, 0x90101018);
+            ModFont.draw(g, mc.font, text, -w / 2, -4, color, false);
+            pose.popMatrix();
         }
     }
 }

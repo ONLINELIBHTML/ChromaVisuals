@@ -14,6 +14,15 @@ public class ModConfig {
     public static boolean hudSyncAccent = true;
     /** Показывать HUD мода поверх размытого фона, пока открыто меню. */
     public static boolean hudInMenu = true;
+    /** Вид всех панелей HUD: скругление, рамка, тень, цветная полоска, блик и цвет фона. */
+    public static int hudRadius = 5;
+    public static boolean hudBorder = true;
+    public static boolean hudShadow = true;
+    public static boolean hudAccentStrip = true;
+    public static boolean hudShine = true;
+    public static int hudPanelR = 11;
+    public static int hudPanelG = 12;
+    public static int hudPanelB = 20;
     /** true - описания функций показываются по-русски (остальное меню всегда на английском). */
     public static boolean descriptionsRussian = false;
     public static float hudOpacity = 1.0f;

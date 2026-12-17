@@ -25,7 +25,29 @@ public final class Translations {
     private static final Map<String, String> RUSSIAN_DESCRIPTIONS = load("descriptions_ru.json");
     private static final Map<String, String> LEGACY_NAMES = load("legacy_names.json");
 
+    private static final Map<String, Map<String, String>> HELP = loadHelp();
+
     private Translations() {
+    }
+
+    private static Map<String, Map<String, String>> loadHelp() {
+        try (InputStream in = Translations.class.getResourceAsStream("/assets/chromavisuals/lang/help.json")) {
+            if (in == null) {
+                return Collections.emptyMap();
+            }
+            Map<String, Map<String, String>> map = new Gson().fromJson(new InputStreamReader(in, StandardCharsets.UTF_8),
+                    new TypeToken<Map<String, Map<String, String>>>() {
+                    }.getType());
+            return map == null ? Collections.emptyMap() : map;
+        } catch (Exception e) {
+            return Collections.emptyMap();
+        }
+    }
+
+    /** Подробное объяснение функции для новичков (на странице функции) или null. */
+    public static String help(String moduleName) {
+        Map<String, String> lang = HELP.get(ModConfig.descriptionsRussian ? "ru" : "en");
+        return lang == null ? null : lang.get(moduleName);
     }
 
     private static Map<String, String> load(String file) {

@@ -44,7 +44,8 @@
     "FreeLookScrollMixin",
     "StreamerDebugMixin",
     "StreamerFontMixin",
-    "StreamerSuggestionsMixin"
+    "StreamerSuggestionsMixin",
+    "HudScaleScrollMixin"
   ],
   "injectors": {
     "defaultRequire": 1

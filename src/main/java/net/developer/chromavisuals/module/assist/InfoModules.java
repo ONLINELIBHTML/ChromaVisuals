@@ -156,7 +156,7 @@ public final class InfoModules {
 
     public static final class HeldItemModule extends AssistModule {
         public HeldItemModule() {
-            super("Held Item", "Name, count and durability", Category.ITEMS, false);
+            super("Held Item", "Name, count and durability", Category.PVP, false);
         }
 
         @Override

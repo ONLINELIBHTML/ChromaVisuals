@@ -47,6 +47,11 @@ public class PlayerBarsModule extends Module {
     private final BooleanSetting includeMobs = register(new BooleanSetting(
             "Include Mobs", "Also show bars over mobs", false));
 
+    private final NumberSetting heartSize = register(new NumberSetting(
+            "Heart Size", "Size of the hearts row", 0.5f, 3f, 0.1f, 1.3f, "x"));
+    private final NumberSetting textSize = register(new NumberSetting(
+            "Text Size", "Size of the name and health number", 0.5f, 3f, 0.1f, 1f, "x"));
+
     public PlayerBarsModule() {
         super("Player Bars", "Health bars above players",
                 Category.HUD, false);
@@ -152,7 +157,7 @@ public class PlayerBarsModule extends Module {
 
         int heartsH = 0;
         if (this.style.index() != 0) {
-            float hs = barW >= 50 ? 1f : 0.75f;
+            float hs = (barW >= 50 ? 1f : 0.75f) * this.heartSize.get();
             int hw = Math.round(net.developer.chromavisuals.client.HeartRow.width(max, absorption) * hs);
             heartsH = Math.round(10 * hs);
             int hy = this.style.index() == 2 ? y - heartsH - 1 : y - 2;
@@ -160,8 +165,15 @@ public class PlayerBarsModule extends Module {
         }
 
         if (!text.isEmpty()) {
-            int ty = this.style.index() == 2 ? y - 11 - heartsH - 1 : this.style.index() == 1 ? y - 13 : y - 11;
-            ModFont.draw(g, font, text, cx - ModFont.width(font, text) / 2, ty, 0xFFFFFFFF, true);
+            float ts = this.textSize.get();
+            int th = Math.round(10 * ts);
+            int ty = this.style.index() == 2 ? y - th - 1 - heartsH - 1 : this.style.index() == 1 ? y - th - 3 : y - th - 1;
+            var pose = g.pose();
+            pose.pushMatrix();
+            pose.translate(cx, ty);
+            pose.scale(ts, ts);
+            ModFont.draw(g, font, text, -ModFont.width(font, text) / 2, 0, 0xFFFFFFFF, true);
+            pose.popMatrix();
         }
 
         if (this.style.index() == 1) {
