@@ -35,6 +35,10 @@ public class CustomSwordsModule extends Module {
             "Palette", "Colors of the blade. Material keeps the usual tier colors", SwordArt.PALETTES, 1));
     private final BooleanSetting tierGuard = register(new BooleanSetting(
             "Tier Color Pommel", "Paint the pommel in the tier color so you can still tell iron from netherite", true));
+    private final ModeSetting resolution = register(new ModeSetting(
+            "Resolution", "Texture size. 64 and 128 are smoother, 32 is closest to vanilla pixels", new String[]{"32x", "64x", "128x"}, 0));
+    private final BooleanSetting ribbon = register(new BooleanSetting(
+            "Katana Ribbon", "Colored ribbon wrapped around the katana blade near the guard", true));
     private final BooleanSetting outline = register(new BooleanSetting(
             "Outline", "Thin dark outline around the sword, easier to see on bright backgrounds", true));
 
@@ -92,7 +96,7 @@ public class CustomSwordsModule extends Module {
     }
 
     private String key() {
-        return this.style.index() + ":" + this.palette.index() + ":" + this.tierGuard.get() + ":" + this.outline.get();
+        return this.style.index() + ":" + this.palette.index() + ":" + this.tierGuard.get() + ":" + this.outline.get() + ":" + this.ribbon.get() + ":" + this.resolution.index();
     }
 
     private void apply(Minecraft mc, String key) {
@@ -126,18 +130,18 @@ public class CustomSwordsModule extends Module {
                         + "    \"min_format\": 84,\n    \"max_format\": 999\n  }\n}\n", StandardCharsets.UTF_8);
         int st = Math.max(0, Math.min(SwordArt.STYLES.length - 1, this.style.index()));
         int pal = Math.max(0, Math.min(SwordArt.PALETTES.length - 1, this.palette.index()));
+        int res = 32 << Math.max(0, Math.min(2, this.resolution.index()));
         for (int m = 0; m < SwordArt.MATERIALS.length; m++) {
-            int[] px = SwordArt.render(st, pal, m, this.tierGuard.get(), this.outline.get());
-            writePng(px, tex.resolve(SwordArt.MATERIALS[m] + "_sword.png"));
+            int[] px = SwordArt.render(st, pal, m, this.tierGuard.get(), this.outline.get(), this.ribbon.get(), res);
+            writePng(px, res, tex.resolve(SwordArt.MATERIALS[m] + "_sword.png"));
             if (m == 4) {
-                writePng(px, dir.resolve("pack.png"));
+                writePng(px, res, dir.resolve("pack.png"));
             }
         }
         Files.writeString(dir.resolve("chromavisuals.txt"), key, StandardCharsets.UTF_8);
     }
 
-    private static void writePng(int[] argb, Path file) throws IOException {
-        int n = SwordArt.SIZE;
+    private static void writePng(int[] argb, int n, Path file) throws IOException {
         try (NativeImage img = new NativeImage(n, n, true)) {
             for (int y = 0; y < n; y++) {
                 for (int x = 0; x < n; x++) {

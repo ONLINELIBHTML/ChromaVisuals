@@ -19,7 +19,7 @@ and an optimization mode for low-end PCs.
   Compass with waypoints, Waypoints with beams.
 - **Combat (your own stats only)** — Hit Marker, Combo Counter, Reach Display, Totem Counter,
   Kill Effects (soul burst, hearts, confetti, lightning…), Mob Health Bars for mobs you can see, Combat Timer,
-  Enemy Armor (armor and held items with durability above players), Fake Player (a client-only training dummy with armor, totems and knockback), Custom Swords (32x32 PvP-style classic, katana, excalibur, short and crystal swords in several color sets).
+  Enemy Armor (armor and held items with durability above players), Fake Player (a client-only training dummy with armor, totems and knockback), Custom Swords (PvP-style classic, katana, excalibur, short, crystal, reaver and fang swords in 32x/64x/128x and several color sets).
 - **Quality of life** — Chat Tweaks (timestamps, merged repeats), Better Tooltips (durability, food,
   repair cost), Item Labels over dropped items, Weather Changer (client-side), Overlay Tweaks
   (lower fire, clear water, no pumpkin blur, smaller totem animation), Third Person Camera distance, Session Stats,

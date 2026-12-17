@@ -9,7 +9,7 @@ package net.developer.chromavisuals.module.visuals;
 public final class SwordArt {
 
     public static final int SIZE = 32;
-    public static final String[] STYLES = {"Classic", "Katana", "Excalibur", "Short", "Crystal"};
+    public static final String[] STYLES = {"Classic", "Katana", "Excalibur", "Short", "Crystal", "Reaver", "Fang"};
     public static final String[] PALETTES = {"Material", "Black & Gold", "Neon", "Sunset", "Ice", "Blood", "Emerald", "Galaxy"};
     public static final String[] MATERIALS = {"wooden", "stone", "iron", "golden", "diamond", "netherite", "copper"};
 
@@ -28,7 +28,7 @@ public final class SwordArt {
             {0x3a1a8a, 0xb04cff, 0x9090c0, 0x1a1430, 0x80f0ff, -1},
     };
 
-    private static final int EMPTY = 0, BLADE = 1, GUARD = 2, GRIP = 3, POMMEL = 4, GEM = 5;
+    private static final int EMPTY = 0, BLADE = 1, GUARD = 2, GRIP = 3, POMMEL = 4, GEM = 5, LIGHT = 6;
     private static final double SX = 1.5, SY = 30.5;
     private static final double SQ = Math.sqrt(0.5);
 
@@ -37,6 +37,15 @@ public final class SwordArt {
 
     /** Результат: ARGB-пиксели построчно. */
     public static int[] render(int style, int palette, int mat, boolean tierPommel, boolean outline) {
+        return render(style, palette, mat, tierPommel, outline, true);
+    }
+
+    public static int[] render(int style, int palette, int mat, boolean tierPommel, boolean outline, boolean ribbon) {
+        return render(style, palette, mat, tierPommel, outline, ribbon, SIZE);
+    }
+
+    /** n - сторона текстуры (16, 32, 64...). Формы заданы в сетке 32x32 и просто пересчитываются. */
+    public static int[] render(int style, int palette, int mat, boolean tierPommel, boolean outline, boolean ribbon, int n) {
         int[] p = PAL[palette];
         int b0, b1, guard, grip, gem, edge;
         if (p == null) {
@@ -54,17 +63,30 @@ public final class SwordArt {
             edge = p[5];
         }
         int pommel = p != null && tierPommel ? MAT_BASE[mat] : guard;
+        if (style == 5 || style == 6) {
+            // тёмный клинок с цветной кромкой: цвет палитры уходит в кромку, гарду и навершие
+            int accent = edge >= 0 ? edge : p == null ? MAT_BASE[mat] : (palette == 5 ? b1 : mix(b0, b1, 0.6));
+            if (p == null && (mat == 5 || mat == 1)) {
+                accent = mat == 5 ? 0xb04050 : 0xb8b8c0;
+            }
+            edge = accent;
+            guard = accent;
+            pommel = p != null && tierPommel ? MAT_BASE[mat] : accent;
+            b0 = 0x2c2b31;
+            b1 = 0x3c3b42;
+            grip = 0x1c1b20;
+        }
 
-        int[] out = new int[SIZE * SIZE];
-        int[][] ramps = new int[SIZE * SIZE][];
+        int[] out = new int[n * n];
+        int[][] ramps = new int[n * n][];
         double[] res = new double[3];
-        for (int y = 0; y < SIZE; y++) {
-            for (int x = 0; x < SIZE; x++) {
-                double dx = x + 0.5 - SX;
-                double dy = y + 0.5 - SY;
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                double dx = (x + 0.5) * 32.0 / n - SX;
+                double dy = (y + 0.5) * 32.0 / n - SY;
                 double u = (dx - dy) * SQ;
                 double v = (dx + dy) * SQ;
-                int part = shape(style, u, v, res);
+                int part = shape(style, u, v, res, ribbon);
                 if (part == EMPTY) {
                     continue;
                 }
@@ -72,7 +94,11 @@ public final class SwordArt {
                 int extra = (int) res[1];
                 double t = clamp01((u - 12) / 28);
                 int[] r;
-                if (part == BLADE && extra == 2 && edge >= 0) {
+                if (part == LIGHT) {
+                    r = ramp(0xece8de);
+                } else if (part == BLADE && extra == 3) {
+                    r = ramp(edge >= 0 ? edge : 0xe4ecf2);
+                } else if (part == BLADE && extra == 2 && edge >= 0) {
                     r = ramp(edge);
                 } else if (part == BLADE) {
                     r = ramp(mix(b0, b1, t));
@@ -85,23 +111,23 @@ public final class SwordArt {
                 } else {
                     r = ramp(extra == 0 ? gem : mix(b0, b1, t));
                 }
-                ramps[y * SIZE + x] = r;
-                out[y * SIZE + x] = 0xFF000000 | pick(r, s);
+                ramps[y * n + x] = r;
+                out[y * n + x] = 0xFF000000 | pick(r, s);
             }
         }
         if (outline) {
             int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-            for (int y = 0; y < SIZE; y++) {
-                for (int x = 0; x < SIZE; x++) {
-                    if (ramps[y * SIZE + x] != null) {
+            for (int y = 0; y < n; y++) {
+                for (int x = 0; x < n; x++) {
+                    if (ramps[y * n + x] != null) {
                         continue;
                     }
                     for (int[] d : dirs) {
                         int nx = x + d[0];
                         int ny = y + d[1];
-                        if (nx >= 0 && ny >= 0 && nx < SIZE && ny < SIZE && ramps[ny * SIZE + nx] != null) {
+                        if (nx >= 0 && ny >= 0 && nx < n && ny < n && ramps[ny * n + nx] != null) {
                             // обводка тёмным оттенком соседней детали, а не чистым чёрным
-                            out[y * SIZE + x] = 0xFF000000 | mix(ramps[ny * SIZE + nx][0], 0x080410, 0.55);
+                            out[y * n + x] = 0xFF000000 | mix(ramps[ny * n + nx][0], 0x080410, 0.55);
                             break;
                         }
                     }
@@ -112,37 +138,49 @@ public final class SwordArt {
     }
 
     /** res[0] = тон 0..1, res[1] = 0 обычный пиксель, 1 камень цвета клинка, 2 кромка. */
-    private static int shape(int style, double u, double v, double[] res) {
+    private static int shape(int style, double u, double v, double[] res, boolean ribbon) {
         res[1] = 0;
         switch (style) {
-            case 1 -> { // Katana
-                double c = -3.6 * Math.pow(Math.max(0, u - 12) / 28, 2);
-                double vv = v - c;
-                if (Math.abs(u - 1.6) <= 1.4 && Math.abs(v) <= 1.4) {
-                    return set(res, POMMEL, 0.5 - 0.2 * v);
+            case 1 -> { // Katana: длинная, тонкая, обух цветной, лезвие светлое
+                if (u >= -0.4 && u <= 1.9 && Math.abs(v) <= 1.75) {
+                    return set(res, LIGHT, 0.55 - 0.15 * v);
                 }
-                if (u >= 2.8 && u <= 11 && Math.abs(v) <= 1.3) {
-                    boolean d1 = mod(u + v, 2.8) < 1.4;
-                    boolean d2 = mod(u - v, 2.8) < 1.4;
-                    return set(res, GRIP, (d1 != d2 ? 0.75 : 0.3) - 0.08 * v);
+                if (u > 1.9 && u <= 11.8 && Math.abs(v) <= 1.6) {
+                    // обмотка рукояти: светлые ромбы в просветах шнура
+                    double k = mod(u - 1.9, 2.8);
+                    if (Math.abs(k - 1.4) + Math.abs(v) * 0.9 < 1.05) {
+                        return set(res, LIGHT, 0.6 - 0.1 * v);
+                    }
+                    return set(res, GRIP, (Math.abs(v) > 1.05 ? 0.3 : 0.55) - 0.1 * v);
                 }
-                if (u >= 11 && u <= 12.8 && sq(Math.abs(v) / 3.4) + sq((u - 11.9) / 1.2) <= 1) {
-                    return set(res, GUARD, 0.6 - 0.15 * v);
+                if (u > 11.8 && u <= 13.8 && Math.abs(v) <= 3.9) {
+                    return set(res, GUARD, 0.62 - 0.08 * v);
                 }
-                if (u > 12.8 && u <= 40) {
-                    double w = 1.75;
-                    double top = u < 36 ? w : w - (u - 36);
-                    double bot = u < 38.5 ? -w : -w + (u - 38.5) * 1.6;
-                    if (vv >= bot && vv <= top) {
-                        if (vv < bot + 0.8) {
-                            res[1] = 2;
-                            return set(res, BLADE, 0.95);
+                if (u > 13.8 && u <= 14.8 && Math.abs(v) <= 1.4) {
+                    return set(res, POMMEL, 0.7 - 0.2 * v);
+                }
+                if (u > 14.6 && u <= 41.5) {
+                    double t = (u - 14.6) / 27;
+                    double vv = v + 1.1 * t * t;
+                    double w = 1.3;
+                    double top = w;
+                    double bot = u < 38.5 ? -w : -w + (u - 38.5) * 0.9;
+                    if (u > 40.2) {
+                        top = w - (u - 40.2) * 1.6;
+                    }
+                    boolean inBlade = vv >= bot && vv <= top;
+                    if (ribbon && u < 29 && Math.abs(vv) <= 1.95) {
+                        double ph = mod(u + vv * 1.2, 4.0);
+                        if (ph < 1.15 && (inBlade || Math.abs(vv) > 1.3)) {
+                            return set(res, GEM, ph < 0.6 ? 0.72 : 0.45);
                         }
-                        double s = 0.5 - 0.15 * vv;
-                        if (vv < -0.1 && Math.sin(u * 1.3) * 0.4 + 0.15 > vv) {
-                            s = 0.82; // линия закалки
+                    }
+                    if (inBlade) {
+                        if (vv < -0.05) {
+                            res[1] = 3;
+                            return set(res, BLADE, vv < bot + 0.6 ? 0.85 : 0.68);
                         }
-                        return set(res, BLADE, s + 0.08 * (u - 12) / 28);
+                        return set(res, BLADE, 0.5 + 0.1 * t - 0.08 * vv);
                     }
                 }
             }
@@ -225,6 +263,59 @@ public final class SwordArt {
                         }
                         res[1] = 1;
                         return set(res, GEM, s + 0.1 * (u - 12) / 28);
+                    }
+                }
+            }
+            case 5 -> { // Reaver: широкий тёмный клинок, кромка с одной стороны, загнутая гарда
+                if (Math.abs(u - 2.0) + Math.abs(v) <= 2.2) {
+                    return set(res, POMMEL, 0.6 - 0.25 * v);
+                }
+                if (u > 3.6 && u <= 10 && Math.abs(v) <= 1.2) {
+                    return set(res, GRIP, ((int) Math.floor(u * 0.8) % 2 == 0 ? 0.25 : 0.55) - 0.05 * v);
+                }
+                if (u > 10 && u <= 12.4 && Math.abs(v) <= 4.6) {
+                    return set(res, GUARD, 0.62 - 0.1 * v - 0.1 * (u - 11));
+                }
+                if (u > 12.4 && u <= 16 && v >= -4.6 && v <= -3.1 + (u - 12.4) * 0.15) {
+                    return set(res, GUARD, 0.75 - 0.1 * (u - 12.4));
+                }
+                if (u > 12.4 && u <= 39.5) {
+                    double t = Math.min(1, (u - 12.4) / 23);
+                    double we = 1.3 + 3.2 * Math.pow(t, 1.4);
+                    double wb = u < 35.5 ? 1.3 : 1.3 - (u - 35.5) * 1.6;
+                    if (v >= -we && v <= wb) {
+                        if (v < -we + 0.95) {
+                            res[1] = 2;
+                            return set(res, BLADE, v < -we + 0.45 ? 0.9 : 0.68);
+                        }
+                        double k = (v + we) / (we + wb);
+                        int dither = (int) Math.floor(u + v) & 1;
+                        return set(res, BLADE, 0.18 + 0.45 * k + (dither == 0 ? 0.07 : -0.03));
+                    }
+                }
+            }
+            case 6 -> { // Fang: прямой тёмный клинок, цветные кромки с двух сторон
+                if (Math.abs(u - 2.0) + Math.abs(v) <= 2.2) {
+                    return set(res, POMMEL, 0.6 - 0.25 * v);
+                }
+                if (u > 3.6 && u <= 10 && Math.abs(v) <= 1.2) {
+                    return set(res, GRIP, ((int) Math.floor(u * 0.8) % 2 == 0 ? 0.25 : 0.55) - 0.05 * v);
+                }
+                if (u > 10 && u <= 12.4) {
+                    double half = 5.2 - 0.8 * Math.abs(u - 11.2);
+                    if (Math.abs(v) <= half) {
+                        return set(res, GUARD, 0.62 - 0.1 * v);
+                    }
+                }
+                if (u > 12.4 && u <= 40.5) {
+                    double w = u < 33 ? 2.6 : 2.6 * (40.5 - u) / 7.5;
+                    if (Math.abs(v) <= w) {
+                        if (Math.abs(v) > w - 0.85) {
+                            res[1] = 2;
+                            return set(res, BLADE, v < 0 ? 0.88 : 0.62);
+                        }
+                        int dither = (int) Math.floor(u + v) & 1;
+                        return set(res, BLADE, 0.42 - 0.12 * v + (dither == 0 ? 0.06 : -0.04));
                     }
                 }
             }

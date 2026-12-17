@@ -942,5 +942,7 @@
   "The dummy turns its head toward you": "Манекен поворачивается к вам",
   "Come back with full health a moment after dying": "После смерти манекен возвращается с полным здоровьем",
   "Hit, crit and totem sounds": "Звуки ударов, критов и тотема",
-  "Paint the pommel in the tier color so you can still tell iron from netherite": "Красить навершие в цвет материала, чтобы отличать железо от незерита"
+  "Paint the pommel in the tier color so you can still tell iron from netherite": "Красить навершие в цвет материала, чтобы отличать железо от незерита",
+  "Texture size. 64 and 128 are smoother, 32 is closest to vanilla pixels": "Размер текстуры. 64 и 128 глаже, 32 ближе всего к ванильным пикселям",
+  "Colored ribbon wrapped around the katana blade near the guard": "Цветная лента, обвитая вокруг клинка катаны у гарды"
 }
