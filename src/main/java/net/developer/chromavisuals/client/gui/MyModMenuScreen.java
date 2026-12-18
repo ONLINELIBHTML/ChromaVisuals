@@ -102,7 +102,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             this.languageButton.setLabel(languageLabel());
             this.rebuildContent();
         });
-        this.languageButton.tooltip("Language of feature descriptions: EN / RU (the menu itself stays in English)");
+        this.languageButton.tooltip("Interface language: EN / RU (feature names stay in English)");
         this.addFixed(this.languageButton, langX, top, langW, closeSize);
 
         int searchW = Math.max(80, Math.min(190, (langX - 8 - this.winX) / 3));
@@ -569,6 +569,11 @@ public class MyModMenuScreen extends MenuScreenBase {
         // вид всех панелей HUD сразу
         Box look = new Box("HUD panels look", 0, leftY, colW);
         int lw = look.inner();
+        look.add(new Widgets.ModeRow("Preset", UiTheme.HUD_PRESETS, () -> ModConfig.hudPreset, v -> {
+            UiTheme.applyHudPreset(v);
+            this.rebuildWidgets();
+        }, lw).tooltip("Ready looks for all HUD panels: Pure Black, Frost White (light glass), Rainbow (colors flow), "
+                + "Clear (almost no background). You can fine tune everything below after picking one"));
         look.add(new Widgets.SliderRow("Panel opacity", 0.1f, 1.0f, 0.05f, "",
                 () -> ModConfig.hudOpacity, v -> ModConfig.hudOpacity = v, lw)
                 .tooltip("How see-through the background of all HUD panels is"));
@@ -601,6 +606,32 @@ public class MyModMenuScreen extends MenuScreenBase {
         });
         accent.add(new Widgets.ColorRow("Menu color", color, false, accent.inner()));
         rightY = accent.close() + gap;
+
+        // Готовые темы окна меню и свои цвета
+        Box theme = new Box("Menu theme", rightX, rightY, colW);
+        int tw = theme.inner();
+        theme.add(new Widgets.ModeRow("Theme", UiTheme.THEMES, () -> ModConfig.menuTheme, v -> {
+            ModConfig.menuTheme = v;
+            this.rebuildWidgets();
+        }, tw).tooltip("Default: dark glass. Pure Black, Pure White, Midnight: ready themes. Rainbow: the accent color "
+                + "flows through all colors (HUD too, if it matches the menu). Custom: pick the background and text colors yourself"));
+        if (ModConfig.menuTheme == 5) {
+            net.developer.chromavisuals.api.module.ColorSetting bg = new net.developer.chromavisuals.api.module.ColorSetting(
+                    "Background", "", ModConfig.menuBgR, ModConfig.menuBgG, ModConfig.menuBgB, 255, c -> {
+                ModConfig.menuBgR = c.rawR();
+                ModConfig.menuBgG = c.rawG();
+                ModConfig.menuBgB = c.rawB();
+            });
+            theme.add(new Widgets.ColorRow("Background", bg, false, tw));
+            net.developer.chromavisuals.api.module.ColorSetting fg = new net.developer.chromavisuals.api.module.ColorSetting(
+                    "Text", "", ModConfig.menuTextR, ModConfig.menuTextG, ModConfig.menuTextB, 255, c -> {
+                ModConfig.menuTextR = c.rawR();
+                ModConfig.menuTextG = c.rawG();
+                ModConfig.menuTextB = c.rawB();
+            });
+            theme.add(new Widgets.ColorRow("Text", fg, false, tw));
+        }
+        rightY = theme.close() + gap;
 
         Box menu = new Box("Menu interface", rightX, cols == 2 ? rightY : rightY, colW);
         int mw = menu.inner();
@@ -655,6 +686,15 @@ public class MyModMenuScreen extends MenuScreenBase {
                     () -> this.minecraft.setScreen(new SwordPickerScreen(this, swords)))
                     .size(colW - 16, 24)
                     .tooltip("Pick the shape and colors by looking at them, also separately for diamond and netherite");
+            rows.add(0, open);
+            total += open.h + 2;
+        }
+
+        if (module instanceof net.developer.chromavisuals.module.qol.ModBrowserModule) {
+            UiElement open = new Widgets.Button("Open mod browser", Widgets.Button.PRIMARY,
+                    () -> this.minecraft.setScreen(new ModBrowserScreen(this)))
+                    .size(colW - 16, 24)
+                    .tooltip("Search Modrinth and install mods for this game version. Restart the game after installing");
             rows.add(0, open);
             total += open.h + 2;
         }
@@ -752,7 +792,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         int infoY = this.winY + this.winH - STATUS_H - 30 - 3 * 11 - 6;
         UiTheme.textFit(g, font, "User: " + user, this.winX + 12, infoY, this.sideW - 20, UiTheme.TEXT_FAINT);
         UiTheme.textFit(g, font, "Version: " + VERSION, this.winX + 12, infoY + 11, this.sideW - 20, UiTheme.TEXT_FAINT);
-        UiTheme.textFit(g, font, "Enabled: " + ModuleManager.enabled().size() + " features", this.winX + 12, infoY + 22,
+        UiTheme.textFit(g, font, net.developer.chromavisuals.Translations.ui("Enabled") + ": " + ModuleManager.enabled().size() + " " + net.developer.chromavisuals.Translations.ui("features"), this.winX + 12, infoY + 22,
                 this.sideW - 20, UiTheme.TEXT_FAINT);
 
         // строка состояния
@@ -765,9 +805,9 @@ public class MyModMenuScreen extends MenuScreenBase {
                 ping = info.getLatency() + "ms";
             }
         }
-        String where = this.searching() ? "Search" : this.openModule != null ? this.openModule.name() : this.currentTab().displayName();
-        String status = "Status: Ready  \u2022  FPS: " + mc.getFps() + "  \u2022  Ping: " + ping
-                + "  \u2022  Enabled: " + ModuleManager.enabled().size() + "  \u2022  Page: " + where;
+        String where = this.searching() ? net.developer.chromavisuals.Translations.ui("Search") : this.openModule != null ? this.openModule.name() : net.developer.chromavisuals.Translations.ui(this.currentTab().displayName());
+        String status = net.developer.chromavisuals.Translations.ui("Status") + ": " + net.developer.chromavisuals.Translations.ui("Ready") + "  \u2022  FPS: " + mc.getFps() + "  \u2022  " + net.developer.chromavisuals.Translations.ui("Ping") + ": " + ping
+                + "  \u2022  " + net.developer.chromavisuals.Translations.ui("Enabled") + ": " + ModuleManager.enabled().size() + "  \u2022  " + net.developer.chromavisuals.Translations.ui("Page") + ": " + where;
         UiTheme.textFit(g, font, status, this.winX + 12, sy + (STATUS_H - font.lineHeight) / 2 + 1, this.winW - 24, UiTheme.TEXT_FAINT);
     }
 
@@ -839,7 +879,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             UiTheme.rrect(g, this.x + 8, this.y + this.h / 2 - 2, 4, 4, 2, dot);
             int iconColor = selected ? UiTheme.accentLight() : color;
             Widgets.drawCategoryIcon(g, category, this.x + 24, this.y + this.h / 2, iconColor);
-            UiTheme.textFit(g, font, category.displayName(), this.x + 36, ty, this.w - 40 - badgeW, color);
+            UiTheme.textFit(g, font, net.developer.chromavisuals.Translations.ui(category.displayName()), this.x + 36, ty, this.w - 40 - badgeW, color);
         }
 
         @Override

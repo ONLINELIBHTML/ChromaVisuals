@@ -25,7 +25,7 @@ public final class AuraModule extends Module {
     private final BooleanSetting rainbow = register(new BooleanSetting("Rainbow", "Cycle Color Dust through the rainbow", false));
     private final NumberSetting radius = register(new NumberSetting("Radius", "Size of the aura", 0.3f, 2.0f, 0.1f, 0.8f, " b"));
     private final NumberSetting speed = register(new NumberSetting("Speed", "Rotation speed", 0.2f, 3.0f, 0.1f, 1.0f, "x"));
-    private final BooleanSetting firstPerson = register(new BooleanSetting("In First Person", "Also show it in first person view", false));
+    private final BooleanSetting firstPerson = register(new BooleanSetting("In First Person", "Also show it in first person view (for a glow at your feet, try Ground Aura)", true));
 
     private float angle;
 

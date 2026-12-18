@@ -41,6 +41,8 @@ public final class HudPanels {
         final List<Integer> colors = new ArrayList<>();
         final List<String> shownLines = new ArrayList<>();
         final List<Integer> shownColors = new ArrayList<>();
+        final List<AssistModule> owners = new ArrayList<>();
+        final List<AssistModule> shownOwners = new ArrayList<>();
         int width;
         int height;
         boolean active;
@@ -130,6 +132,66 @@ public final class HudPanels {
         return list;
     }
 
+    /** true, если это общая панель группы (а не панель одной функции). */
+    public static boolean isGroup(HudDraggable element) {
+        return element instanceof Panel panel && panel.id.startsWith("group:");
+    }
+
+    /** Номер группы панели (1-4) или 0 для отдельной панели. */
+    public static int groupOf(HudDraggable element) {
+        if (element instanceof Panel panel && panel.id.startsWith("group:")) {
+            try {
+                return Integer.parseInt(panel.id.substring(6));
+            } catch (NumberFormatException ignored) {
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+    /** Функция, чья строка находится под курсором (экранные координаты), или null. */
+    public static AssistModule ownerAt(HudDraggable element, int mouseX, int mouseY) {
+        if (!(element instanceof Panel panel) || panel.shownOwners.isEmpty()) {
+            return null;
+        }
+        if (!panel.id.startsWith("group:")) {
+            return panel.shownOwners.get(0);
+        }
+        int lineH = HudStyle.style() == HudStyle.GLASS ? LINE_H + 1 : LINE_H;
+        float local = (mouseY - panel.hudY()) / Math.max(0.1f, panel.hudScale()) - HudStyle.padY();
+        int index = (int) Math.floor(local / lineH);
+        index = Math.max(0, Math.min(panel.shownOwners.size() - 1, index));
+        return panel.shownOwners.get(index);
+    }
+
+    /** Экранный прямоугольник строки функции в панели: {y, h} или null. */
+    public static int[] lineBounds(HudDraggable element, AssistModule owner) {
+        if (!(element instanceof Panel panel)) {
+            return null;
+        }
+        int lineH = HudStyle.style() == HudStyle.GLASS ? LINE_H + 1 : LINE_H;
+        int first = panel.shownOwners.indexOf(owner);
+        int last = panel.shownOwners.lastIndexOf(owner);
+        if (first < 0) {
+            return null;
+        }
+        float scale = panel.hudScale();
+        int y = panel.hudY() + Math.round((HudStyle.padY() + first * lineH) * scale);
+        int h = Math.round((last - first + 1) * lineH * scale);
+        return new int[]{y, h};
+    }
+
+    /** Вынести функцию из группы в отдельную панель в указанной точке. */
+    public static void detach(AssistModule module, int x, int y) {
+        module.panel.setIndex(0);
+        HudLayout.set("module:" + module.name(), x, y);
+    }
+
+    /** Добавить функцию в группу. */
+    public static void attach(AssistModule module, int group) {
+        module.panel.setIndex(Math.max(1, Math.min(4, group)));
+    }
+
     /** Позиция конца id иконки в строке или -1, если иконки нет. */
     private static int iconEnd(String line) {
         return !line.isEmpty() && (line.charAt(0) == AssistModule.ICON || line.charAt(0) == AssistModule.ITEM)
@@ -149,6 +211,7 @@ public final class HudPanels {
         for (Panel panel : PANELS.values()) {
             panel.lines.clear();
             panel.colors.clear();
+            panel.owners.clear();
         }
 
         // Собираем строки включённых функций в их панели
@@ -173,6 +236,7 @@ public final class HudPanels {
             for (String line : scratch) {
                 panel.lines.add(line);
                 panel.colors.add(color);
+                panel.owners.add(assist);
             }
         }
 
@@ -191,6 +255,8 @@ public final class HudPanels {
                 panel.shownLines.addAll(panel.lines);
                 panel.shownColors.clear();
                 panel.shownColors.addAll(panel.colors);
+                panel.shownOwners.clear();
+                panel.shownOwners.addAll(panel.owners);
             }
 
             float appear = HudStyle.appear("panel:" + panel.id, panel.active);

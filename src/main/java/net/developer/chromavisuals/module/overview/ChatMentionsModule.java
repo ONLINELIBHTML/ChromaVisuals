@@ -6,10 +6,8 @@ import net.developer.chromavisuals.api.module.ColorSetting;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.TextSetting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.sounds.SoundEvents;
 
 import java.util.Locale;
 
@@ -26,8 +24,27 @@ public class ChatMentionsModule extends Module {
     private final ColorSetting friendColor = register(new ColorSetting("Friend Color", "Color of messages from friends", 110, 220, 140, 255));
     private final ColorSetting color = register(new ColorSetting("Color", "Color of highlighted messages", 255, 211, 74, 255));
     private final BooleanSetting sound = register(new BooleanSetting("Sound", "Play a sound when you are mentioned", true));
+    private final net.developer.chromavisuals.api.module.ModeSetting soundType = register(new net.developer.chromavisuals.api.module.ModeSetting(
+            "Sound Type", "Which game sound plays on a mention. Picking one plays it so you can hear it",
+            net.developer.chromavisuals.util.NotifySounds.NAMES, 0, i -> previewSound()));
+    private final net.developer.chromavisuals.api.module.NumberSetting volume = register(new net.developer.chromavisuals.api.module.NumberSetting(
+            "Volume", "Loudness of the mention sound", 10, 100, 5, 100, "%"));
+    private final net.developer.chromavisuals.api.module.NumberSetting pitch = register(new net.developer.chromavisuals.api.module.NumberSetting(
+            "Pitch", "Higher or lower sound", 50, 200, 5, 100, "%"));
+    private final BooleanSetting friendSound = register(new BooleanSetting("Friend Sound", "Also play the sound on every message from a friend", false));
 
     private long lastSound;
+
+    private static void previewSound() {
+        ChatMentionsModule m = INSTANCE;
+        if (m != null && m.volume != null && Minecraft.getInstance().player != null) {
+            m.playSound();
+        }
+    }
+
+    private void playSound() {
+        net.developer.chromavisuals.util.NotifySounds.play(this.soundType.index(), this.volume.get() / 100f, this.pitch.get() / 100f);
+    }
 
     public ChatMentionsModule() {
         super("Chat Mentions", "Highlights messages with your nick", Category.OVERVIEW, false);
@@ -51,22 +68,24 @@ public class ChatMentionsModule extends Module {
         }
         String sender = lower.substring(0, sep);
         String body = lower.substring(sep);
-        if (containsWord(sender, name.toLowerCase(Locale.ROOT))) {
+        String me = name.toLowerCase(Locale.ROOT);
+        if (containsWord(sender, me)) {
             return contents;
         }
-        if (anyWord(sender, m.friends.get())) {
-            TextColor fc = TextColor.fromRgb(m.friendColor.argb() & 0xFFFFFF);
-            return Component.literal("▍").withStyle(s -> s.withColor(fc)).append(contents.copy());
-        }
-        if (!m.mentioned(body, name.toLowerCase(Locale.ROOT))) {
+        boolean friend = anyWord(sender, m.friends.get());
+        boolean mention = m.mentioned(body, me);
+        if (!friend && !mention) {
             return contents;
         }
-        if (m.sound.get() && System.currentTimeMillis() - m.lastSound > 1000) {
+        if (m.sound.get() && (mention || m.friendSound.get()) && System.currentTimeMillis() - m.lastSound > 1000) {
             m.lastSound = System.currentTimeMillis();
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.6f));
+            m.playSound();
         }
-        TextColor tc = TextColor.fromRgb(m.color.argb() & 0xFFFFFF);
-        return Component.literal("▍").withStyle(s -> s.withColor(tc))
+        TextColor tc = TextColor.fromRgb((mention ? m.color.argb() : m.friendColor.argb()) & 0xFFFFFF);
+        if (!mention) {
+            return Component.literal("\u258d").withStyle(s -> s.withColor(tc)).append(contents.copy());
+        }
+        return Component.literal("\u258d").withStyle(s -> s.withColor(tc))
                 .append(contents.copy().withStyle(s -> s.withColor(tc)));
     }
 
@@ -77,8 +96,14 @@ public class ChatMentionsModule extends Module {
                 return end + 1;
             }
         }
-        int colon = text.indexOf(": ");
-        return colon > 0 && colon < 48 ? colon + 1 : -1;
+        int best = -1;
+        for (String sepStr : new String[]{": ", " \u00bb ", " > ", " | ", " -> ", " \u2192 "}) {
+            int i = text.indexOf(sepStr);
+            if (i > 0 && i < 48 && (best < 0 || i < best)) {
+                best = i + sepStr.length() - 1;
+            }
+        }
+        return best;
     }
 
     private boolean mentioned(String lower, String name) {

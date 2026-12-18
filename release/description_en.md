@@ -20,6 +20,8 @@ and an optimization mode for low-end PCs.
 - **Combat (your own stats only)** — Hit Marker, Combo Counter, Reach Display, Totem Counter,
   Kill Effects (soul burst, hearts, confetti, lightning…), Mob Health Bars for mobs you can see, Combat Timer,
   Enemy Armor (armor and held items with durability above players), Fake Player (a client-only training dummy with armor, totems and knockback), Custom Swords (PvP-style katanas, reaver, classic, excalibur and more in 32x/64x/128x, gold, ender, black, white and other colors, separate look for diamond and netherite).
+- **Looks** — Custom Hotbar (black, white, glass, rainbow, neon presets), Inventory Theme (color or your own picture as the inventory background), Ground Aura (glowing circles at your feet), China Hat (rainbow, hacker, galaxy and more), Hand Shader (shining or solid color held item), menu themes (Pure Black, Pure White, Midnight, Rainbow, Custom) and HUD presets, emoji panel in chat, scroll-to-zoom.
+- **Mod Browser** — find and install Fabric mods for your Minecraft version from Modrinth right in the game (at your own risk, restart needed).
 - **Quality of life** — Chat Tweaks (timestamps, merged repeats), Better Tooltips (durability, food,
   repair cost), Item Labels over dropped items, Weather Changer (client-side), Overlay Tweaks
   (lower fire, clear water, no pumpkin blur, smaller totem animation), Third Person Camera distance, Session Stats,
@@ -70,6 +72,7 @@ and an optimization mode for low-end PCs.
 The mod only connects to the internet for features you turn on:
 - **Chat Translator** — sends chat messages you translate to Google Translate;
 - **Lyrics** — looks up lyrics of the current track on lrclib.net;
+- **Mod Browser** — searches mods on api.modrinth.com and downloads the chosen files only from cdn.modrinth.com into your mods folder;
 - **Discord RPC** — your skin head picture is loaded by Discord from mc-heads.net;
 - **Music Player** — the Online tab searches and streams tracks from the open Audius catalog (api.audius.co);
 - **Video Recorder** — on Windows it can download FFmpeg (~90 MB) from the official BtbN builds on GitHub, falling back to the imageio-ffmpeg build on PyPI and its mirrors (Tsinghua, Aliyun, Tencent) or gyan.dev; every file is checked by SHA-256,

@@ -30,6 +30,13 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
     private final net.developer.chromavisuals.api.module.BooleanSetting seconds = register(new net.developer.chromavisuals.api.module.BooleanSetting(
             "Show Seconds", "Seconds left next to the bar", true));
 
+    private final net.developer.chromavisuals.api.module.ColorSetting barColor = register(new net.developer.chromavisuals.api.module.ColorSetting(
+            "Bar Color", "Color of the cooldown bar", 216, 180, 254, 255).hud());
+    private final net.developer.chromavisuals.api.module.ColorSetting readyColor = register(new net.developer.chromavisuals.api.module.ColorSetting(
+            "Ready Color", "Color of the bar and text when the item is ready", 61, 214, 140, 255));
+    private final net.developer.chromavisuals.api.module.ColorSetting textColor = register(new net.developer.chromavisuals.api.module.ColorSetting(
+            "Text Color", "Color of the seconds text", 241, 243, 250, 255));
+
     /** Предметы с перезарядкой, которые показываем даже когда она не идёт. */
     private static final net.minecraft.world.item.Item[] TRACKED = {
             net.minecraft.world.item.Items.ENDER_PEARL, net.minecraft.world.item.Items.WIND_CHARGE,
@@ -128,15 +135,15 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
             int barX = px + 23;
             int barW = w - 27 - (this.seconds.get() ? 24 : 0);
             if (!cooling) {
-                UiTheme.fill(g, barX, ry + 8, barX + barW, ry + 11, 0xFF3DD68C);
+                UiTheme.fill(g, barX, ry + 8, barX + barW, ry + 11, this.readyColor.argb());
                 if (this.seconds.get()) {
-                    net.developer.chromavisuals.client.ModFont.draw(g, mc.font, "ready", barX + barW + 3, ry + 5, 0xFF3DD68C, true);
+                    net.developer.chromavisuals.client.ModFont.draw(g, mc.font, net.developer.chromavisuals.Translations.ui("ready"), barX + barW + 3, ry + 5, this.readyColor.argb(), true);
                 }
                 continue;
             }
             float left = cooldowns.getCooldownPercent(s, partial);
             UiTheme.fill(g, barX, ry + 8, barX + barW, ry + 11, 0x60FFFFFF);
-            UiTheme.fill(g, barX, ry + 8, barX + Math.round(barW * left), ry + 11, UiTheme.hudAccent());
+            UiTheme.fill(g, barX, ry + 8, barX + Math.round(barW * left), ry + 11, this.barColor.argb());
             if (this.seconds.get()) {
                 long t0 = this.started.getOrDefault(ids.get(i), now);
                 float elapsed = (now - t0) / 1000f;
@@ -147,7 +154,7 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
                 } else {
                     text = "...";
                 }
-                net.developer.chromavisuals.client.ModFont.draw(g, mc.font, text, barX + barW + 3, ry + 5, 0xFFF1F3FA, true);
+                net.developer.chromavisuals.client.ModFont.draw(g, mc.font, text, barX + barW + 3, ry + 5, this.textColor.argb(), true);
             }
         }
     }

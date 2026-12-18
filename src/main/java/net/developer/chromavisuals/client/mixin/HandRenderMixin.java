@@ -29,7 +29,7 @@ public class HandRenderMixin {
         }
         pose.pushPose();
         CustomHandModule module = CustomHandModule.INSTANCE;
-        if (module != null && module.isEnabled()) {
+        if (module != null && module.isEnabled() && !holdsMap(player)) {
             module.transform(pose, hand, stack, player, partial);
         }
     }
@@ -38,7 +38,29 @@ public class HandRenderMixin {
     @ModifyVariable(method = "renderArmWithItem", at = @At("HEAD"), argsOnly = true, ordinal = 2, require = 0)
     private float chromavisuals$swing(float swing) {
         CustomHandModule module = CustomHandModule.INSTANCE;
-        return module != null && module.isEnabled() && module.replacesSwing() ? 0f : swing;
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        return module != null && module.isEnabled() && module.replacesSwing() && !holdsMap(player) ? 0f : swing;
+    }
+
+    /**
+     * Карту игра рисует сама вместе с обеими руками и своими поворотами. Наши сдвиги и
+     * взмахи её ломают (руки разъезжаются, карта крутится), поэтому с картой руку не трогаем.
+     */
+    private static boolean holdsMap(net.minecraft.world.entity.player.Player player) {
+        return player != null && (player.getMainHandItem().has(net.minecraft.core.component.DataComponents.MAP_ID)
+                || player.getOffhandItem().has(net.minecraft.core.component.DataComponents.MAP_ID));
+    }
+
+    /** No Cooldown Dip: предмет не опускается после удара (смена предмета анимируется как обычно). */
+    @ModifyVariable(method = "renderArmWithItem", at = @At("HEAD"), argsOnly = true, ordinal = 3, require = 0)
+    private float chromavisuals$equip(float equip) {
+        CustomHandModule module = CustomHandModule.INSTANCE;
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (module != null && module.isEnabled() && module.noCooldownDip() && player != null && player.getAttackStrengthScale(0f) < 1f
+                && !holdsMap(player)) {
+            return 0f;
+        }
+        return equip;
     }
 
     @Inject(method = "renderArmWithItem", at = @At("RETURN"), require = 0)

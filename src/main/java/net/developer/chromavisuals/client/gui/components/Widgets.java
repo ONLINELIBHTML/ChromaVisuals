@@ -831,9 +831,12 @@ public final class Widgets {
             UiTheme.text(g, font, hex, px + 7, this.y + 9, light ? 0xFF101218 : 0xFFFFFFFF);
 
             if (this.setting.isThemed()) {
-                UiTheme.text(g, font, "Synced with the menu color", this.x + 12, this.y + this.h - 24, UiTheme.accentLight());
-                UiTheme.text(g, font, "Turn it off in Settings → HUD to pick your own", this.x + 12, this.y + this.h - 13,
-                        UiTheme.TEXT_FAINT);
+                UiTheme.text(g, font, net.developer.chromavisuals.Translations.ui("Synced with the menu color"),
+                        this.x + 12, this.y + this.h - 30, UiTheme.TEXT_DIM);
+                String btn = net.developer.chromavisuals.Translations.ui("Click to pick your own color");
+                int bw = ModFont.width(font, btn) + 16;
+                UiTheme.rrect(g, this.x + 12, this.y + this.h - 19, bw, 14, 5, UiTheme.withAlpha(UiTheme.accent(), 0.35f + 0.4f * this.hoverAnim));
+                UiTheme.text(g, font, btn, this.x + 20, this.y + this.h - 16, UiTheme.TEXT);
                 return;
             }
 
@@ -874,7 +877,17 @@ public final class Widgets {
             if (button != 0) {
                 return false;
             }
-            if (this.setting.isThemed() || my < this.y + 22) {
+            if (this.setting.isThemed()) {
+                if (my >= this.y + 22) {
+                    // "Pick my own color": цвет перестаёт следовать за меню, появляется круг
+                    this.setting.makeCustom();
+                    if (net.minecraft.client.Minecraft.getInstance().screen instanceof net.developer.chromavisuals.client.gui.MenuScreenBase menu) {
+                        menu.requestRebuild();
+                    }
+                }
+                return true;
+            }
+            if (my < this.y + 22) {
                 return true;
             }
             if (ColorWheel.pick(mx, my, this.wheelX(), this.wheelY(), WHEEL, false) != null) {

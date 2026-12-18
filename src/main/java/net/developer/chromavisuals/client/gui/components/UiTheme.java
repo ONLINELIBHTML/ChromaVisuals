@@ -18,22 +18,87 @@ public final class UiTheme {
     /** Высота строки настроек (компактная). */
     public static final int ROW_H = 24;
 
-    public static final int WINDOW_BG = 0xD00B0D16;
-    public static final int WINDOW_BG_TOP = 0xEE151826;
-    public static final int PANEL = 0xFF141724;
-    public static final int CARD = 0xFF181B2B;
-    public static final int CARD_HOVER = 0xFF1F2336;
-    public static final int BORDER = 0x26FFFFFF;
-    public static final int BORDER_STRONG = 0x44FFFFFF;
-    public static final int TRACK = 0xFF262A3F;
+    public static int WINDOW_BG = 0xD00B0D16;
+    public static int WINDOW_BG_TOP = 0xEE151826;
+    public static int PANEL = 0xFF141724;
+    public static int CARD = 0xFF181B2B;
+    public static int CARD_HOVER = 0xFF1F2336;
+    public static int BORDER = 0x26FFFFFF;
+    public static int BORDER_STRONG = 0x44FFFFFF;
+    public static int TRACK = 0xFF262A3F;
 
-    public static final int TEXT = 0xFFF1F3FA;
-    public static final int TEXT_DIM = 0xFFA4A9C0;
-    public static final int TEXT_FAINT = 0xFF6B7088;
+    public static int TEXT = 0xFFF1F3FA;
+    public static int TEXT_DIM = 0xFFA4A9C0;
+    public static int TEXT_FAINT = 0xFF6B7088;
 
     public static final int DANGER = 0xFFE5484D;
     public static final int SUCCESS = 0xFF3DD68C;
     public static final int WARNING = 0xFFF5B83D;
+
+    /** Темы меню. Rainbow: стандартные цвета, но акцент переливается. */
+    public static final String[] THEMES = {"Default", "Pure Black", "Pure White", "Midnight", "Rainbow", "Custom"};
+
+    private static final int[] DEFAULTS = {0xD00B0D16, 0xEE151826, 0xFF141724, 0xFF181B2B, 0xFF1F2336, 0x26FFFFFF, 0x44FFFFFF,
+            0xFF262A3F, 0xFFF1F3FA, 0xFFA4A9C0, 0xFF6B7088};
+
+    private static void set(int[] c) {
+        WINDOW_BG = c[0];
+        WINDOW_BG_TOP = c[1];
+        PANEL = c[2];
+        CARD = c[3];
+        CARD_HOVER = c[4];
+        BORDER = c[5];
+        BORDER_STRONG = c[6];
+        TRACK = c[7];
+        TEXT = c[8];
+        TEXT_DIM = c[9];
+        TEXT_FAINT = c[10];
+    }
+
+    /** Цвета окна меню по выбранной теме (вызывается перед отрисовкой меню). */
+    public static void applyTheme() {
+        applyTheme(ModConfig.menuTheme);
+    }
+
+    /** Свой цвет акцента для отдельного окна (например, плеера) или 0. */
+    public static int accentOverride;
+    /** Тема Rainbow включена в текущем окне. */
+    private static boolean rainbowNow;
+
+    public static void applyTheme(int theme) {
+        rainbowNow = theme == 4;
+        switch (theme) {
+            case 1 -> set(new int[]{0xF0000000, 0xFF050505, 0xFF000000, 0xFF0A0A0A, 0xFF161616, 0x22FFFFFF, 0x40FFFFFF,
+                    0xFF1E1E1E, 0xFFF4F4F4, 0xFFA8A8A8, 0xFF6A6A6A});
+            case 2 -> set(new int[]{0xF2F3F4F8, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFF0F1F5, 0xFFE3E5ED, 0x24000000, 0x44000000,
+                    0xFFD3D6E0, 0xFF14161E, 0xFF4A4F63, 0xFF8A8FA3});
+            case 3 -> set(new int[]{0xD8070B1C, 0xEE0E1630, 0xFF0C1430, 0xFF111B3B, 0xFF18244B, 0x2690B0FF, 0x4490B0FF,
+                    0xFF1C2A55, 0xFFEAF0FF, 0xFF9AA8D0, 0xFF62709A});
+            case 5 -> {
+                int bg = argb(ModConfig.menuBgR, ModConfig.menuBgG, ModConfig.menuBgB);
+                int text = argb(ModConfig.menuTextR, ModConfig.menuTextG, ModConfig.menuTextB);
+                boolean light = (ModConfig.menuBgR * 299 + ModConfig.menuBgG * 587 + ModConfig.menuBgB * 114) / 1000 > 140;
+                int line = light ? 0x000000 : 0xFFFFFF;
+                set(new int[]{(0xEE << 24) | (bg & 0xFFFFFF), lerpColor(bg, text, 0.04f), bg, lerpColor(bg, text, 0.05f),
+                        lerpColor(bg, text, 0.10f), (0x26 << 24) | line, (0x44 << 24) | line, lerpColor(bg, text, 0.16f),
+                        text, lerpColor(text, bg, 0.35f), lerpColor(text, bg, 0.6f)});
+            }
+            default -> set(DEFAULTS);
+        }
+    }
+
+    /** Вернуть стандартные цвета (для HUD и остального, что рисуется вне меню). */
+    public static void resetTheme() {
+        set(DEFAULTS);
+        accentOverride = 0;
+        rainbowNow = false;
+    }
+
+    /** Цвет акцента с учётом темы Rainbow (оттенок плавно меняется). */
+    private static int rainbowAccent() {
+        float hue = (System.currentTimeMillis() % 6000L) / 6000f;
+        return 0xFF000000 | (java.awt.Color.HSBtoRGB(hue, 0.75f, 0.95f) & 0xFFFFFF);
+    }
 
     /** Множитель прозрачности для всей отрисовки (плавное появление окна). */
     public static float fade = 1.0f;
@@ -46,6 +111,12 @@ public final class UiTheme {
     }
 
     public static int accent() {
+        if (accentOverride != 0) {
+            return accentOverride;
+        }
+        if (rainbowNow || ModConfig.menuTheme == 4) {
+            return rainbowAccent();
+        }
         return argb(ModConfig.menuAccentR, ModConfig.menuAccentG, ModConfig.menuAccentB);
     }
 
@@ -56,7 +127,36 @@ public final class UiTheme {
 
     /** Акцент HUD: цвет меню, если включена синхронизация, иначе классический фиолетовый. */
     public static int hudAccent() {
+        if (ModConfig.hudRainbow) {
+            return rainbowAccent();
+        }
         return ModConfig.hudSyncAccent ? accent() : 0xFF7700EE;
+    }
+
+    public static final String[] HUD_PRESETS = {"Default", "Pure Black", "Frost White", "Rainbow", "Clear"};
+
+    /** Готовый вид HUD: выставляет сразу прозрачность, рамку, цвет панелей и т.д. */
+    public static void applyHudPreset(int preset) {
+        ModConfig.hudPreset = preset;
+        ModConfig.hudRainbow = preset == 3;
+        switch (preset) {
+            case 1 -> hudLook(0, 0, 0, 0.9f, false, false, false, false);
+            case 2 -> hudLook(235, 238, 245, 0.32f, true, true, false, true);
+            case 3 -> hudLook(8, 8, 14, 0.75f, true, true, true, true);
+            case 4 -> hudLook(0, 0, 0, 0.1f, false, false, false, false);
+            default -> hudLook(11, 12, 20, 1.0f, true, true, true, true);
+        }
+    }
+
+    private static void hudLook(int r, int g, int b, float opacity, boolean border, boolean shadow, boolean strip, boolean shine) {
+        ModConfig.hudPanelR = r;
+        ModConfig.hudPanelG = g;
+        ModConfig.hudPanelB = b;
+        ModConfig.hudOpacity = opacity;
+        ModConfig.hudBorder = border;
+        ModConfig.hudShadow = shadow;
+        ModConfig.hudAccentStrip = strip;
+        ModConfig.hudShine = shine;
     }
 
     /** Тёмный фон HUD-панелей с лёгким оттенком акцента. */
@@ -333,27 +433,32 @@ public final class UiTheme {
         g.pose().popMatrix();
     }
 
+    private static String tr(String s) {
+        return net.developer.chromavisuals.Translations.uiDraw(s);
+    }
+
     public static void text(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
-        ModFont.draw(g, font, s, x, y, f(color), false);
+        ModFont.draw(g, font, tr(s), x, y, f(color), false);
     }
 
     public static int widthBold(Font font, String s) {
-        return ModFont.widthBold(font, s);
+        return ModFont.widthBold(font, tr(s));
     }
 
     public static int width(Font font, String s) {
-        return ModFont.width(font, s);
+        return ModFont.width(font, tr(s));
     }
 
     public static void textBold(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
-        ModFont.drawBold(g, font, s, x, y, f(color), false);
+        ModFont.drawBold(g, font, tr(s), x, y, f(color), false);
     }
 
     public static void textShadow(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
-        ModFont.draw(g, font, s, x, y, f(color), true);
+        ModFont.draw(g, font, tr(s), x, y, f(color), true);
     }
 
     public static void textCentered(GuiGraphicsExtractor g, Font font, String s, int cx, int y, int color) {
+        s = tr(s);
         ModFont.draw(g, font, s, cx - ModFont.width(font, s) / 2, y, f(color), false);
     }
 
@@ -374,12 +479,13 @@ public final class UiTheme {
     }
 
     public static void textFit(GuiGraphicsExtractor g, Font font, String s, int x, int y, int maxW, int color) {
-        text(g, font, fit(font, s, maxW), x, y, color);
+        text(g, font, fit(font, tr(s), maxW), x, y, color);
     }
 
     /** Перенос по словам на maxLines строк; последняя строка обрезается с многоточием. */
     public static java.util.List<String> wrap(Font font, String text, int maxW, int maxLines) {
         java.util.List<String> lines = new java.util.ArrayList<>();
+        text = tr(text);
 
         if (text == null || text.isEmpty() || maxW <= 0 || maxLines <= 0) {
             return lines;

@@ -46,7 +46,14 @@
     "StreamerDebugMixin",
     "StreamerFontMixin",
     "StreamerSuggestionsMixin",
-    "HudScaleScrollMixin"
+    "HudScaleScrollMixin",
+    "FullbrightLightmapMixin",
+    "ZoomFovMixin",
+    "GuiHotbarMixin",
+    "ContainerBackgroundMixin",
+    "HandShaderMixin",
+    "ChatEmojiPickerMixin",
+    "ItemStackRenderStateAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

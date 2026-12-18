@@ -15,21 +15,38 @@ import net.minecraft.world.effect.MobEffects;
 public class FullbrightModule extends Module {
 
     public final ModeSetting mode = register(new ModeSetting(
-            "Mode", "Night vision (hidden, no icon) or real gamma",
+            "Mode", "Night Vision: clean white light without any effect on you. Gamma: real screen brightness",
             new String[]{"Night Vision", "Gamma"}, 0, i -> this.updateVisibility()));
     private final NumberSetting gammaBoost = register(new NumberSetting(
             "Gamma Boost", "Screen brightness in Gamma mode (0 means off)", 0, 100, 1, 100, "%"));
 
+    private final NumberSetting strength = register(new NumberSetting(
+            "Strength", "How bright dark places become in Night Vision mode", 10, 100, 5, 100, "%"));
+
+    private static FullbrightModule instance;
     private Double originalGamma;
 
     public FullbrightModule() {
         super("Fullbright", "See in the dark", Category.VISUALS, false);
+        instance = this;
         this.updateVisibility();
+    }
+
+    /** Сила белого ночного зрения для карты освещения или 0, если выключено. */
+    public static float lightmapStrength() {
+        FullbrightModule m = instance;
+        if (m == null || !m.isEnabled() || m.mode.index() != 0) {
+            return 0f;
+        }
+        return m.strength.get() / 100f;
     }
 
     private void updateVisibility() {
         if (this.gammaBoost != null) {
             this.gammaBoost.setVisible(this.mode.index() == 1);
+        }
+        if (this.strength != null) {
+            this.strength.setVisible(this.mode.index() == 0);
         }
     }
 
@@ -42,14 +59,8 @@ public class FullbrightModule extends Module {
         }
 
         if (this.mode.get().equals("Night Vision")) {
-            MobEffectInstance existing = mc.player.getEffect(MobEffects.NIGHT_VISION);
-
-            // Настоящее зелье (с иконкой) не перезаписываем - иначе оно "пропадёт" после выключения модуля.
-            if (existing == null || !existing.isVisible()) {
-                // Ночное зрение на 99:99 (фактически постоянно), без иконки эффекта и частиц.
-                mc.player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 99 * 60 * 20 + 99 * 20, 0, false, false, false));
-            }
-
+            // Свет подставляет FullbrightLightmapMixin; скрытый эффект от старых версий убираем
+            this.removeHiddenNightVision();
             this.restoreGamma();
         } else {
             // Реальная гамма: при переключении режима убираем наш скрытый эффект

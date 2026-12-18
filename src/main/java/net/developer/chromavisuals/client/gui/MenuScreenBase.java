@@ -86,6 +86,23 @@ public abstract class MenuScreenBase extends Screen {
         this.onClose();
     }
 
+    private boolean rebuildRequested;
+
+    /** Своя тема окна (индекс UiTheme.THEMES) или -1, чтобы взять тему меню. */
+    protected int themeOverride() {
+        return -1;
+    }
+
+    /** Свой цвет акцента окна (ARGB) или 0. */
+    protected int accentOverride() {
+        return 0;
+    }
+
+    /** Пересобрать виджеты в начале следующего кадра (из обработчика клика нельзя сразу). */
+    public void requestRebuild() {
+        this.rebuildRequested = true;
+    }
+
     @Override
     protected void init() {
         this.fixed.clear();
@@ -174,6 +191,7 @@ public abstract class MenuScreenBase extends Screen {
         // HUD поверх фона, чтобы включённые элементы было видно прямо из меню
         if (ModConfig.hudInMenu && this.minecraft != null) {
             g.nextStratum();
+            UiTheme.resetTheme();
             net.developer.chromavisuals.client.ChromaVisualsClient.drawHud(g, this.minecraft.getDeltaTracker());
         }
     }
@@ -186,6 +204,13 @@ public abstract class MenuScreenBase extends Screen {
         float dt = this.lastNanos == 0L ? 0.016f : Math.min(0.05f, (now - this.lastNanos) / 1_000_000_000f);
         this.lastNanos = now;
 
+        if (this.rebuildRequested) {
+            this.rebuildRequested = false;
+            this.rebuildWidgets();
+        }
+        int theme = this.themeOverride();
+        UiTheme.applyTheme(theme < 0 ? ModConfig.menuTheme : theme);
+        UiTheme.accentOverride = this.accentOverride();
         if (this.minecraft != null) {
             UiTheme.deviceScale = Math.max(1, Math.round(this.minecraft.getWindow().getGuiScale() * this.ui));
         }
@@ -217,7 +242,7 @@ public abstract class MenuScreenBase extends Screen {
             UiTheme.shadow(g, this.winX, this.winY, this.winW, this.winH, 10, 14, 110);
             // HUD рисуется под меню: делаем окно плотнее, чтобы надписи HUD не просвечивали сквозь него
             UiTheme.rrect(g, this.winX, this.winY, this.winW, this.winH, 10,
-                    ModConfig.hudInMenu ? 0xFF0B0D16 : UiTheme.WINDOW_BG);
+                    ModConfig.hudInMenu ? (UiTheme.WINDOW_BG | 0xFF000000) : UiTheme.WINDOW_BG);
             UiTheme.rrectBorder(g, this.winX, this.winY, this.winW, this.winH, 10, UiTheme.BORDER);
 
             // Тонкий акцентный блик по верхнему краю (внутри рамки, гаснет к углам)
@@ -251,6 +276,7 @@ public abstract class MenuScreenBase extends Screen {
             }
         } finally {
             UiTheme.fade = 1f;
+            UiTheme.resetTheme();
             g.pose().popMatrix();
         }
     }

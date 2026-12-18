@@ -45,6 +45,15 @@ public final class LegacyConfigIO {
         int menuBackgroundDim = ModConfig.menuBackgroundDim;
         float menuUiScale = ModConfig.menuUiScale;
         int menuSize = ModConfig.menuSize;
+        int menuTheme = ModConfig.menuTheme;
+        int hudPreset = ModConfig.hudPreset;
+        boolean hudRainbow = ModConfig.hudRainbow;
+        int menuBgR = ModConfig.menuBgR;
+        int menuBgG = ModConfig.menuBgG;
+        int menuBgB = ModConfig.menuBgB;
+        int menuTextR = ModConfig.menuTextR;
+        int menuTextG = ModConfig.menuTextG;
+        int menuTextB = ModConfig.menuTextB;
 
         boolean autoDeathWaypoint = ModConfig.autoDeathWaypoint;
     }
@@ -89,6 +98,15 @@ public final class LegacyConfigIO {
         ModConfig.menuBackgroundDim = data.menuBackgroundDim;
         ModConfig.menuUiScale = data.menuUiScale;
         ModConfig.menuSize = data.menuSize;
+        ModConfig.menuTheme = Math.max(0, Math.min(net.developer.chromavisuals.client.gui.components.UiTheme.THEMES.length - 1, data.menuTheme));
+        ModConfig.hudPreset = data.hudPreset;
+        ModConfig.hudRainbow = data.hudRainbow;
+        ModConfig.menuBgR = data.menuBgR;
+        ModConfig.menuBgG = data.menuBgG;
+        ModConfig.menuBgB = data.menuBgB;
+        ModConfig.menuTextR = data.menuTextR;
+        ModConfig.menuTextG = data.menuTextG;
+        ModConfig.menuTextB = data.menuTextB;
 
         ModConfig.autoDeathWaypoint = data.autoDeathWaypoint;
     }

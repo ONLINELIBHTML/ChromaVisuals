@@ -278,6 +278,12 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.CustomSwordsModule());
         ModuleManager.register(new net.developer.chromavisuals.module.pvp.EnemyArmorModule());
         ModuleManager.register(new net.developer.chromavisuals.module.pvp.FakePlayerModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.CustomHotbarModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.InventoryThemeModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.GroundAuraModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.ChinaHatModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.HandShaderModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.qol.ModBrowserModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.ItemLabelsModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.WeatherChangerModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.OverlayTweaksModule());

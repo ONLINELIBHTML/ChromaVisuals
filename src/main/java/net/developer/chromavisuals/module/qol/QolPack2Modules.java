@@ -55,10 +55,22 @@ public final class QolPack2Modules {
             EMOJI.put(":wave:", "(•◡•)/");
         }
 
+        private static ChatEmojisModule instance;
+        private final net.developer.chromavisuals.api.module.BooleanSetting picker = register(new net.developer.chromavisuals.api.module.BooleanSetting(
+                "Emoji Panel", "A smile button above the chat line opens a panel with ready emojis. Click one to insert it", true));
+        private final net.developer.chromavisuals.api.module.BooleanSetting codes = register(new net.developer.chromavisuals.api.module.BooleanSetting(
+                "Codes", "Also turn codes like :heart: into symbols when you send", true));
+
+        /** Показывать ли панель эмодзи в чате. */
+        public static boolean pickerEnabled() {
+            return instance != null && instance.isEnabled() && instance.picker.get();
+        }
+
         public ChatEmojisModule() {
-            super("Chat Emojis", ":heart: and other codes become symbols", Category.OVERVIEW, false);
+            super("Chat Emojis", "Emoji panel in chat and :heart: codes", Category.OVERVIEW, false);
+            instance = this;
             ClientSendMessageEvents.MODIFY_CHAT.register(message -> {
-                if (!this.isEnabled() || message.indexOf(':') < 0) {
+                if (!this.isEnabled() || !this.codes.get() || message.indexOf(':') < 0) {
                     return message;
                 }
                 String out = message;

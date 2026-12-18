@@ -38,6 +38,17 @@ public class ModConfig {
     public static int menuAccentB = 238;
 
     public static float menuAnimationSpeed = 1.0f;
+    /** Тема окна меню (UiTheme.THEMES) и цвета темы Custom. */
+    public static int menuTheme = 0;
+    /** Последний выбранный пресет HUD и переливающийся акцент HUD. */
+    public static int hudPreset = 0;
+    public static boolean hudRainbow = false;
+    public static int menuBgR = 20;
+    public static int menuBgG = 23;
+    public static int menuBgB = 36;
+    public static int menuTextR = 241;
+    public static int menuTextG = 243;
+    public static int menuTextB = 250;
     public static int menuBackgroundDim = 153;
     public static float menuUiScale = 1.0f;
     /** Размер меню: 0 - Compact, 1 - Normal, 2 - Large, 3 - Game (как масштаб интерфейса игры). */

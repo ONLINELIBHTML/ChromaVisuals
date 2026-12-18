@@ -172,6 +172,11 @@ public final class ExtraInfoModules {
         private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         private static final String[] NAMES = {"Head", "Chest", "Legs", "Feet"};
 
+        private final net.developer.chromavisuals.api.module.ModeSetting display = register(new net.developer.chromavisuals.api.module.ModeSetting(
+                "Display", "Icons (armor picture and percent), Text (Head: 90%) or both", new String[]{"Icons", "Text", "Icons + Text"}, 0));
+        private final net.developer.chromavisuals.api.module.ModeSetting value = register(new net.developer.chromavisuals.api.module.ModeSetting(
+                "Value", "Percent or durability points left", new String[]{"Percent", "Points", "Both"}, 0));
+
         public ArmorDurabilityModule() {
             super("Armor Durability", "Durability of each armor piece", Category.PVP, false);
         }
@@ -192,8 +197,18 @@ public final class ExtraInfoModules {
                 }
 
                 int max = stack.getMaxDamage();
-                int percent = max <= 0 ? 100 : Math.round(100f * (max - stack.getDamageValue()) / max);
-                out.add(NAMES[i] + ": " + percent + "%");
+                int left = max - stack.getDamageValue();
+                int percent = max <= 0 ? 100 : Math.round(100f * left / max);
+                String number = switch (this.value.index()) {
+                    case 1 -> String.valueOf(left);
+                    case 2 -> percent + "% (" + left + ")";
+                    default -> percent + "%";
+                };
+                switch (this.display.index()) {
+                    case 0 -> out.add(withItem(stack.getItem(), number));
+                    case 2 -> out.add(withItem(stack.getItem(), NAMES[i] + ": " + number));
+                    default -> out.add(NAMES[i] + ": " + number);
+                }
             }
         }
     }

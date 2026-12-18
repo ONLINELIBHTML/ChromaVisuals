@@ -14,6 +14,8 @@ public class ColorSetting extends Setting {
     private int r, g, b, a;
     private final Consumer<ColorSetting> listener;
     private boolean hud;
+    /** Пользователь сам выбрал цвет - акцент меню его больше не подменяет. */
+    private boolean custom;
 
     public ColorSetting(String name, String description, int r, int g, int b, int a) {
         this(name, description, r, g, b, a, null);
@@ -44,7 +46,7 @@ public class ColorSetting extends Setting {
 
     /** true, если сейчас цвет подменяется акцентом меню (редактировать его нет смысла). */
     public boolean isThemed() {
-        return this.hud && ModConfig.hudSyncAccent && !this.neutral();
+        return this.hud && !this.custom && (ModConfig.hudSyncAccent || ModConfig.hudRainbow) && !this.neutral();
     }
 
     private boolean neutral() {
@@ -57,7 +59,9 @@ public class ColorSetting extends Setting {
         }
 
         float[] own = hsl(this.r, this.g, this.b);
-        float[] accent = hsl(ModConfig.menuAccentR, ModConfig.menuAccentG, ModConfig.menuAccentB);
+        int ac = ModConfig.hudRainbow ? net.developer.chromavisuals.client.gui.components.UiTheme.hudAccent()
+                : net.developer.chromavisuals.client.gui.components.UiTheme.argb(ModConfig.menuAccentR, ModConfig.menuAccentG, ModConfig.menuAccentB);
+        float[] accent = hsl((ac >> 16) & 0xFF, (ac >> 8) & 0xFF, ac & 0xFF);
         return fromHsl(accent[0], accent[1], own[2]);
     }
 
@@ -177,7 +181,28 @@ public class ColorSetting extends Setting {
         fire();
     }
 
+    /** Цвет выбран вручную: больше не следует за акцентом меню. Текущий оттенок сохраняется. */
+    public void makeCustom() {
+        if (!this.custom) {
+            int[] c = this.effective();
+            this.r = c[0];
+            this.g = c[1];
+            this.b = c[2];
+            this.custom = true;
+        }
+    }
+
+    /** Вернуть цвет под управление акцента меню. */
+    public void resetCustom() {
+        this.custom = false;
+    }
+
+    public boolean isCustom() {
+        return this.custom;
+    }
+
     private void fire() {
+        this.custom = true;
         if (this.listener != null) {
             this.listener.accept(this);
         }
@@ -203,15 +228,16 @@ public class ColorSetting extends Setting {
 
     @Override
     public String serialize() {
-        return this.r + "," + this.g + "," + this.b + "," + this.a;
+        return this.r + "," + this.g + "," + this.b + "," + this.a + (this.custom ? ",c" : "");
     }
 
     @Override
     public void deserialize(String raw) {
         String[] parts = raw.split(",");
-        if (parts.length != 4) {
+        if (parts.length != 4 && parts.length != 5) {
             return;
         }
+        this.custom = parts.length == 5;
 
         try {
             this.r = clamp(Integer.parseInt(parts[0].trim()));

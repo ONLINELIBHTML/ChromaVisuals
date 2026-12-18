@@ -15,4 +15,7 @@ public interface ContainerScreenAccessor {
 
     @Accessor("imageWidth")
     int chromavisuals$imageWidth();
+
+    @Accessor("imageHeight")
+    int chromavisuals$imageHeight();
 }

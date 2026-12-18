@@ -27,9 +27,12 @@ public class CustomHandModule extends Module {
     private final NumberSetting swingSpeed = register(new NumberSetting("Swing Speed",
             "Speed of the swing animation (only the look, attacks are not faster)", 0.25f, 3f, 0.05f, 1f, "x"));
     private final net.developer.chromavisuals.api.module.ModeSetting swingStyle = register(new net.developer.chromavisuals.api.module.ModeSetting(
-            "Swing Style", "How the hand moves when you hit: Vanilla, Smooth (soft arc), Chop (from above), Stab (forward thrust), "
-            + "Spin (full turn), Slide (sideways), None (hand stays still)",
-            new String[]{"Vanilla", "Smooth", "Chop", "Stab", "Spin", "Slide", "None"}, 0));
+            "Swing Style", "How the hand moves when you hit. 1.7: short snappy swing like old PvP. Exhibition: chop down with a wrist roll. "
+            + "Swank: wide swing across the body. Sigma: thrust with a tilt. Push: punch forward. Block Hit: swing from the 1.8 block pose. "
+            + "Smooth, Chop, Stab, Spin, Slide: simple styles. None: hand stays still",
+            new String[]{"Vanilla", "Smooth", "Chop", "Stab", "Spin", "Slide", "None", "1.7", "Exhibition", "Swank", "Sigma", "Push", "Block Hit"}, 0));
+    private final BooleanSetting noDip = register(new BooleanSetting("No Cooldown Dip",
+            "The item does not drop down after each hit (like 1.8). Switching items still animates", false));
     private final NumberSetting swingPower = register(new NumberSetting("Swing Strength", "How big the custom swing is", 0.2f, 2f, 0.05f, 1f, "x"));
     private final BooleanSetting offhand = register(new BooleanSetting("Apply To Offhand", "Use the same settings for the left hand", true));
     private final BooleanSetting swordBlock = register(new BooleanSetting("Sword Block Pose",
@@ -68,6 +71,8 @@ public class CustomHandModule extends Module {
             float t = player.getAttackAnim(partial);
             float arc = (float) Math.sin(t * Math.PI);
             float p = this.swingPower.get();
+            // все взмахи крутятся вокруг кисти, а не вокруг глаз
+            pose.translate(0.56f * side, -0.52f, -0.72f);
             switch (this.swingStyle.index()) {
                 case 1 -> { // плавная дуга
                     pose.translate(-0.15f * side * arc * p, 0.08f * arc * p, -0.1f * arc * p);
@@ -84,19 +89,64 @@ public class CustomHandModule extends Module {
                     pose.translate(-0.4f * side * arc * p, 0f, 0f);
                     pose.mulPose(Axis.ZP.rotationDegrees(20f * side * arc * p));
                 }
+                case 7 -> vanillaLike(pose, side, t, 20f * p, 20f * p, 80f * p, 0.6f); // 1.7
+                case 8 -> { // Exhibition
+                    pose.translate(0.02f * side * arc, 0.12f * arc * p, -0.12f * arc * p);
+                    pose.mulPose(Axis.ZP.rotationDegrees(-18f * side * arc * p));
+                    pose.mulPose(Axis.XP.rotationDegrees(-72f * arc * p));
+                }
+                case 9 -> vanillaLike(pose, side, t, 60f * p, 40f * p, 45f * p, 1.2f); // Swank
+                case 10 -> { // Sigma
+                    pose.translate(-0.08f * side * arc * p, 0.04f * arc, -0.28f * arc * p);
+                    pose.mulPose(Axis.YP.rotationDegrees(-30f * side * arc * p));
+                    pose.mulPose(Axis.XP.rotationDegrees(-48f * arc * p));
+                }
+                case 11 -> { // Push
+                    pose.translate(-0.1f * side * arc * p, 0.05f * arc, -0.35f * arc * p);
+                    pose.mulPose(Axis.XP.rotationDegrees(-22f * arc * p));
+                }
+                case 12 -> { // Block Hit
+                    blockPose(pose, side);
+                    pose.mulPose(Axis.XP.rotationDegrees(-55f * arc * p));
+                    pose.translate(0f, 0.05f * arc, -0.08f * arc * p);
+                }
                 default -> {
                     // None: рука стоит на месте
                 }
             }
+            pose.translate(-0.56f * side, 0.52f, 0.72f);
         }
 
         if (this.swordBlock.get() && hand == InteractionHand.MAIN_HAND && stack.is(ItemTags.SWORDS)
                 && mc.options.keyUse.isDown() && mc.screen == null) {
-            pose.translate(-0.12f * side, 0.08f, 0.05f);
-            pose.mulPose(Axis.YP.rotationDegrees(-10f * side));
-            pose.mulPose(Axis.ZP.rotationDegrees(-25f * side));
-            pose.mulPose(Axis.XP.rotationDegrees(-25f));
+            if (!(this.swingStyle.index() == 12 && player.swingingArm == hand && player.getAttackAnim(partial) > 0f)) {
+                blockPose(pose, side);
+            }
         }
+    }
+
+    private static void blockPose(PoseStack pose, float side) {
+        pose.translate(-0.12f * side, 0.08f, 0.05f);
+        pose.mulPose(Axis.YP.rotationDegrees(-10f * side));
+        pose.mulPose(Axis.ZP.rotationDegrees(-25f * side));
+        pose.mulPose(Axis.XP.rotationDegrees(-25f));
+    }
+
+    /** Взмах по формуле игры, но со своими амплитудами (для 1.7 и Swank). */
+    private static void vanillaLike(PoseStack pose, float side, float t, float yAmp, float zAmp, float xAmp, float move) {
+        float f = (float) Math.sin(t * t * Math.PI);
+        float f1 = (float) Math.sin(Math.sqrt(t) * Math.PI);
+        pose.translate(side * -0.4f * f1 * move, 0.2f * (float) Math.sin(Math.sqrt(t) * Math.PI * 2) * move,
+                -0.2f * (float) Math.sin(t * Math.PI) * move);
+        pose.mulPose(Axis.YP.rotationDegrees(side * (45f - f * yAmp)));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * f1 * -zAmp));
+        pose.mulPose(Axis.XP.rotationDegrees(f1 * -xAmp));
+        pose.mulPose(Axis.YP.rotationDegrees(side * -45f));
+    }
+
+    /** Убирать ли "провал" предмета после удара. */
+    public boolean noCooldownDip() {
+        return this.noDip.get();
     }
 
     /** Множитель длительности взмаха (1 / скорость). */

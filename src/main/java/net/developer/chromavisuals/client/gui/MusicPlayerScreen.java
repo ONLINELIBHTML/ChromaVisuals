@@ -27,6 +27,17 @@ import java.util.Locale;
  */
 public class MusicPlayerScreen extends MenuScreenBase {
 
+    @Override
+    protected int themeOverride() {
+        return net.developer.chromavisuals.module.media.MusicPlayerModule.playerTheme();
+    }
+
+    @Override
+    protected int accentOverride() {
+        return net.developer.chromavisuals.module.media.MusicPlayerModule.playerColor();
+    }
+
+
     private static final int PAGE_HOME = 0;
     private static final int PAGE_SEARCH = 1;
     private static final int PAGE_LIBRARY = 2;

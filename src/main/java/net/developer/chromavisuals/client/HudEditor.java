@@ -2,6 +2,8 @@ package net.developer.chromavisuals.client;
 
 import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.Translations;
+import net.developer.chromavisuals.module.assist.HudPanels;
 import net.developer.chromavisuals.api.module.HudDraggable;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.ModuleManager;
@@ -35,6 +37,8 @@ public final class HudEditor {
     private static int grabOffsetX;
     private static int grabOffsetY;
     private static boolean wasDown;
+    private static boolean wasRightDown;
+    private static HudDraggable dropTarget;
     private static boolean snappedX;
     private static boolean snappedY;
 
@@ -75,6 +79,7 @@ public final class HudEditor {
         int mouseY = (int) (CURSOR_Y[0] * screenH / Math.max(1, WINDOW_H[0]));
 
         boolean down = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean rightDown = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
 
         hovered = null;
         for (int i = ELEMENTS.size() - 1; i >= 0; i--) {
@@ -86,6 +91,25 @@ public final class HudEditor {
                 break;
             }
         }
+
+        // ПКМ по строке общей панели выносит функцию в отдельную панель,
+        // ПКМ по отдельной панели возвращает её в группу 1
+        if (rightDown && !wasRightDown && dragging == null && hovered != null) {
+            net.developer.chromavisuals.module.assist.AssistModule owner = HudPanels.ownerAt(hovered, mouseX, mouseY);
+            if (owner != null) {
+                if (HudPanels.isGroup(hovered)) {
+                    int nx = hovered.hudX() + sw(hovered) + 8;
+                    if (nx + 60 > screenW) {
+                        nx = Math.max(0, hovered.hudX() - 90);
+                    }
+                    HudPanels.detach(owner, nx, Math.max(0, Math.min(screenH - 12, mouseY - 6)));
+                } else {
+                    HudPanels.attach(owner, 1);
+                }
+                ChromaVisualsClient.saveAll();
+            }
+        }
+        wasRightDown = rightDown;
 
         if (down && !wasDown && hovered != null) {
             dragging = hovered;
@@ -113,7 +137,17 @@ public final class HudEditor {
                 nx = Math.max(0, Math.min(screenW - sw(dragging), nx));
                 ny = Math.max(0, Math.min(screenH - sh(dragging), ny));
                 dragging.setHudPosition(nx, ny);
+                dropTarget = findDropTarget(mouseX, mouseY);
             } else {
+                // Отпустили отдельную панель на общую - функция переходит в эту группу
+                HudDraggable target = findDropTarget(mouseX, mouseY);
+                if (target != null) {
+                    var owner = HudPanels.ownerAt(dragging, mouseX, mouseY);
+                    if (owner != null) {
+                        HudPanels.attach(owner, HudPanels.groupOf(target));
+                    }
+                }
+                dropTarget = null;
                 dragging = null;
                 snappedX = false;
                 snappedY = false;
@@ -130,7 +164,9 @@ public final class HudEditor {
         for (HudDraggable element : ELEMENTS) {
             int color;
 
-            if (element == dragging) {
+            if (element == dropTarget) {
+                color = 0xFF55FF88;
+            } else if (element == dragging) {
                 color = UiTheme.accentLight();
             } else if (element == hovered) {
                 color = 0xFFFFFFFF;
@@ -141,8 +177,19 @@ public final class HudEditor {
             drawFrame(g, font, element, color);
         }
 
-        String hint = "HUD edit mode: drag to move, mouse wheel over an element to resize";
+        // Подсветка строки, которую вынесет ПКМ
+        if (dragging == null && hovered != null && HudPanels.isGroup(hovered)) {
+            var owner = HudPanels.ownerAt(hovered, mouseX, mouseY);
+            int[] line = owner == null ? null : HudPanels.lineBounds(hovered, owner);
+            if (line != null) {
+                g.fill(hovered.hudX(), line[0], hovered.hudX() + sw(hovered), line[0] + line[1], 0x33FFFFFF);
+            }
+        }
+
+        String hint = Translations.ui("HUD edit mode: drag to move, mouse wheel over an element to resize");
         ModFont.draw(g, font, hint, screenW / 2 - ModFont.width(font, hint) / 2, 24, 0xFFE8E8F4, true);
+        String hint2 = Translations.ui("Right click a line: split it off. Drag a panel onto a group: merge");
+        ModFont.draw(g, font, hint2, screenW / 2 - ModFont.width(font, hint2) / 2, 36, 0xFFB8B8C8, true);
     }
 
     private static int sw(HudDraggable e) {
@@ -165,6 +212,22 @@ public final class HudEditor {
         return true;
     }
 
+    /** Общая панель под курсором, на которую можно бросить отдельную панель информации. */
+    private static HudDraggable findDropTarget(int mouseX, int mouseY) {
+        if (dragging == null || HudPanels.isGroup(dragging) || HudPanels.ownerAt(dragging, mouseX, mouseY) == null) {
+            return null;
+        }
+        for (int i = ELEMENTS.size() - 1; i >= 0; i--) {
+            HudDraggable element = ELEMENTS.get(i);
+            if (element != dragging && HudPanels.isGroup(element)
+                    && mouseX >= element.hudX() && mouseX < element.hudX() + sw(element)
+                    && mouseY >= element.hudY() - 4 && mouseY < element.hudY() + sh(element) + 4) {
+                return element;
+            }
+        }
+        return null;
+    }
+
     private static void drawGuides(GuiGraphicsExtractor g, int screenW, int screenH) {
         int normal = UiTheme.withAlpha(UiTheme.accentLight(), 0.35f);
         int active = UiTheme.withAlpha(0xFFFFFFFF, 0.95f);
@@ -177,7 +240,7 @@ public final class HudEditor {
 
     private static void collect() {
         ELEMENTS.clear();
-        ELEMENTS.addAll(net.developer.chromavisuals.module.assist.HudPanels.draggables());
+        ELEMENTS.addAll(HudPanels.draggables());
 
         for (Module module : ModuleManager.all()) {
             if (module.isEnabled() && module instanceof HudDraggable draggable) {
