@@ -85,6 +85,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
     public void onInitializeClient() {
 
         registerModules();
+        net.developer.chromavisuals.api.module.FeatureGroups.install();
         net.developer.chromavisuals.module.pvp.CombatTracker.register();
 
         // Загрузка конфига - после регистрации, иначе нечего заполнять
@@ -92,6 +93,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         safely("legacy config", LegacyConfigIO::load);
         ModConfig.sanitize();
         safely("module config", ModuleConfigStore::load);
+        ModuleManager.syncGroups();
         // Автопилот никогда не стартует включённым (на старте игрок ещё не на Гасте)
         safely("waypoints", WaypointManager::load);
         safely("hud layout", net.developer.chromavisuals.config.HudLayout::load);

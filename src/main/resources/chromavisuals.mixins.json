@@ -53,7 +53,8 @@
     "ContainerBackgroundMixin",
     "HandShaderMixin",
     "ChatEmojiPickerMixin",
-    "ItemStackRenderStateAccessor"
+    "ItemStackRenderStateAccessor",
+    "LayerRenderStateAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

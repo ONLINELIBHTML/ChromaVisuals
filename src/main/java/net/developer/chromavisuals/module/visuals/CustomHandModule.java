@@ -44,6 +44,22 @@ public class CustomHandModule extends Module {
         INSTANCE = this;
     }
 
+    public NumberSetting offsetX() {
+        return this.offsetX;
+    }
+
+    public NumberSetting offsetY() {
+        return this.offsetY;
+    }
+
+    public NumberSetting offsetZ() {
+        return this.offsetZ;
+    }
+
+    public NumberSetting scaleSetting() {
+        return this.scale;
+    }
+
     /** Вызывается миксином перед рисованием руки; стек уже сохранён (pushPose). */
     public boolean replacesSwing() {
         return this.swingStyle.index() != 0;

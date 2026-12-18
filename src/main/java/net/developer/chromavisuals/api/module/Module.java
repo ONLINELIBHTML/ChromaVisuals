@@ -23,6 +23,7 @@ public abstract class Module {
     private final KeybindSetting keybind;
 
     private boolean enabled;
+    private ModuleGroup group;
 
     protected Module(String name, String description, Category category, boolean defaultEnabled) {
         this(name, description, category, defaultEnabled, KeybindSetting.NONE);
@@ -56,6 +57,15 @@ public abstract class Module {
 
     public final List<Setting> settings() {
         return this.settings;
+    }
+
+    /** Группа, в которую входит функция (её страница в меню), или null. */
+    public final ModuleGroup menuGroup() {
+        return this.group;
+    }
+
+    final void setGroup(ModuleGroup group) {
+        this.group = group;
     }
 
     /** Скрытые функции не показываются в обычном меню (доступны только через секретное меню). */

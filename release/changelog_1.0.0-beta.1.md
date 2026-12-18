@@ -12,5 +12,6 @@ First public beta for Minecraft 26.1.2 (Fabric).
   Custom Hotbar, Inventory Theme with your own picture, Ground Aura, China Hat, Hand Shader (shine or solid silhouette),
   in-game Modrinth mod browser, emoji panel, scroll-to-zoom, split/merge info panels in HUD edit mode, more PvP swing styles,
   mention sounds, armor icons in Armor Durability, break warnings, Fullbright without tinted colors.
+- Compact menu: similar features merged into about 65 cards with more settings each; drag the Custom Hand in chat; Hand Shader glow.
 
 Known: effects were tested on a limited set of GPUs — please report your GPU model with any visual bug.

@@ -89,7 +89,8 @@ public final class ModuleConfigStore {
         }
 
         String enabledRaw = entry.get("enabled");
-        if (enabledRaw != null) {
+        // у группы переключатель вычисляется по её частям
+        if (enabledRaw != null && !(module instanceof net.developer.chromavisuals.api.module.ModuleGroup)) {
             module.setEnabled(Boolean.parseBoolean(enabledRaw));
         }
 

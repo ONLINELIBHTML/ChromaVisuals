@@ -7,6 +7,7 @@ import net.developer.chromavisuals.api.module.Category;
 import net.developer.chromavisuals.api.module.ColorSetting;
 import net.developer.chromavisuals.api.module.KeybindSetting;
 import net.developer.chromavisuals.api.module.Module;
+import net.developer.chromavisuals.api.module.ModuleGroup;
 import net.developer.chromavisuals.api.module.ModuleManager;
 import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.NumberSetting;
@@ -169,7 +170,8 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void openModuleView(Module module) {
-        this.openModule = module;
+        // часть группы открывается на странице своей группы
+        this.openModule = module.menuGroup() != null ? module.menuGroup() : module;
         this.scroll.resetScroll();
         this.rebuildContent();
     }
@@ -212,6 +214,14 @@ public class MyModMenuScreen extends MenuScreenBase {
         for (Setting s : this.openModule.settings()) {
             h = h * 31 + (s.isVisible() ? 1 : 2);
         }
+        if (this.openModule instanceof ModuleGroup group) {
+            for (Module part : group.parts()) {
+                h = h * 31 + (part.isEnabled() ? 3 : 4);
+                for (Setting s : part.settings()) {
+                    h = h * 31 + (s.isVisible() ? 1 : 2);
+                }
+            }
+        }
         return h;
     }
 
@@ -230,6 +240,7 @@ public class MyModMenuScreen extends MenuScreenBase {
 
     @Override
     protected void frameUpdate() {
+        ModuleManager.syncGroups();
         if (this.openModule != null && !this.searching() && this.computeSignature() != this.visibilitySignature) {
             this.rebuildContent();
         } else if (this.enabledSignature() != this.activeSignature) {
@@ -365,7 +376,10 @@ public class MyModMenuScreen extends MenuScreenBase {
             for (String name : ModConfig.favorites) {
                 for (Module module : ModuleManager.all()) {
                     if (!module.isHidden() && module.name().equals(name)) {
-                        favs.add(module);
+                        Module shown = module.menuGroup() != null ? module.menuGroup() : module;
+                        if (!favs.contains(shown)) {
+                            favs.add(shown);
+                        }
                     }
                 }
             }
@@ -650,6 +664,56 @@ public class MyModMenuScreen extends MenuScreenBase {
         menu.close();
     }
 
+    /** Страница группы: каждая часть в своей панели, настройки видны у включённых частей. */
+    private void buildGroupDetail(ModuleGroup group, int w, int y) {
+        int cols = w >= 400 ? 2 : 1;
+        int gap = 10;
+        int colW = (w - gap * (cols - 1)) / cols;
+        int[] heights = new int[cols];
+        java.util.Arrays.fill(heights, y);
+        for (Module part : group.parts()) {
+            int c = 0;
+            for (int i = 1; i < cols; i++) {
+                if (heights[i] < heights[c]) {
+                    c = i;
+                }
+            }
+            Box box = new Box(part.name(), c * (colW + gap), heights[c], colW);
+            box.add(new Widgets.ToggleRow("Enabled", part.description(), part::isEnabled, v -> {
+                part.setEnabled(v);
+                ModuleManager.syncGroups();
+            }, box.inner()));
+            if (part.isEnabled()) {
+                for (Setting setting : part.settings()) {
+                    if (!setting.isVisible()) {
+                        continue;
+                    }
+                    UiElement row = SettingRows.create(setting, box.inner());
+                    if (row == null) {
+                        continue;
+                    }
+                    if (row instanceof TextField field) {
+                        this.registerScrollField(field);
+                    }
+                    box.add(row);
+                }
+                box.add(new Widgets.KeybindRow("Key", part.keybind(), box.inner())
+                        .tooltip("Click, then press a key. Esc, Backspace or right click clears the binding"));
+            }
+            heights[c] = box.close() + gap;
+        }
+        int c = 0;
+        for (int i = 1; i < cols; i++) {
+            if (heights[i] < heights[c]) {
+                c = i;
+            }
+        }
+        Box controls = new Box("Controls", c * (colW + gap), heights[c], colW);
+        controls.add(new Widgets.KeybindRow("Group key", group.keybind(), controls.inner())
+                .tooltip("Turns all parts of this feature on or off"));
+        controls.close();
+    }
+
     private void buildModuleDetail(int w) {
         Module module = this.openModule;
         int y = 0;
@@ -657,6 +721,11 @@ public class MyModMenuScreen extends MenuScreenBase {
         ModuleHeader header = new ModuleHeader(this.font, module, w, this::closeModuleView);
         this.scroll.add(header, 0, y);
         y += header.h + 10;
+
+        if (module instanceof ModuleGroup group) {
+            this.buildGroupDetail(group, w, y);
+            return;
+        }
 
         int cols = w >= 400 ? 2 : 1;
         int gap = 10;

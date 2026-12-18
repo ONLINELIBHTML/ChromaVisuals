@@ -31,7 +31,7 @@ public final class ModuleManager {
         List<Module> result = new ArrayList<>();
 
         for (Module module : MODULES) {
-            if (!module.isHidden() && module.category() == category) {
+            if (!module.isHidden() && module.menuGroup() == null && module.category() == category) {
                 result.add(module);
             }
         }
@@ -44,7 +44,7 @@ public final class ModuleManager {
         List<Module> result = new ArrayList<>();
 
         for (Module module : MODULES) {
-            if (!module.isHidden() && module.category().tab() == tab) {
+            if (!module.isHidden() && module.menuGroup() == null && module.category().tab() == tab) {
                 result.add(module);
             }
         }
@@ -57,7 +57,7 @@ public final class ModuleManager {
         List<Module> result = new ArrayList<>();
 
         for (Module module : MODULES) {
-            if (!module.isHidden() && module.isEnabled()) {
+            if (!module.isHidden() && module.menuGroup() == null && module.isEnabled()) {
                 result.add(module);
             }
         }
@@ -78,7 +78,11 @@ public final class ModuleManager {
         for (Module module : MODULES) {
             if (!module.isHidden() && (module.name().toLowerCase(Locale.ROOT).contains(q)
                     || module.description().toLowerCase(Locale.ROOT).contains(q))) {
-                result.add(module);
+                // часть группы находится через свою группу
+                Module shown = module.menuGroup() != null ? module.menuGroup() : module;
+                if (!result.contains(shown)) {
+                    result.add(shown);
+                }
             }
         }
 
@@ -113,7 +117,17 @@ public final class ModuleManager {
         return result;
     }
 
+    /** Переключатели групп следуют за своими частями. */
+    public static void syncGroups() {
+        for (Module module : MODULES) {
+            if (module instanceof ModuleGroup g) {
+                g.sync();
+            }
+        }
+    }
+
     public static void tickAll() {
+        syncGroups();
         for (Module module : MODULES) {
             if (module.isEnabled()) {
                 module.onTick();

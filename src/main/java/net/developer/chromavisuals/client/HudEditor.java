@@ -65,13 +65,6 @@ public final class HudEditor {
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
 
-        if (ELEMENTS.isEmpty()) {
-            snappedX = false;
-            snappedY = false;
-            drawGuides(g, screenW, screenH);
-            return;
-        }
-
         GLFW.glfwGetCursorPos(handle, CURSOR_X, CURSOR_Y);
         GLFW.glfwGetWindowSize(handle, WINDOW_W, WINDOW_H);
 
@@ -92,9 +85,16 @@ public final class HudEditor {
             }
         }
 
+        // Рука Custom Hand: тащится мышью, колёсико меняет дальность
+        boolean handUsed = HandEditor.update(g, mouseX, mouseY, screenW, screenH, down, down && !wasDown,
+                rightDown && !wasRightDown, hovered == null && dragging == null);
+        if (handUsed) {
+            hovered = null;
+        }
+
         // ПКМ по строке общей панели выносит функцию в отдельную панель,
         // ПКМ по отдельной панели возвращает её в группу 1
-        if (rightDown && !wasRightDown && dragging == null && hovered != null) {
+        if (rightDown && !wasRightDown && !handUsed && dragging == null && hovered != null) {
             net.developer.chromavisuals.module.assist.AssistModule owner = HudPanels.ownerAt(hovered, mouseX, mouseY);
             if (owner != null) {
                 if (HudPanels.isGroup(hovered)) {
@@ -111,7 +111,7 @@ public final class HudEditor {
         }
         wasRightDown = rightDown;
 
-        if (down && !wasDown && hovered != null) {
+        if (down && !wasDown && !handUsed && hovered != null) {
             dragging = hovered;
             grabOffsetX = mouseX - hovered.hudX();
             grabOffsetY = mouseY - hovered.hudY();
@@ -203,8 +203,11 @@ public final class HudEditor {
     /** Колёсико над элементом в режиме редактирования меняет его размер. true, если прокрутку забрали. */
     public static boolean scroll(double amount) {
         Minecraft mc = Minecraft.getInstance();
-        if (!(mc.screen instanceof ChatScreen) || hovered == null || amount == 0) {
+        if (!(mc.screen instanceof ChatScreen) || amount == 0) {
             return false;
+        }
+        if (hovered == null) {
+            return HandEditor.scroll(amount);
         }
         float step = amount > 0 ? 0.1f : -0.1f;
         hovered.setHudScale(Math.round((hovered.hudScale() + step) * 10f) / 10f);

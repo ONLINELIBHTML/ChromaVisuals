@@ -24,7 +24,7 @@
     "Compass": "A compass strip at the top of the screen with directions and your waypoints.",
     "CPS Counter": "CPS means clicks per second: how fast you click the mouse. Popular in PvP.",
     "Custom Crosshair": "Draw your own crosshair: arm length, thickness, gap, color and outline. The preview on the left shows changes right away.",
-    "Custom Hand": "Move, resize and change the swing of your first-person hand: pick another swing style or speed. It only changes the look, hits are not faster.",
+    "Custom Hand": "Move, resize and change the swing of your first-person hand: pick another swing style or speed. It only changes the look, hits are not faster. With the chat open you can drag the hand with the mouse, the wheel changes its distance and Shift + wheel its size.",
     "Damage Direction": "When you get hit, an arrow near the crosshair shows from which side the hit came.",
     "Damage Numbers": "Numbers fly out of mobs and players showing how much damage you dealt.",
     "Danger Warnings": "Warns you when you are about to take a deadly fall, drown, burn or freeze.",
@@ -93,7 +93,7 @@
     "Inventory Theme": "Tints inventories and chests in your color or puts your own picture behind them. Put PNG/JPG files into config/chromavisuals/backgrounds and choose which part of the picture to show.",
     "Ground Aura": "Glowing circles under your feet: ring, double ring, pulse, rune circle, soft glow, flames. Can be seen in first person too.",
     "China Hat": "A cone hat over your head: color, gradient, rainbow, hacker, galaxy, neon or glass, with a glowing edge and spin. Only you see it.",
-    "Hand Shader": "The item in your hand gets a colored shine, or with Look: Solid it becomes a flat color silhouette. Enchanted items get the same shine color while it is on.",
+    "Hand Shader": "The item in your hand gets a colored shine, or with Look: Solid it becomes a flat color silhouette. Enchanted items get the same shine color while it is on. Glow adds a soft glowing outline around the item.",
     "Mod Browser": "Search Fabric mods for your Minecraft version on Modrinth and install them with required dependencies. At your own risk; restart the game after installing."
   },
   "ru": {
@@ -121,7 +121,7 @@
     "Compass": "Полоса компаса вверху экрана со сторонами света и вашими метками.",
     "CPS Counter": "CPS это клики в секунду: как быстро вы нажимаете мышь. Популярно в PvP.",
     "Custom Crosshair": "Свой прицел: длина линий, толщина, зазор, цвет и обводка. Превью слева сразу показывает изменения.",
-    "Custom Hand": "Двигайте и меняйте размер руки от первого лица, выберите другой стиль и скорость взмаха. Меняется только вид, удары быстрее не становятся.",
+    "Custom Hand": "Двигайте и меняйте размер руки от первого лица, выберите другой стиль и скорость взмаха. Меняется только вид, удары быстрее не становятся. При открытом чате руку можно тащить мышью, колёсико меняет дальность, Shift + колёсико размер.",
     "Damage Direction": "Когда вас бьют, стрелка у прицела показывает, с какой стороны пришёл удар.",
     "Damage Numbers": "Из мобов и игроков вылетают цифры, сколько урона вы нанесли.",
     "Danger Warnings": "Предупреждает, если вы сейчас разобьётесь, утонете, сгорите или замёрзнете.",
@@ -190,7 +190,7 @@
     "Inventory Theme": "Красит инвентарь и сундуки в ваш цвет или ставит свою картинку фоном. Положите PNG/JPG в config/chromavisuals/backgrounds и выберите, какую часть картинки показывать.",
     "Ground Aura": "Светящиеся круги под ногами: кольцо, двойное кольцо, пульс, руны, мягкое свечение, пламя. Видно и от первого лица.",
     "China Hat": "Шляпа-конус над головой: цвет, градиент, радуга, хакер, галактика, неон или стекло, со светящимся краем и вращением. Видите только вы.",
-    "Hand Shader": "Предмет в руке получает цветной блеск, а с Look: Solid становится силуэтом одного цвета. Пока функция включена, зачарованные предметы тоже блестят этим цветом.",
+    "Hand Shader": "Предмет в руке получает цветной блеск, а с Look: Solid становится силуэтом одного цвета. Пока функция включена, зачарованные предметы тоже блестят этим цветом. Glow добавляет мягкий светящийся контур вокруг предмета.",
     "Mod Browser": "Поиск Fabric-модов для вашей версии на Modrinth и установка вместе с нужными зависимостями. На свой страх и риск; после установки перезапустите игру."
   }
 }

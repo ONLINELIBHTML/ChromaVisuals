@@ -37,6 +37,11 @@ public final class HandShaderModule extends Module {
     private final ColorSetting color2 = register(new ColorSetting("Second Color", "Second color for Two Colors", 60, 200, 255, 255));
     private final NumberSetting strength = register(new NumberSetting("Strength", "How bright the shine is (100% is like a normal enchantment)", 20, 200, 10, 90, "%"));
     private final NumberSetting speed = register(new NumberSetting("Speed", "Speed of the color animation", 0.1f, 3f, 0.1f, 1f, "x"));
+    private final BooleanSetting glow = register(new BooleanSetting("Glow",
+            "Glowing outline in the shader color around the item in your hand", false));
+    private final NumberSetting glowSize = register(new NumberSetting("Glow Size", "How wide the glow is", 2, 25, 1, 8, "%"));
+    private final NumberSetting glowLayers = register(new NumberSetting("Glow Softness",
+            "More layers give a softer glow (a bit more GPU work)", 1, 6, 1, 3, ""));
     private final BooleanSetting recolor = register(new BooleanSetting("Recolor Glint",
             "Paint the shine in your color. Enchanted items elsewhere get the same color while this is on", true));
 
@@ -53,6 +58,21 @@ public final class HandShaderModule extends Module {
     public static boolean active() {
         HandShaderModule m = INSTANCE;
         return m != null && m.isEnabled();
+    }
+
+    /** Свечение вокруг предмета: размер (доля), число слоёв; null, если выключено. */
+    public static float[] glow() {
+        HandShaderModule m = INSTANCE;
+        if (m == null || !m.isEnabled() || !m.glow.get()) {
+            return null;
+        }
+        return new float[]{m.glowSize.get() / 100f, Math.round(m.glowLayers.get())};
+    }
+
+    /** Текущий цвет свечения (тот же, что у шейдера, с анимацией). */
+    public static int glowColor() {
+        HandShaderModule m = INSTANCE;
+        return m == null ? 0xFFFFFFFF : m.currentColor();
     }
 
     /** Вид Solid: предмет рисуется ещё раз, чтобы блеск сложился дважды и дошёл до сплошного цвета. */
@@ -128,6 +148,12 @@ public final class HandShaderModule extends Module {
             int r = (c >> 16) & 0xFF;
             int g = (c >> 8) & 0xFF;
             int b = c & 0xFF;
+            if (solid) {
+                // блеск складывается как цвет в квадрате: корень даёт на экране выбранный цвет
+                r = (int) Math.round(Math.sqrt(r / 255.0) * 255);
+                g = (int) Math.round(Math.sqrt(g / 255.0) * 255);
+                b = (int) Math.round(Math.sqrt(b / 255.0) * 255);
+            }
             for (int y = 0; y < img.getHeight(); y++) {
                 for (int x = 0; x < img.getWidth(); x++) {
                     int src = m.original.getPixel(x, y);

@@ -1447,5 +1447,11 @@
   "Shine": "Блеск",
   "Solid": "Сплошной",
   "features": "функций",
-  "Ready": "Готово"
+  "Ready": "Готово",
+  "Group key": "Клавиша группы",
+  "Glow": "Свечение",
+  "Glow Size": "Размер свечения",
+  "Glow Softness": "Мягкость свечения",
+  "Drag: move. Wheel: distance. Shift + wheel: size. Right click: reset": "Тащите: сдвиг. Колёсико: дальность. Shift + колёсико: размер. ПКМ: сброс",
+  "Turns all parts of this feature on or off": "Включает или выключает все части этой функции"
 }

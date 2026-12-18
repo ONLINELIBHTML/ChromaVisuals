@@ -24,6 +24,11 @@ public abstract class HandShaderMixin {
                 layers[i].setFoilType(ItemStackRenderState.FoilType.STANDARD);
             }
             HandShaderModule.updateGlint();
+            float[] glow = HandShaderModule.glow();
+            if (glow != null) {
+                net.developer.chromavisuals.client.render.HandGlow.submit(state, pose, collector,
+                        HandShaderModule.glowColor(), glow[0], (int) glow[1]);
+            }
             if (HandShaderModule.solid()) {
                 state.submit(pose, collector, light, overlay, outline);
             }
