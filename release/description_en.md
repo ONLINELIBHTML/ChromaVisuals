@@ -21,7 +21,7 @@ and an optimization mode for low-end PCs.
   Kill Effects (soul burst, hearts, confetti, lightning…), Mob Health Bars for mobs you can see, Combat Timer,
   Enemy Armor (armor and held items with durability above players), Fake Player (a client-only training dummy with armor, totems and knockback), Custom Swords (PvP-style katanas, reaver, classic, excalibur and more in 32x/64x/128x, gold, ender, black, white and other colors, separate look for diamond and netherite).
 - **Looks** — Custom Hotbar (black, white, glass, rainbow, neon presets), Inventory Theme (color or your own picture as the inventory background), Ground Aura (glowing circles at your feet), China Hat (rainbow, hacker, galaxy and more), Hand Shader (shining or solid color held item), menu themes (Pure Black, Pure White, Midnight, Rainbow, Custom) and HUD presets, emoji panel in chat, scroll-to-zoom.
-- **Compact menu** — similar features are merged into one card with many settings (about 65 cards), the hand can be moved right in chat with the mouse.
+- **Compact menu** — near-identical features are merged into one card with more settings, the hand can be moved right in chat with the mouse.
 - **Mod Browser** — find and install Fabric mods for your Minecraft version from Modrinth right in the game (at your own risk, restart needed).
 - **Quality of life** — Chat Tweaks (timestamps, merged repeats), Better Tooltips (durability, food,
   repair cost), Item Labels over dropped items, Weather Changer (client-side), Overlay Tweaks
