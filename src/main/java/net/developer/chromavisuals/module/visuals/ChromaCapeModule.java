@@ -64,7 +64,7 @@ public class ChromaCapeModule extends Module {
 
     public ChromaCapeModule() {
         super("Chroma Cape", "ChromaVisuals cape: soft detailed cloth that waves smoothly, only you see it",
-                Category.VISUALS, false);
+                Category.VISUALS, true);
         INSTANCE = this;
     }
 

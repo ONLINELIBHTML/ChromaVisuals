@@ -75,7 +75,7 @@ public class DiscordRpcModule extends Module {
     private boolean askForId;
 
     public DiscordRpcModule() {
-        super("Discord RPC", "Show your game in Discord", Category.MEDIA, false);
+        super("Discord RPC", "Show your game in Discord", Category.MEDIA, true);
     }
 
     @Override

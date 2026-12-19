@@ -46,6 +46,9 @@ public abstract class MenuScreenBase extends Screen {
     private float fadeValue;
     /** Ход анимации появления окна, 0..1. */
     private float openValue;
+    /** Окно закрывается: играет обратная анимация, потом экран убирается. */
+    private boolean closing;
+    private boolean closeQueued;
 
     /**
      * Собственный масштаб меню: меню рисуется так, будто масштаб интерфейса игры равен выбранному
@@ -184,7 +187,9 @@ public abstract class MenuScreenBase extends Screen {
         // Пока зажат Alt, фон не размываем: меню становится прозрачным и видно игру с HUD.
         if (this.peek < 0.5f) {
             this.extractBlurredBackground(g);
-            int dim = Math.max(0, Math.min(255, ModConfig.menuBackgroundDim));
+            // затемнение плавно появляется и уходит вместе с окном
+            float shown = this.closing ? this.fadeValue : Math.max(0.35f, this.fadeValue);
+            int dim = (int) (Math.max(0, Math.min(255, ModConfig.menuBackgroundDim)) * shown);
             int top = ((int) (dim * 0.55f) << 24) | 0x080A14;
             int bottom = ((int) (dim * 0.95f) << 24) | 0x020309;
             g.fillGradient(0, 0, this.width, this.height, top, bottom);
@@ -218,7 +223,15 @@ public abstract class MenuScreenBase extends Screen {
             UiTheme.deviceScale = Math.max(1, Math.round(this.minecraft.getWindow().getGuiScale() * this.ui));
         }
 
-        this.fadeValue = Math.min(1f, this.fadeValue + dt * 7f * ModConfig.menuAnimationSpeed);
+        if (this.closing) {
+            this.openValue = Math.max(0f, this.openValue - dt * 4.5f * ModConfig.menuAnimationSpeed);
+            this.fadeValue = Math.min(this.fadeValue, this.openValue);
+            if (this.openValue <= 0f) {
+                this.finishClose();
+            }
+        } else {
+            this.fadeValue = Math.min(1f, this.fadeValue + dt * 7f * ModConfig.menuAnimationSpeed);
+        }
         boolean peeking = ModConfig.hudInMenu && this.minecraft != null && this.focusedField() == null
                 && net.developer.chromavisuals.client.ActionKey.altDown(this.minecraft);
         this.peek = UiTheme.approach(this.peek, peeking ? 1f : 0f, dt, 14f);
@@ -228,8 +241,11 @@ public abstract class MenuScreenBase extends Screen {
         g.nextStratum();
         g.pose().pushMatrix();
         g.pose().scale(this.ui, this.ui);
-        // Плавное появление: окно чуть поднимается и вырастает до своего размера
-        this.openValue = Math.min(1f, this.openValue + dt * 3.2f * ModConfig.menuAnimationSpeed);
+        // Плавное появление: окно чуть поднимается и вырастает до своего размера.
+        // При закрытии то же самое в обратную сторону: уменьшается, опускается и тает.
+        if (!this.closing) {
+            this.openValue = Math.min(1f, this.openValue + dt * 3.2f * ModConfig.menuAnimationSpeed);
+        }
         if (this.openValue < 1f) {
             float t = 1f - this.openValue;
             float ease = 1f - t * t * t;
@@ -344,6 +360,9 @@ public abstract class MenuScreenBase extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (this.closing) {
+            return true;
+        }
         double mx = event.x() / this.ui;
         double my = event.y() / this.ui;
         int button = event.button();
@@ -430,6 +449,9 @@ public abstract class MenuScreenBase extends Screen {
 
     @Override
     public boolean mouseScrolled(double realX, double realY, double scrollX, double scrollY) {
+        if (this.closing) {
+            return true;
+        }
         double mx = realX / this.ui;
         double my = realY / this.ui;
         if (Dropdown.mouseScrolled(mx, my, scrollY)) {
@@ -440,6 +462,9 @@ public abstract class MenuScreenBase extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (this.closing) {
+            return true;
+        }
         int key = event.key();
 
         if (Dropdown.keyPressed(key)) {
@@ -480,6 +505,9 @@ public abstract class MenuScreenBase extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (this.closing) {
+            return true;
+        }
         TextField field = this.focusedField();
         return field != null && field.charTyped(event);
     }
@@ -492,6 +520,40 @@ public abstract class MenuScreenBase extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    /** Закрыть с анимацией. Сам экран убирается, когда анимация доиграет. */
+    @Override
+    public void onClose() {
+        if (this.closing) {
+            return;
+        }
+        if (this.minecraft == null || this.minecraft.screen != this) {
+            super.onClose();
+            return;
+        }
+        this.closing = true;
+        Dropdown.close();
+        Widgets.KeybindRow.listening = null;
+        this.unfocusFields();
+    }
+
+    /** Анимация закрытия доиграла: убираем экран вне отрисовки кадра. */
+    private void finishClose() {
+        if (this.closeQueued || this.minecraft == null) {
+            return;
+        }
+        this.closeQueued = true;
+        this.minecraft.execute(() -> {
+            if (this.minecraft.screen == this) {
+                super.onClose();
+            }
+        });
+    }
+
+    /** Пока окно закрывается, клики и клавиши ему уже не нужны. */
+    protected final boolean isClosing() {
+        return this.closing;
     }
 
     @Override
