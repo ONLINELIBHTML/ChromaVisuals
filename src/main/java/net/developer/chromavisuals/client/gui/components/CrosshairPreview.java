@@ -52,14 +52,15 @@ public final class CrosshairPreview extends UiElement {
 
         // фон переключается раз в 2.5 секунды
         int bg = (int) (this.time / 2.5f) % BACKGROUNDS.length;
-        String hint = "bg: " + BG_NAMES[bg];
+        String hint = net.developer.chromavisuals.Translations.ui("bg") + ": " + net.developer.chromavisuals.Translations.ui(BG_NAMES[bg]);
         UiTheme.text(g, font, hint, bx + w - 12 - font.width(hint), by + 10, UiTheme.TEXT_FAINT);
 
-        // в динамическом режиме изображаем бег: зазор плавно расходится и сходится
-        int gp = Math.round(this.module.gap.get());
+        // в динамическом режиме изображаем удары: после удара прицел раскрывается и сходится к перезарядке
+        float charge = 1f;
         if (this.module.dynamic.get()) {
-            gp += Math.round(3f + 3f * (float) Math.sin(this.time * 2.4f));
+            charge = Math.min(1f, (this.time % 1.6f) / 0.9f);
         }
+        int gp = this.module.gapFor(charge);
 
         int top = by + 30;
         int areaH = BOX_H - 30 - 22;
@@ -69,11 +70,11 @@ public final class CrosshairPreview extends UiElement {
         int ax = bx + 12;
         UiTheme.gradientV(g, ax, top, ax + half, top + areaH, BACKGROUNDS[bg][0], BACKGROUNDS[bg][1]);
         g.enableScissor(ax, top, ax + half, top + areaH);
-        this.module.draw(g, ax + half / 2, top + areaH / 2, gp);
+        this.module.draw(g, ax + half / 2, top + areaH / 2, gp, charge);
         g.disableScissor();
 
         // увеличенный: масштаб подбирается, чтобы прицел целиком влез (до x4)
-        int reach = gp + 2 + Math.max(Math.max(Math.round(this.module.lenLeft.get()), Math.round(this.module.lenRight.get())),
+        int reach = this.module.gapFor(0f) + 2 + Math.max(Math.max(Math.round(this.module.lenLeft.get()), Math.round(this.module.lenRight.get())),
                 Math.max(Math.round(this.module.lenUp.get()), Math.round(this.module.lenDown.get())));
         float zoom = Math.max(1f, Math.min(4f, (Math.min(half, areaH) / 2f - 6f) / Math.max(1, reach)));
         zoom = Math.max(1f, (float) Math.floor(zoom * 2f) / 2f);
@@ -84,14 +85,15 @@ public final class CrosshairPreview extends UiElement {
         pose.pushMatrix();
         pose.translate(zx + half / 2f, top + areaH / 2f);
         pose.scale(zoom, zoom);
-        this.module.draw(g, 0, 0, gp);
+        this.module.draw(g, 0, 0, gp, charge);
         pose.popMatrix();
         g.disableScissor();
 
         int ly = top + areaH + 6;
         UiTheme.text(g, font, "1:1", ax, ly, UiTheme.TEXT_FAINT);
         UiTheme.text(g, font, "x" + (zoom == Math.round(zoom) ? String.valueOf(Math.round(zoom)) : String.valueOf(zoom)), zx, ly, UiTheme.TEXT_FAINT);
-        String info = String.format(Locale.ROOT, "gap %d  ·  %s", gp, this.module.dynamic.get() ? "moving" : "static");
+        String info = String.format(Locale.ROOT, "%s %d  ·  %s", net.developer.chromavisuals.Translations.ui("gap"), gp,
+                net.developer.chromavisuals.Translations.ui(this.module.dynamic.get() ? (charge >= 1f ? "ready" : "charging") : "static"));
         UiTheme.text(g, font, info, bx + w - 12 - font.width(info), ly, UiTheme.TEXT_FAINT);
     }
 }

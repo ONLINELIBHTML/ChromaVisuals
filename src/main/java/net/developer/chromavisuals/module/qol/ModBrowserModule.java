@@ -13,7 +13,7 @@ public class ModBrowserModule extends Module {
     private final KeybindSetting openKey = register(new KeybindSetting("Open Key", KeybindSetting.NONE));
 
     public ModBrowserModule() {
-        super("Mod Browser", "Download mods from Modrinth in game (at your own risk)", Category.OVERVIEW, true);
+        super("Mod Browser", "Download mods from Modrinth in game (at your own risk)", Category.OVERVIEW, false);
     }
 
     @Override

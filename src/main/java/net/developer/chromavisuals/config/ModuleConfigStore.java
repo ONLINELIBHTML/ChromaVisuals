@@ -84,6 +84,10 @@ public final class ModuleConfigStore {
             entry = data.get(Translations.legacyName(module.name())); // файл из версии с русскими названиями
         }
 
+        if (entry == null && "Chat Notify".equals(module.name())) {
+            entry = data.get("Chat Mentions"); // старое название
+        }
+
         if (entry == null) {
             return;
         }

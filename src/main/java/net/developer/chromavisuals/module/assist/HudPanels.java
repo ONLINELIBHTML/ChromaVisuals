@@ -234,7 +234,7 @@ public final class HudPanels {
             int color = assist.color();
 
             for (String line : scratch) {
-                panel.lines.add(line);
+                panel.lines.add(net.developer.chromavisuals.Translations.hudLine(line));
                 panel.colors.add(color);
                 panel.owners.add(assist);
             }

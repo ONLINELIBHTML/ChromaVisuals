@@ -28,7 +28,11 @@ public class CustomCrosshairModule extends Module {
     public final NumberSetting gap = register(new NumberSetting("Gap", "Gap from the center", 0, 20, 1, 3, " px"));
     public final ColorSetting color = register(new ColorSetting("Color", "Crosshair color", 255, 255, 255, 255).hud());
     public final BooleanSetting outline = register(new BooleanSetting("Outline", "Black outline for contrast", true));
-    public final BooleanSetting dynamic = register(new BooleanSetting("Dynamic Mode", "Expands while moving", true));
+    public final BooleanSetting dynamic = register(new BooleanSetting("Dynamic Mode",
+            "Opens up after a hit and closes when the attack is recharged", true));
+    public final NumberSetting spread = register(new NumberSetting("Max Spread", "How far the arms open right after a hit", 1, 12, 1, 6, " px"));
+    public final BooleanSetting dimCharging = register(new BooleanSetting("Dim While Charging",
+            "Crosshair is see-through until the hit is ready", true));
 
     public CustomCrosshairModule() {
         super("Custom Crosshair", "Your own crosshair", Category.VISUALS, false);
@@ -46,18 +50,25 @@ public class CustomCrosshairModule extends Module {
         int cx = client.getWindow().getGuiScaledWidth() / 2;
         int cy = client.getWindow().getGuiScaledHeight() / 2;
 
+        float charge = this.dynamic.get() ? Math.max(0f, Math.min(1f, client.player.getAttackStrengthScale(0.0f))) : 1f;
+        this.draw(graphics, cx + Math.round(this.offsetX.get()), cy + Math.round(this.offsetY.get()), this.gapFor(charge), charge);
+    }
+
+    /** Зазор при заряде удара charge (0 - только ударил, 1 - готов). */
+    public int gapFor(float charge) {
         int gp = Math.round(this.gap.get());
-
         if (this.dynamic.get()) {
-            float speed = (float) client.player.getDeltaMovement().horizontalDistance();
-            gp += Math.round(Math.min(6f, speed * 40f));
+            gp += Math.round((1f - charge) * this.spread.get());
         }
+        return gp;
+    }
 
-        this.draw(graphics, cx + Math.round(this.offsetX.get()), cy + Math.round(this.offsetY.get()), gp);
+    public void draw(GuiGraphicsExtractor graphics, int ccx, int ccy, int gp) {
+        this.draw(graphics, ccx, ccy, gp, 1f);
     }
 
     /** Draws the crosshair with the current settings, used by the menu preview too. */
-    public void draw(GuiGraphicsExtractor graphics, int ccx, int ccy, int gp) {
+    public void draw(GuiGraphicsExtractor graphics, int ccx, int ccy, int gp, float charge) {
         int th = Math.round(this.thickness.get());
         int left = Math.round(this.lenLeft.get());
         int right = Math.round(this.lenRight.get());
@@ -66,10 +77,15 @@ public class CustomCrosshairModule extends Module {
 
         if (this.outline.get()) {
             this.drawCross(graphics, ccx, ccy, th + 2, Math.max(0, gp - 1),
-                    left + 1, right + 1, up + 1, down + 1, 0xC0000000);
+                    left + 1, right + 1, up + 1, down + 1, charge < 1f && this.dimCharging.get() ? 0x60000000 : 0xC0000000);
         }
 
-        this.drawCross(graphics, ccx, ccy, th, gp, left, right, up, down, this.color.argb());
+        int c = this.color.argb();
+        if (charge < 1f && this.dimCharging.get()) {
+            int a = Math.round(((c >>> 24) & 0xFF) * (0.35f + 0.4f * charge));
+            c = (a << 24) | (c & 0xFFFFFF);
+        }
+        this.drawCross(graphics, ccx, ccy, th, gp, left, right, up, down, c);
     }
 
     private void drawCross(GuiGraphicsExtractor g, int cx, int cy, int th, int gap, int left, int right, int up, int down, int color) {

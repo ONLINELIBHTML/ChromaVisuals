@@ -45,18 +45,50 @@ public class FreeLookModule extends Module {
     private long lastNanos;
 
     public FreeLookModule() {
-        super("Free Look", "Look around without turning",
+        super("Free Look", "Look around without turning while the key is used",
                 Category.OVERVIEW, false, KeybindSetting.NONE);
         INSTANCE = this;
     }
 
-    @Override
-    public boolean holdToActivate() {
-        return this.activation.index() == 0;
+    private boolean active;
+
+    /** Свободный обзор сейчас работает: функция включена в меню и клавиша задействована. */
+    public boolean isActive() {
+        return this.isEnabled() && this.active;
     }
 
     @Override
-    protected void onEnable() {
+    public boolean hasActivationKey() {
+        return true;
+    }
+
+    @Override
+    public void onActivationKey(boolean down) {
+        if (this.activation.index() == 0) {
+            this.setActive(down);
+        } else if (down) {
+            this.setActive(!this.active);
+        }
+    }
+
+    private void setActive(boolean value) {
+        if (value == this.active) {
+            return;
+        }
+        this.active = value;
+        if (value) {
+            this.activate();
+        } else {
+            this.deactivate();
+        }
+    }
+
+    @Override
+    protected void onDisable() {
+        this.setActive(false);
+    }
+
+    private void activate() {
         // Камера стартует ровно по направлению тела
         this.yawOffset = 0f;
         this.pitchOffset = 0f;
@@ -70,8 +102,7 @@ public class FreeLookModule extends Module {
         }
     }
 
-    @Override
-    protected void onDisable() {
+    private void deactivate() {
         // возвращаем вид, который был до Free Look
         if (this.previousView != null) {
             Minecraft.getInstance().options.setCameraType(this.previousView);
@@ -82,7 +113,7 @@ public class FreeLookModule extends Module {
     /** Колёсико мыши во время Free Look меняет дистанцию камеры. true - прокрутка поглощена. */
     public static boolean onScroll(double amount) {
         FreeLookModule m = INSTANCE;
-        if (m == null || !m.isEnabled() || Minecraft.getInstance().screen != null
+        if (m == null || !m.isActive() || Minecraft.getInstance().screen != null
                 || Minecraft.getInstance().options.getCameraType().isFirstPerson() || amount == 0) {
             return false;
         }
@@ -94,7 +125,7 @@ public class FreeLookModule extends Module {
     /** Дистанция камеры от третьего лица, пока включён Free Look (-1 - не меняем). */
     public static float cameraDistance() {
         FreeLookModule m = INSTANCE;
-        return m != null && m.isEnabled() ? m.distance.get() : -1f;
+        return m != null && m.isActive() ? m.distance.get() : -1f;
     }
 
     /** Мгновенно возвращает камеру к направлению тела. */
@@ -117,7 +148,7 @@ public class FreeLookModule extends Module {
         float dt = this.lastNanos == 0L ? 0f : Math.min(0.1f, (now - this.lastNanos) / 1_000_000_000f);
         this.lastNanos = now;
 
-        if (this.isEnabled() || externalHold || (this.yawOffset == 0f && this.pitchOffset == 0f)) {
+        if (this.isActive() || externalHold || (this.yawOffset == 0f && this.pitchOffset == 0f)) {
             return;
         }
 

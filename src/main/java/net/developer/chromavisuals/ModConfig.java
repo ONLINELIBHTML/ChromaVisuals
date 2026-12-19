@@ -14,6 +14,8 @@ public class ModConfig {
     public static boolean hudSyncAccent = true;
     /** Показывать HUD мода поверх размытого фона, пока открыто меню. */
     public static boolean hudInMenu = true;
+    /** Превью визуалов: false - модель в меню, true - кнопка просмотра в мире. */
+    public static boolean previewInWorld;
     /** Вид всех панелей HUD: скругление, рамка, тень, цветная полоска, блик и цвет фона. */
     public static int hudRadius = 5;
     public static boolean hudBorder = true;

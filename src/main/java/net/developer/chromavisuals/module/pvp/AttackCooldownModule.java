@@ -29,7 +29,7 @@ public class AttackCooldownModule extends Module implements HudDraggable {
             "Smooth Color", "Blend from the charging color to the ready color as the hit charges", false));
 
     public AttackCooldownModule() {
-        super("Attack Cooldown", "Attack recharge bar", Category.PVP, true);
+        super("Attack Cooldown", "Attack recharge bar", Category.PVP, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

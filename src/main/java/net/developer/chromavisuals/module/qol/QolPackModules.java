@@ -49,7 +49,7 @@ public final class QolPackModules {
         private Button button;
 
         public ReconnectButtonModule() {
-            super("Reconnect Button", "Reconnect button after a kick", Category.OVERVIEW, true);
+            super("Reconnect Button", "Reconnect button after a kick", Category.OVERVIEW, false);
             ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
                 ServerData server = mc.getCurrentServer();
                 if (server != null && !server.isRealm()) {

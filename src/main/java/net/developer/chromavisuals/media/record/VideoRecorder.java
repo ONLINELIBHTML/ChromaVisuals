@@ -182,8 +182,16 @@ public final class VideoRecorder {
         Minecraft.getInstance().execute(() -> listener.accept(new String[]{title, text, path}));
     }
 
-    public static Path videosDir() {
+    /** Своя папка для видео (настройка Video Recorder) или null. */
+    public static java.util.function.Supplier<Path> folder;
+
+    public static Path defaultVideosDir() {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("videos");
+    }
+
+    public static Path videosDir() {
+        java.util.function.Supplier<Path> f = folder;
+        return f != null ? f.get() : defaultVideosDir();
     }
 
     /** Начать запись (с потока рендера). */

@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class HungerHudModule extends BarHudModule {
 
     public HungerHudModule() {
-        super("Hunger HUD", "Hunger bar", true, 10, 70, 210, 160, 60);
+        super("Hunger HUD", "Hunger bar", false, 10, 70, 210, 160, 60);
     }
 
     @Override

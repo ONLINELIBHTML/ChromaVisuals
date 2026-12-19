@@ -103,14 +103,40 @@ public final class ExtraInfoModules {
     }
 
     public static final class PlayersOnlineModule extends AssistModule {
+        private final net.developer.chromavisuals.api.module.BooleanSetting names = register(
+                new net.developer.chromavisuals.api.module.BooleanSetting("Show Names",
+                        "List the nicknames of players online under the counter", false));
+        private final net.developer.chromavisuals.api.module.NumberSetting maxNames = register(
+                new net.developer.chromavisuals.api.module.NumberSetting("Max Names",
+                        "How many nicknames to show at most", 1, 40, 1, 10, ""));
+
         public PlayersOnlineModule() {
-            super("Players Online", "How many players are on the server", false);
+            super("Players Online", "How many players are on the server, optionally with their nicknames", false);
         }
 
         @Override
-        public String line() {
+        public void collectLines(java.util.List<String> out) {
             Minecraft mc = Minecraft.getInstance();
-            return mc.getConnection() == null ? null : "Players: " + mc.getConnection().getOnlinePlayers().size();
+            if (mc.getConnection() == null) {
+                return;
+            }
+            var players = mc.getConnection().getOnlinePlayers();
+            out.add("Players: " + players.size());
+            if (!this.names.get()) {
+                return;
+            }
+            java.util.List<String> list = new java.util.ArrayList<>();
+            for (var info : players) {
+                list.add(info.getProfile().name());
+            }
+            list.sort(String.CASE_INSENSITIVE_ORDER);
+            int max = Math.round(this.maxNames.get());
+            for (int i = 0; i < list.size() && i < max; i++) {
+                out.add("  " + list.get(i));
+            }
+            if (list.size() > max) {
+                out.add("  +" + (list.size() - max));
+            }
         }
     }
 

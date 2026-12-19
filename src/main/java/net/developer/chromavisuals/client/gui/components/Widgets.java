@@ -205,7 +205,7 @@ public final class Widgets {
             int ty = this.y + 5;
             UiTheme.fill(g, this.x + 2, ty, this.x + 4, ty + font.lineHeight - 1, UiTheme.accent());
             UiTheme.text(g, font, this.title, this.x + 9, ty, UiTheme.TEXT_DIM);
-            int lineX = this.x + 9 + ModFont.width(font, this.title) + 8;
+            int lineX = this.x + 9 + UiTheme.width(font, this.title) + 8;
             UiTheme.fill(g, lineX, ty + 4, this.x + this.w, ty + 5, 0x1AFFFFFF);
         }
     }
@@ -287,7 +287,7 @@ public final class Widgets {
 
             int color = this.enabled ? UiTheme.TEXT : UiTheme.TEXT_FAINT;
             int iconSpace = this.icon != null ? 14 : 0;
-            String text = UiTheme.fit(font, this.label, this.w - 12 - iconSpace);
+            String text = UiTheme.fit(font, net.developer.chromavisuals.Translations.uiDraw(this.label), this.w - 12 - iconSpace);
             int textW = ModFont.width(font, text);
             int startX = this.x + (this.w - textW - iconSpace) / 2;
 
@@ -581,7 +581,7 @@ public final class Widgets {
         private boolean segmented(Font font) {
             int total = 0;
             for (String mode : this.modes) {
-                total += ModFont.width(font, mode) + 12;
+                total += UiTheme.width(font, mode) + 12;
             }
             return this.modes.length <= 3 && total <= this.w * 0.55f;
         }
@@ -598,7 +598,7 @@ public final class Widgets {
                 this.segW = new int[this.modes.length];
 
                 for (int i = 0; i < this.modes.length; i++) {
-                    this.segW[i] = ModFont.width(font, this.modes[i]) + 12;
+                    this.segW[i] = UiTheme.width(font, this.modes[i]) + 12;
                     total += this.segW[i];
                 }
 
@@ -627,7 +627,7 @@ public final class Widgets {
             boolean open = Dropdown.isOpenFor(this.pick);
             this.arrow = UiTheme.approach(this.arrow, open ? 1f : 0f, dt, 16f);
 
-            this.boxW = Math.max(70, Math.min(this.w / 2, ModFont.width(font, value) + 30));
+            this.boxW = Math.max(70, Math.min(this.w / 2, UiTheme.width(font, value) + 30));
             this.boxX = this.x + this.w - 6 - this.boxW;
             int by = this.y + 4;
             int bh = this.h - 8;
@@ -800,9 +800,10 @@ public final class Widgets {
         private void slider(GuiGraphicsExtractor g, Font font, String label, int y, float value, int from, int to) {
             int sx = this.sideX();
             int sw = this.sideW();
-            UiTheme.text(g, font, label, sx, y - 10, UiTheme.TEXT_FAINT);
             String pct = Math.round(value * 100) + "%";
-            UiTheme.text(g, font, pct, sx + sw - ModFont.width(font, pct), y - 10, UiTheme.TEXT_DIM);
+            int pctW = ModFont.width(font, pct);
+            UiTheme.textFit(g, font, label, sx, y - 10, sw - pctW - 6, UiTheme.TEXT_FAINT);
+            UiTheme.text(g, font, pct, sx + sw - pctW, y - 10, UiTheme.TEXT_DIM);
             // градиент полосы: несколько отрезков
             int steps = 12;
             for (int i = 0; i < steps; i++) {
@@ -825,7 +826,7 @@ public final class Widgets {
             int px = this.x + this.w - 12 - pw;
             // цветная «таблетка» с hex, как в современных меню
             UiTheme.rrect(g, px, this.y + 5, pw, 15, 5, 0xFF2B2F45);
-            UiTheme.rrect(g, px, this.y + 5, pw, 15, 5, this.setting.argb());
+            UiTheme.rrectExact(g, px, this.y + 5, pw, 15, 5, this.setting.argb());
             float[] lum = ColorWheel.rgbToHsv(this.setting.rgbHex());
             boolean light = lum[2] > 0.75f && lum[1] < 0.5f || lum[2] > 0.9f;
             UiTheme.text(g, font, hex, px + 7, this.y + 9, light ? 0xFF101218 : 0xFFFFFFFF);
@@ -868,7 +869,7 @@ public final class Widgets {
                 if (sel || i == over) {
                     UiTheme.rrectBorder(g, sx - 2, sy - 2, SWATCH + 4, SWATCH + 4, 7, sel ? 0xFFFFFFFF : 0x88FFFFFF);
                 }
-                UiTheme.rrect(g, sx, sy, SWATCH, SWATCH, SWATCH / 2, PALETTE[i]);
+                UiTheme.rrectExact(g, sx, sy, SWATCH, SWATCH, SWATCH / 2, PALETTE[i]);
             }
         }
 
@@ -1095,7 +1096,7 @@ public final class Widgets {
             int ty = textY(font, this.y, this.h);
 
             String label = wait ? "Press a key…" : keyName(this.setting.key());
-            int pw = Math.max(70, ModFont.width(font, label) + 24);
+            int pw = Math.max(70, (this.setting.isBound() && !wait ? ModFont.width(font, label) : UiTheme.width(font, label)) + 24);
             int px = this.x + this.w - 10 - pw;
 
             UiTheme.textFit(g, font, this.name, this.x + 10, ty, px - this.x - 16, UiTheme.TEXT);
@@ -1103,8 +1104,13 @@ public final class Widgets {
             int border = wait ? UiTheme.accent() : UiTheme.lerpColor(UiTheme.BORDER, UiTheme.BORDER_STRONG, this.hoverAnim);
             UiTheme.rrect(g, px, this.y + 4, pw, this.h - 8, 5, wait ? UiTheme.withAlpha(UiTheme.accent(), 0.22f) : 0xFF0F111B);
             UiTheme.rrectBorder(g, px, this.y + 4, pw, this.h - 8, 5, border);
-            UiTheme.textCentered(g, font, label, px + pw / 2, ty,
-                    wait ? UiTheme.accentLight() : (this.setting.isBound() ? UiTheme.TEXT : UiTheme.TEXT_FAINT));
+            int labelColor = wait ? UiTheme.accentLight() : (this.setting.isBound() ? UiTheme.TEXT : UiTheme.TEXT_FAINT);
+            if (!wait && this.setting.isBound()) {
+                // название клавиши не переводится: Insert остаётся Insert
+                UiTheme.textCenteredRaw(g, font, label, px + pw / 2, ty, labelColor);
+            } else {
+                UiTheme.textCentered(g, font, label, px + pw / 2, ty, labelColor);
+            }
         }
 
         @Override
@@ -1211,7 +1217,7 @@ public final class Widgets {
                 String hex = String.format("#%06X", color.rgbHex());
                 int pw = ModFont.width(font, hex) + 10;
                 int px = iconsLeft - 4 - pw;
-                UiTheme.rrect(g, px, this.y + 5, pw, this.h - 10, 4, 0xFF000000 | color.rgbHex());
+                UiTheme.rrectExact(g, px, this.y + 5, pw, this.h - 10, 4, 0xFF000000 | color.rgbHex());
                 float[] hsv = ColorWheel.rgbToHsv(color.rgbHex());
                 UiTheme.text(g, font, hex, px + 5, textY(font, this.y, this.h), hsv[2] > 0.8f && hsv[1] < 0.5f ? 0xFF101218 : 0xFFFFFFFF);
                 iconsLeft = px;
@@ -1228,7 +1234,7 @@ public final class Widgets {
                 int kx = textX + ModFont.width(font, name) + 6;
                 UiTheme.rrect(g, kx, this.y + 4, keyW, this.h - 8, 4, 0xFF0F111B);
                 UiTheme.rrectBorder(g, kx, this.y + 4, keyW, this.h - 8, 4, UiTheme.BORDER_STRONG);
-                UiTheme.textCentered(g, font, key, kx + keyW / 2, ty, UiTheme.TEXT);
+                UiTheme.textCenteredRaw(g, font, key, kx + keyW / 2, ty, UiTheme.TEXT);
             }
 
             // Иконки: звезда (видна при наведении или если в избранном), настройки, переключатель

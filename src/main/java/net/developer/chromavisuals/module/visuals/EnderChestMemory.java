@@ -1,10 +1,8 @@
-package net.developer.chromavisuals.module.overview;
+package net.developer.chromavisuals.module.visuals;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import net.developer.chromavisuals.Translations;
-import net.developer.chromavisuals.api.module.Category;
-import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.config.SafeJsonFile;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.loader.api.FabricLoader;
@@ -29,8 +27,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Запоминает содержимое эндер-сундука и показывает его в подсказке к эндер-сундуку. */
-public class EnderChestMemoryModule extends Module {
+/**
+ * Часть Shulker Preview: запоминает содержимое эндер-сундука и показывает его
+ * в подсказке к эндер-сундуку. Работает, пока включён Shulker Preview.
+ */
+public final class EnderChestMemory {
+
+    private static EnderChestMemory instance;
 
     private static final Gson GSON = new Gson();
     private static final Type TYPE = new TypeToken<HashMap<String, LinkedHashMap<String, Integer>>>() { }.getType();
@@ -41,13 +44,20 @@ public class EnderChestMemoryModule extends Module {
     private boolean loaded;
     private String lastSaved = "";
 
-    public EnderChestMemoryModule() {
-        super("Ender Chest Memory", "Shows ender chest contents anywhere", Category.OVERVIEW, false);
+    private EnderChestMemory() {
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
-            if (this.isEnabled() && stack.is(Items.ENDER_CHEST)) {
+            if (ShulkerPreviewModule.enderChestOn() && stack.is(Items.ENDER_CHEST)) {
                 this.appendTooltip(lines);
             }
         });
+    }
+
+    /** Подключает подсказку эндер-сундука (один раз). */
+    static EnderChestMemory get() {
+        if (instance == null) {
+            instance = new EnderChestMemory();
+        }
+        return instance;
     }
 
     private static Path file() {
@@ -77,8 +87,7 @@ public class EnderChestMemoryModule extends Module {
         return null;
     }
 
-    @Override
-    public void onTick() {
+    void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.screen instanceof ContainerScreen screen) || mc.player == null) {
             return;

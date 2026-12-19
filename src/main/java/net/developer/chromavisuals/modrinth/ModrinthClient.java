@@ -199,6 +199,83 @@ public final class ModrinthClient {
         }
     }
 
+    /** id проектов Modrinth, чьи файлы лежат в папке mods (по SHA-1 файлов). */
+    private static final Set<String> INSTALLED_PROJECTS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile boolean scanned;
+
+    /**
+     * Один раз за запуск: считает SHA-1 всех jar в папке mods и спрашивает у Modrinth,
+     * каким проектам они принадлежат. Так находятся моды, у которых id не совпадает со slug
+     * (например, Xaero's Minimap: slug xaeros-minimap, id xaerominimap).
+     */
+    public static void scanInstalled() {
+        if (scanned) {
+            return;
+        }
+        scanned = true;
+        CompletableFuture.runAsync(() -> {
+            try (var stream = Files.list(modsFolder())) {
+                JsonArray hashes = new JsonArray();
+                for (Path file : stream.filter(f -> f.toString().endsWith(".jar")).toList()) {
+                    java.security.MessageDigest sha1 = java.security.MessageDigest.getInstance("SHA-1");
+                    try (InputStream in = Files.newInputStream(file)) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            sha1.update(buf, 0, n);
+                        }
+                    }
+                    hashes.add(java.util.HexFormat.of().formatHex(sha1.digest()));
+                }
+                if (hashes.isEmpty()) {
+                    return;
+                }
+                JsonObject body = new JsonObject();
+                body.add("hashes", hashes);
+                body.addProperty("algorithm", "sha1");
+                HttpRequest request = HttpRequest.newBuilder(URI.create(API + "/version_files"))
+                        .timeout(Duration.ofSeconds(20))
+                        .header("User-Agent", USER_AGENT)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+                        .build();
+                HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                if (response.statusCode() != 200) {
+                    return;
+                }
+                for (var e : JsonParser.parseString(response.body()).getAsJsonObject().entrySet()) {
+                    if (e.getValue().isJsonObject()) {
+                        INSTALLED_PROJECTS.add(str(e.getValue().getAsJsonObject(), "project_id"));
+                    }
+                }
+            } catch (Exception ignored) {
+                scanned = false; // нет сети: попробуем при следующем открытии
+            }
+        });
+    }
+
+    private static String norm(String s) {
+        return s == null ? "" : s.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    /** Установлен ли мод: по файлам в папке mods, по id или по названию загруженного мода. */
+    public static boolean loaded(Project p) {
+        if (INSTALLED_PROJECTS.contains(p.id()) || loaded(p.slug())) {
+            return true;
+        }
+        String title = norm(p.title());
+        String slug = norm(p.slug());
+        for (var mod : FabricLoader.getInstance().getAllMods()) {
+            var meta = mod.getMetadata();
+            String name = norm(meta.getName());
+            String id = norm(meta.getId());
+            if ((!title.isEmpty() && (title.equals(name) || title.equals(id))) || slug.equals(id) || slug.equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Загружен ли мод с таким slug в этой игре. */
     public static boolean loaded(String slug) {
         return FabricLoader.getInstance().isModLoaded(slug) || FabricLoader.getInstance().isModLoaded(slug.replace('-', '_'));

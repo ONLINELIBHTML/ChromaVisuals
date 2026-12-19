@@ -28,9 +28,27 @@ public class ShulkerPreviewModule extends Module {
     private static final int TITLE = 14;
 
     public ShulkerPreviewModule() {
-        super("Shulker Preview", "See shulker contents on hover",
+        super("Shulker Preview", "See shulker and ender chest contents on hover",
                 Category.VISUALS, false);
         INSTANCE = this;
+        EnderChestMemory.get();
+    }
+
+    private final net.developer.chromavisuals.api.module.BooleanSetting enderChest = register(
+            new net.developer.chromavisuals.api.module.BooleanSetting("Ender Chest Contents",
+                    "Remembers your ender chest and shows its items in the ender chest tooltip", true));
+
+    /** Подсказка эндер-сундука включена вместе с превью шалкера. */
+    public static boolean enderChestOn() {
+        ShulkerPreviewModule m = INSTANCE;
+        return m != null && m.isEnabled() && m.enderChest.get();
+    }
+
+    @Override
+    public void onTick() {
+        if (this.enderChest.get()) {
+            EnderChestMemory.get().tick();
+        }
     }
 
     private final net.developer.chromavisuals.api.module.ModeSetting lockKey = register(new net.developer.chromavisuals.api.module.ModeSetting(

@@ -44,7 +44,7 @@ public class DurabilityWarningModule extends Module implements HudDraggable {
     private final Set<String> warned = new HashSet<>();
 
     public DurabilityWarningModule() {
-        super("Durability Warning", "Warns before armor or tools break", Category.HUD, true);
+        super("Durability Warning", "Warns before armor or tools break", Category.HUD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
     }

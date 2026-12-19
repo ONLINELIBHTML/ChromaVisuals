@@ -73,7 +73,7 @@ public class NotepadScreen extends MenuScreenBase {
 
         int cx = this.winX + SIDE_W + 10;
         int cw = this.winW - SIDE_W - 20;
-        int addW = 54;
+        int addW = Math.max(54, Math.max(UiTheme.width(this.font, "Add"), UiTheme.width(this.font, "Save")) + 24);
         this.input = new TextField(HINTS[page]).maxLength(200)
                 .onChange(text -> {
                     if (page == DEATHS) {
@@ -217,7 +217,7 @@ public class NotepadScreen extends MenuScreenBase {
                 this.add(new Widgets.Button("Clear history", Widgets.Button.DANGER, () -> {
                     Notepad.deaths().clear();
                     Notepad.save();
-                }).size(120, 20), y + 4);
+                }).size(UiTheme.width(this.font, "Clear history") + 28, 20), y + 4);
             }
         }
     }
@@ -236,7 +236,7 @@ public class NotepadScreen extends MenuScreenBase {
         int tx = this.winX + (this.parent != null ? 36 : 14);
         int ty = this.winY + (HEADER_H - this.font.lineHeight) / 2 + 1;
         UiTheme.textBold(g, this.font, "Notepad", tx, ty, UiTheme.TEXT);
-        String sub = PAGES[page];
+        String sub = net.developer.chromavisuals.Translations.ui(PAGES[page]);
         UiTheme.text(g, this.font, "·  " + sub, tx + UiTheme.widthBold(this.font, "Notepad") + 6, ty, UiTheme.TEXT_FAINT);
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H, this.winX + this.winW - 1, this.winY + HEADER_H + 1, 0x1AFFFFFF);
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H + 1, this.winX + SIDE_W, this.winY + this.winH - 1, 0x40080910);
@@ -274,14 +274,14 @@ public class NotepadScreen extends MenuScreenBase {
 
         /** Рисует кнопку-надпись, правый край в rx. Возвращает левый край. */
         int button(GuiGraphicsExtractor g, Font font, String label, int rx, int color) {
-            int bw = ModFont.width(font, label) + 10;
+            int bw = UiTheme.width(font, label) + 12;
             int bx = rx - bw;
             int by = this.y + (this.h - 14) / 2;
             boolean over = this.hovered && this.mouseX >= bx && this.mouseX < rx && this.mouseY >= by && this.mouseY < by + 14;
             UiTheme.rrect(g, bx, by, bw, 14, 7, UiTheme.withAlpha(color, over ? 0.35f : 0.16f));
             UiTheme.textCentered(g, font, label, bx + bw / 2, by + 3, over ? 0xFFFFFFFF : color);
             this.buttons.put(label, new int[]{bx, by, bw, 14});
-            return bx - 4;
+            return bx - 6;
         }
 
         String buttonAt(double mx, double my) {
@@ -314,7 +314,10 @@ public class NotepadScreen extends MenuScreenBase {
         NoteRow(Notepad.Note note, int w) {
             super(w, 0);
             this.note = note;
-            this.lines = UiTheme.wrap(NotepadScreen.this.font, note.text, w - 150, 6);
+            Font f = NotepadScreen.this.font;
+            int buttons = UiTheme.width(f, "Delete") + UiTheme.width(f, "Copy")
+                    + Math.max(UiTheme.width(f, "Pin"), UiTheme.width(f, "Unpin")) + 3 * 18 + 14;
+            this.lines = UiTheme.wrap(f, note.text, Math.max(60, w - buttons), 6);
             this.size(w, Math.max(26, 8 + this.lines.size() * 10 + 10));
         }
 
@@ -326,7 +329,7 @@ public class NotepadScreen extends MenuScreenBase {
             }
             int ty = this.y + 5;
             for (String line : this.lines) {
-                UiTheme.text(g, font, line, this.x + 9, ty, UiTheme.TEXT);
+                ModFont.draw(g, font, line, this.x + 9, ty, UiTheme.TEXT, false);
                 ty += 10;
             }
             UiTheme.text(g, font, this.note.time, this.x + 9, ty, UiTheme.TEXT_FAINT);
@@ -457,7 +460,7 @@ public class NotepadScreen extends MenuScreenBase {
             String dist = distance(this.death.x, this.death.y, this.death.z, this.death.dimension);
             String sub = this.death.time + "  ·  " + coords(this.death.x, this.death.y, this.death.z) + "  ·  "
                     + Notepad.shortDimension(this.death.dimension) + (dist.isEmpty() ? "" : "  ·  " + dist)
-                    + "  ·  lvl " + this.death.level + (this.death.world.isEmpty() ? "" : "  ·  " + this.death.world);
+                    + "  ·  " + net.developer.chromavisuals.Translations.ui("lvl") + " " + this.death.level + (this.death.world.isEmpty() ? "" : "  ·  " + this.death.world);
             UiTheme.textFit(g, font, sub, tx, this.y + 17, rx - tx - 4, UiTheme.TEXT_FAINT);
         }
 
@@ -494,8 +497,8 @@ public class NotepadScreen extends MenuScreenBase {
                 }
             }
             String top = causes.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("-");
-            this.line1 = "Deaths: " + deaths.size() + "   ·   today: " + todayCount;
-            this.line2 = "Most often: " + top;
+            this.line1 = net.developer.chromavisuals.Translations.ui("Deaths") + ": " + deaths.size() + "   ·   " + net.developer.chromavisuals.Translations.ui("today") + ": " + todayCount;
+            this.line2 = net.developer.chromavisuals.Translations.ui("Most often:") + " " + top;
         }
 
         @Override
@@ -530,7 +533,7 @@ public class NotepadScreen extends MenuScreenBase {
                 case PLACES -> Notepad.places().size();
                 default -> Notepad.deaths().size();
             };
-            UiTheme.text(g, font, PAGES[this.index], this.x + 12, this.y + (this.h - font.lineHeight) / 2 + 1, color);
+            UiTheme.text(g, font, net.developer.chromavisuals.Translations.ui(PAGES[this.index]), this.x + 12, this.y + (this.h - font.lineHeight) / 2 + 1, color);
             if (count > 0) {
                 String c = String.valueOf(count);
                 int cw = ModFont.width(font, c) + 8;

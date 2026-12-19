@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class ArmorHudModule extends BarHudModule {
 
     public ArmorHudModule() {
-        super("Armor HUD", "Armor bar", true, 10, 60, 150, 150, 160);
+        super("Armor HUD", "Armor bar", false, 10, 60, 150, 150, 160);
     }
 
     @Override

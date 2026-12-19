@@ -11,16 +11,20 @@ import net.minecraft.network.chat.TextColor;
 
 import java.util.Locale;
 
-/** Подсвечивает сообщения, где упомянут ваш ник или ваши слова, и играет звук. */
-public class ChatMentionsModule extends Module {
+/**
+ * Chat Notify: подсвечивает сообщения, где упомянут ваш ник или ваши слова, и играет звук.
+ * Друзья добавляются в поле "Friends" на странице функции (ники через запятую).
+ */
+public class ChatNotifyModule extends Module {
 
-    public static ChatMentionsModule INSTANCE;
+    public static ChatNotifyModule INSTANCE;
 
     private final TextSetting nicks = register(new TextSetting("My Other Nicks",
             "Your other nicknames and short names, separated by commas (Steve, stev, st3ve)", "", "nick2, nick3", 300));
     private final TextSetting words = register(new TextSetting("Extra Words", "More words to watch for, separated by commas", "", "base, help", 300));
     private final TextSetting friends = register(new TextSetting("Friends",
-            "Nicks of friends, separated by commas: their messages get their own color", "", "friend1, friend2", 300));
+            "Type your friends' nicknames here, separated by commas (Alex, Notch). Their messages get their own color "
+                    + "and can play a sound", "", "friend1, friend2", 300));
     private final ColorSetting friendColor = register(new ColorSetting("Friend Color", "Color of messages from friends", 110, 220, 140, 255));
     private final ColorSetting color = register(new ColorSetting("Color", "Color of highlighted messages", 255, 211, 74, 255));
     private final BooleanSetting sound = register(new BooleanSetting("Sound", "Play a sound when you are mentioned", true));
@@ -32,11 +36,13 @@ public class ChatMentionsModule extends Module {
     private final net.developer.chromavisuals.api.module.NumberSetting pitch = register(new net.developer.chromavisuals.api.module.NumberSetting(
             "Pitch", "Higher or lower sound", 50, 200, 5, 100, "%"));
     private final BooleanSetting friendSound = register(new BooleanSetting("Friend Sound", "Also play the sound on every message from a friend", false));
+    private final BooleanSetting mine = register(new BooleanSetting("Check My Messages",
+            "Also react to your own messages. Handy to test the setup alone in single player", false));
 
     private long lastSound;
 
     private static void previewSound() {
-        ChatMentionsModule m = INSTANCE;
+        ChatNotifyModule m = INSTANCE;
         if (m != null && m.volume != null && Minecraft.getInstance().player != null) {
             m.playSound();
         }
@@ -46,20 +52,19 @@ public class ChatMentionsModule extends Module {
         net.developer.chromavisuals.util.NotifySounds.play(this.soundType.index(), this.volume.get() / 100f, this.pitch.get() / 100f);
     }
 
-    public ChatMentionsModule() {
-        super("Chat Mentions", "Highlights messages with your nick", Category.OVERVIEW, false);
+    public ChatNotifyModule() {
+        super("Chat Notify", "Color and sound when someone writes your nick, your words or when a friend writes", Category.OVERVIEW, false);
         INSTANCE = this;
     }
 
     public static Component process(Component contents) {
-        ChatMentionsModule m = INSTANCE;
+        ChatNotifyModule m = INSTANCE;
         Minecraft mc = Minecraft.getInstance();
         if (m == null || !m.isEnabled() || mc.player == null) {
             return contents;
         }
         String name = mc.player.getGameProfile().name();
-        String text = contents.getString();
-        String lower = text.toLowerCase(Locale.ROOT);
+        String lower = stripTime(contents.getString().toLowerCase(Locale.ROOT));
         // Ищем только в сообщениях игроков: "<Ник> текст", "[Ник] текст", "Ранг Ник: текст".
         // Ответы команд вроде "Teleported Ник to ..." не подсвечиваются.
         int sep = senderEnd(lower);
@@ -69,7 +74,7 @@ public class ChatMentionsModule extends Module {
         String sender = lower.substring(0, sep);
         String body = lower.substring(sep);
         String me = name.toLowerCase(Locale.ROOT);
-        if (containsWord(sender, me)) {
+        if (containsWord(sender, me) && !m.mine.get()) {
             return contents;
         }
         boolean friend = anyWord(sender, m.friends.get());
@@ -89,18 +94,33 @@ public class ChatMentionsModule extends Module {
                 .append(contents.copy().withStyle(s -> s.withColor(tc)));
     }
 
+    /** Убирает метку времени в начале ("[12:30] "), её добавляет Chat Tweaks или сервер. */
+    private static String stripTime(String text) {
+        java.util.regex.Matcher m = TIME.matcher(text);
+        return m.lookingAt() ? text.substring(m.end()) : text;
+    }
+
+    private static final java.util.regex.Pattern TIME = java.util.regex.Pattern.compile("\\s*[\\[(]?\\d{1,2}:\\d{2}(:\\d{2})?[\\])]?\\s+");
+
     private static int senderEnd(String text) {
-        if (text.startsWith("<") || text.startsWith("[")) {
-            int end = text.indexOf(text.charAt(0) == '<' ? '>' : ']');
-            if (end > 0 && end < 48) {
-                return end + 1;
-            }
-        }
         int best = -1;
         for (String sepStr : new String[]{": ", " \u00bb ", " > ", " | ", " -> ", " \u2192 "}) {
             int i = text.indexOf(sepStr);
             if (i > 0 && i < 48 && (best < 0 || i < best)) {
                 best = i + sepStr.length() - 1;
+            }
+        }
+        if (text.startsWith("<")) {
+            int end = text.indexOf('>');
+            if (end > 0 && end < 48 && (best < 0 || end < best)) {
+                return end + 1;
+            }
+        }
+        if (best < 0 && text.startsWith("[")) {
+            // "[Ник] текст" без двоеточия
+            int end = text.indexOf(']');
+            if (end > 0 && end < 48) {
+                return end + 1;
             }
         }
         return best;

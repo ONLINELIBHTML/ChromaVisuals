@@ -30,7 +30,7 @@ public final class InfoModules {
 
     public static final class FpsModule extends AssistModule {
         public FpsModule() {
-            super("FPS", "Frame rate", Category.PERFORMANCE, true);
+            super("FPS", "Frame rate", Category.PERFORMANCE, false);
         }
 
         @Override

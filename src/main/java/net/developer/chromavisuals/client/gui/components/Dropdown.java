@@ -53,7 +53,7 @@ public final class Dropdown {
 
         int widest = 0;
         for (String o : options) {
-            widest = Math.max(widest, ModFont.width(font, o));
+            widest = Math.max(widest, UiTheme.width(font, o));
         }
 
         this.w = Math.min(screenW - 8, Math.max(anchorW, widest + 34));

@@ -25,6 +25,16 @@ public final class Translations {
     private static final Map<String, String> RUSSIAN_DESCRIPTIONS = load("descriptions_ru.json");
     private static final Map<String, String> LEGACY_NAMES = load("legacy_names.json");
     private static final Map<String, String> RUSSIAN_UI = load("ui_ru.json");
+    private static final Map<String, String> RUSSIAN_HUD = load("hud_ru.json");
+    /** Ключи HUD-перевода от длинных к коротким, чтобы "Rain in" заменялось раньше "Rain". */
+    private static final java.util.List<String> HUD_KEYS = RUSSIAN_HUD.keySet().stream()
+            .sorted((a, b) -> b.length() - a.length()).toList();
+    private static final Map<String, String> HUD_CACHE = new java.util.LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return this.size() > 600;
+        }
+    };
 
     private static final Map<String, Map<String, String>> HELP = loadHelp();
 
@@ -123,6 +133,86 @@ public final class Translations {
             }
         }
         return s;
+    }
+
+    /**
+     * Строка информационной панели HUD на русском: "Sleep: you can sleep" -> "Сон: можно спать".
+     * Переводятся подписи до двоеточия и известные слова (стороны света, фазы луны, единицы).
+     */
+    public static String hudLine(String line) {
+        if (line == null || line.isEmpty() || !ModConfig.descriptionsRussian || RUSSIAN_HUD.isEmpty()) {
+            return line;
+        }
+        String cached = HUD_CACHE.get(line);
+        if (cached != null) {
+            return cached;
+        }
+        String result = translateHud(line, true);
+        HUD_CACHE.put(line, result);
+        return result;
+    }
+
+    /** Осторожный вариант для любого текста HUD: только целая строка или подпись до двоеточия. */
+    public static String hudText(String text) {
+        if (text == null || text.isEmpty() || !ModConfig.descriptionsRussian || RUSSIAN_HUD.isEmpty()) {
+            return text;
+        }
+        String cached = HUD_CACHE.get(text);
+        if (cached != null) {
+            return cached;
+        }
+        String result = translateHud(text, false);
+        HUD_CACHE.put(text, result);
+        return result;
+    }
+
+    private static String translateHud(String line, boolean words) {
+        // иконка в начале строки ("\u0001id\u0002") не трогается
+        int start = 0;
+        if (line.charAt(0) == net.developer.chromavisuals.module.assist.AssistModule.ICON
+                || line.charAt(0) == net.developer.chromavisuals.module.assist.AssistModule.ITEM) {
+            start = Math.max(0, line.indexOf(net.developer.chromavisuals.module.assist.AssistModule.ICON_END) + 1);
+        }
+        String prefix = line.substring(0, start);
+        String body = line.substring(start);
+        if (body.startsWith("  ")) {
+            return line; // ник в списке игроков
+        }
+        String whole = RUSSIAN_HUD.get(body);
+        if (whole != null) {
+            return prefix + whole;
+        }
+        if (!words) {
+            int colon = body.indexOf(':');
+            if (colon > 0 && colon < 30) {
+                String label = RUSSIAN_HUD.get(body.substring(0, colon + 1));
+                if (label != null) {
+                    return prefix + label + body.substring(colon + 1);
+                }
+            }
+            return line;
+        }
+        StringBuilder sb = new StringBuilder(body);
+        for (String key : HUD_KEYS) {
+            String value = RUSSIAN_HUD.get(key);
+            boolean label = key.endsWith(":");
+            int i = sb.indexOf(key);
+            while (i >= 0) {
+                int end = i + key.length();
+                boolean startOk = i == 0 || !Character.isLetterOrDigit(sb.charAt(i - 1));
+                boolean endOk = end >= sb.length() || !Character.isLetterOrDigit(sb.charAt(end)) || !Character.isLetterOrDigit(key.charAt(key.length() - 1));
+                if (label) {
+                    startOk = i == 0 || sb.charAt(i - 1) == ' ';
+                }
+                if (startOk && endOk) {
+                    sb.replace(i, end, value);
+                    i = sb.indexOf(key, i + value.length());
+                } else {
+                    i = sb.indexOf(key, i + 1);
+                }
+            }
+        }
+        return prefix + sb;
     }
 
     /** Прежнее русское название (для чтения старых конфигов) или null. */

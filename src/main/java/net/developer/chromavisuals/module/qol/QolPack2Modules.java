@@ -229,6 +229,10 @@ public final class QolPack2Modules {
     public static final class DeathScreenshotModule extends Module {
         private boolean wasDead;
         private int delay = -1;
+        private final net.developer.chromavisuals.api.module.FolderSetting folder = register(
+                new net.developer.chromavisuals.api.module.FolderSetting("Save Folder",
+                        "Where death screenshots are saved",
+                        () -> Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots").resolve("deaths")));
 
         public DeathScreenshotModule() {
             super("Death Screenshot", "Screenshot when you die", Category.OVERVIEW, false);
@@ -250,7 +254,19 @@ public final class QolPack2Modules {
             this.wasDead = dead;
             if (this.delay > 0 && --this.delay == 0) {
                 this.delay = -1;
-                Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(), msg -> mc.execute(() -> mc.gui.getChat().addClientSystemMessage(msg)));
+                java.nio.file.Path file = this.folder.folder().resolve("death_"
+                        + new java.text.SimpleDateFormat("yyyy-MM-dd_HH.mm.ss").format(new java.util.Date()) + ".png");
+                Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> net.minecraft.util.Util.ioPool().execute(() -> {
+                    try (image) {
+                        image.writeToFile(file);
+                        mc.execute(() -> mc.gui.getChat().addClientSystemMessage(Component.literal(
+                                net.developer.chromavisuals.Translations.ui("Death screenshot saved:") + " " + file)));
+                    } catch (Exception e) {
+                        mc.execute(() -> mc.gui.getChat().addClientSystemMessage(Component.literal(
+                                net.developer.chromavisuals.Translations.ui("Could not save the death screenshot"))
+                                .withStyle(ChatFormatting.RED)));
+                    }
+                }));
             }
         }
     }

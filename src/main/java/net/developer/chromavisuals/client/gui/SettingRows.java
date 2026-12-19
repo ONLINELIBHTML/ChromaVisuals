@@ -29,6 +29,8 @@ public final class SettingRows {
             row = new Widgets.ModeRow(m.name(), m.modes(), m::index, m::setIndex, w);
         } else if (setting instanceof ColorSetting c) {
             row = new Widgets.ColorRow(c.name(), c, true, w);
+        } else if (setting instanceof net.developer.chromavisuals.api.module.FolderSetting f) {
+            row = new net.developer.chromavisuals.client.gui.components.FolderRow(f, w);
         } else if (setting instanceof TextSetting t) {
             TextField field = new TextField(t.hint()).maxLength(t.maxLength()).prefix(t.name());
             field.setValue(t.get());
@@ -40,7 +42,9 @@ public final class SettingRows {
         }
 
         if (row != null) {
-            row.tooltip(setting.description());
+            row.tooltip(setting instanceof net.developer.chromavisuals.api.module.FolderSetting
+                    ? setting.description() + ". " + net.developer.chromavisuals.Translations.ui("Right click: back to the default folder")
+                    : setting.description());
         }
 
         return row;

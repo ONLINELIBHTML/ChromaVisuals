@@ -73,7 +73,7 @@ public final class FeatureGroups {
         group("F5 Camera", "Third person camera distance and skipping the front view",
                 "Third Person Camera", "Skip Front View");
         group("Chat+", "Timestamps, longer history, filter, mentions, emojis, calculator, clear chat",
-                "Chat Tweaks", "Chat History+", "Chat Mentions", "Chat Filter", "Chat Emojis", "Chat Calculator",
+                "Chat Tweaks", "Chat History+", "Chat Notify", "Chat Filter", "Chat Emojis", "Chat Calculator",
                 "Clear Chat");
         group("Share Coordinates+", "Send or copy your coordinates with a key",
                 "Share Coordinates", "Copy Coordinates");

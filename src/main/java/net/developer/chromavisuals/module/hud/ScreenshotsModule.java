@@ -59,11 +59,37 @@ public class ScreenshotsModule extends Module {
 
     public ScreenshotsModule() {
         super("Screenshots+", "Preview after F2: copy, open, delete",
-                Category.MEDIA, true);
+                Category.MEDIA, false);
     }
 
+    private final net.developer.chromavisuals.api.module.FolderSetting folder = register(
+            new net.developer.chromavisuals.api.module.FolderSetting("Save Folder",
+                    "Where F2 screenshots end up. The game saves them as usual, then they are moved here",
+                    () -> Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots")));
+
+    /** Папка, куда игра сохраняет скриншоты по F2. */
     private File dir() {
         return new File(Minecraft.getInstance().gameDirectory, "screenshots");
+    }
+
+    /** Папка, куда скриншоты складываются (своя или стандартная). */
+    private File target() {
+        return this.folder.folder().toFile();
+    }
+
+    /** Переносит новый скриншот в свою папку, если она задана. */
+    private File moveToTarget(File shot) {
+        File target = this.target();
+        try {
+            if (target.getCanonicalPath().equals(shot.getParentFile().getCanonicalPath())) {
+                return shot;
+            }
+            java.nio.file.Path dst = target.toPath().resolve(shot.getName());
+            Files.move(shot.toPath(), dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            return dst.toFile();
+        } catch (Exception e) {
+            return shot;
+        }
     }
 
     @Override
@@ -89,7 +115,7 @@ public class ScreenshotsModule extends Module {
             }
             if (newest != null) {
                 this.lastSeen = newest.lastModified();
-                File shot = newest;
+                File shot = this.moveToTarget(newest);
                 this.current = shot;
                 this.shownAt = System.currentTimeMillis();
                 this.status = "";
@@ -110,7 +136,7 @@ public class ScreenshotsModule extends Module {
             this.copy(this.current);
         }
         if (o && !this.wasO) {
-            Util.getPlatform().openPath(this.dir().toPath());
+            Util.getPlatform().openPath(this.target().toPath());
             this.say("Folder opened");
         }
         if (d && !this.wasD) {

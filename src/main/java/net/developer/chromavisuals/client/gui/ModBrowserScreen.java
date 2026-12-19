@@ -50,6 +50,7 @@ public class ModBrowserScreen extends MenuScreenBase {
 
     @Override
     protected void build() {
+        ModrinthClient.scanInstalled();
         if (this.parent != null) {
             this.addFixed(new Widgets.IconButton(Widgets.Icon.BACK, false, () -> Minecraft.getInstance().setScreen(this.parent)),
                     this.winX + 8, this.winY + 6, 20, 20);
@@ -165,7 +166,7 @@ public class ModBrowserScreen extends MenuScreenBase {
         }
 
         private String label() {
-            if (ModrinthClient.loaded(this.p.slug())) {
+            if (ModrinthClient.loaded(this.p)) {
                 return Translations.ui("Installed");
             }
             String s = STATE.get(this.p.id());
@@ -200,7 +201,7 @@ public class ModBrowserScreen extends MenuScreenBase {
             int bw = ModFont.width(font, label) + 16;
             this.btnX = this.x + this.w - bw - 8;
             int by = this.y + (this.h - 18) / 2;
-            boolean installed = ModrinthClient.loaded(this.p.slug());
+            boolean installed = ModrinthClient.loaded(this.p);
             int color = installed ? UiTheme.SUCCESS : UiTheme.accent();
             boolean over = this.hovered && this.mouseX >= this.btnX;
             UiTheme.rrect(g, this.btnX, by, bw, 18, 6, UiTheme.withAlpha(color, over ? 0.75f : 0.4f));
@@ -209,7 +210,7 @@ public class ModBrowserScreen extends MenuScreenBase {
 
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
-            if (button != 0 || mx < this.btnX || ModrinthClient.loaded(this.p.slug())) {
+            if (button != 0 || mx < this.btnX || ModrinthClient.loaded(this.p)) {
                 return false;
             }
             playClick();

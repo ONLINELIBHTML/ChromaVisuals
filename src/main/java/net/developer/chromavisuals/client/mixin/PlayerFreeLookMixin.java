@@ -19,7 +19,7 @@ public abstract class PlayerFreeLookMixin {
     private void chromavisuals$freeLookTurn(double yRot, double xRot, CallbackInfo ci) {
         FreeLookModule module = FreeLookModule.INSTANCE;
 
-        if (module == null || !(module.isEnabled() || FreeLookModule.externalHold)) {
+        if (module == null || !(module.isActive() || FreeLookModule.externalHold)) {
             return;
         }
 

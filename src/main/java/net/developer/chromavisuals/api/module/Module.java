@@ -99,9 +99,16 @@ public abstract class Module {
         }
     }
 
-    /** true - клавиша работает как "удерживать": модуль включён, пока клавиша зажата. */
-    public boolean holdToActivate() {
+    /**
+     * true - клавиша функции не включает и не выключает её, а только задействует,
+     * и только когда функция включена в меню (например, Free Look).
+     */
+    public boolean hasActivationKey() {
         return false;
+    }
+
+    /** Клавиша задействования нажата (true) или отпущена (false). */
+    public void onActivationKey(boolean down) {
     }
 
     public final void toggle() {

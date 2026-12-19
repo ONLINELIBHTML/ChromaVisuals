@@ -65,7 +65,7 @@ public final class TextField extends UiElement {
     }
 
     private int prefixOffset(Font font) {
-        return this.prefix.isEmpty() ? 0 : ModFont.width(font, this.prefix) + 8;
+        return this.prefix.isEmpty() ? 0 : UiTheme.width(font, this.prefix) + 8;
     }
 
     private String sanitize(String text) {

@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class AirHudModule extends BarHudModule {
 
     public AirHudModule() {
-        super("Air HUD", "Air bar while underwater", true, 10, 90, 90, 180, 230);
+        super("Air HUD", "Air bar while underwater", false, 10, 90, 90, 180, 230);
     }
 
     @Override

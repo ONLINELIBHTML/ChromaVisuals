@@ -85,16 +85,9 @@ public final class HudEditor {
             }
         }
 
-        // Рука Custom Hand: тащится мышью, колёсико меняет дальность
-        boolean handUsed = HandEditor.update(g, mouseX, mouseY, screenW, screenH, down, down && !wasDown,
-                rightDown && !wasRightDown, hovered == null && dragging == null);
-        if (handUsed) {
-            hovered = null;
-        }
-
         // ПКМ по строке общей панели выносит функцию в отдельную панель,
         // ПКМ по отдельной панели возвращает её в группу 1
-        if (rightDown && !wasRightDown && !handUsed && dragging == null && hovered != null) {
+        if (rightDown && !wasRightDown && dragging == null && hovered != null) {
             net.developer.chromavisuals.module.assist.AssistModule owner = HudPanels.ownerAt(hovered, mouseX, mouseY);
             if (owner != null) {
                 if (HudPanels.isGroup(hovered)) {
@@ -111,7 +104,7 @@ public final class HudEditor {
         }
         wasRightDown = rightDown;
 
-        if (down && !wasDown && !handUsed && hovered != null) {
+        if (down && !wasDown && hovered != null) {
             dragging = hovered;
             grabOffsetX = mouseX - hovered.hudX();
             grabOffsetY = mouseY - hovered.hudY();
@@ -207,7 +200,7 @@ public final class HudEditor {
             return false;
         }
         if (hovered == null) {
-            return HandEditor.scroll(amount);
+            return false;
         }
         float step = amount > 0 ? 0.1f : -0.1f;
         hovered.setHudScale(Math.round((hovered.hudScale() + step) * 10f) / 10f);

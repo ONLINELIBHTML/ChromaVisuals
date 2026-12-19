@@ -19,7 +19,7 @@ public class NotepadModule extends Module {
             "Write every death into the notepad: time, coordinates, dimension and what killed you", true));
 
     public NotepadModule() {
-        super("Notepad", "In-game notepad (N): notes, to-do, places, deaths", Category.UTILITY, true);
+        super("Notepad", "In-game notepad (N): notes, to-do, places, deaths", Category.UTILITY, false);
         INSTANCE = this;
     }
 

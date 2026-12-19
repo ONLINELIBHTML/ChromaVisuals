@@ -49,7 +49,7 @@ public class MusicPlayerModule extends Module {
 
     public MusicPlayerModule() {
         super("Music Player", "Music player with online search (M), beta",
-                Category.MEDIA, true);
+                Category.MEDIA, false);
         INSTANCE = this;
     }
 

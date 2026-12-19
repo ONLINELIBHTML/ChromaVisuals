@@ -34,7 +34,11 @@ public final class HudPackModules {
         private final NumberSetting y = register(new NumberSetting("Y", "Vertical position", -1, 4000, 1, -1, " px"));
 
         DraggableHud(String name, String desc) {
-            super(name, desc, Category.HUD, false);
+            this(name, desc, false);
+        }
+
+        DraggableHud(String name, String desc, boolean defaultEnabled) {
+            super(name, desc, Category.HUD, defaultEnabled);
             this.x.setVisible(false);
             this.y.setVisible(false);
         }

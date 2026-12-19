@@ -25,10 +25,10 @@ final class MenuLayout {
         put(Category.VISUALS, "Fog", "Clouds & Haze", "Bloom", "Motion Blur", "Shaders Lite", "Rainbow", "Shooting Stars",
                 "Vignette");
         // Чат
-        put(Category.CHAT, "Chat Calculator", "Chat Emojis", "Chat Filter", "Chat History+", "Chat Mentions", "Chat Tweaks",
+        put(Category.CHAT, "Chat Calculator", "Chat Emojis", "Chat Filter", "Chat History+", "Chat Notify", "Chat Tweaks",
                 "Clear Chat", "Chat Translator", "Share Coordinates");
         // Удобства
-        put(Category.UTILITY, "Better Tooltips", "Break Reminder", "Death Recap", "Ender Chest Memory", "Inventory Search",
+        put(Category.UTILITY, "Better Tooltips", "Break Reminder", "Death Recap", "Inventory Search",
                 "Last Server Button", "Reconnect Button", "Mute When Unfocused", "Sound Filters", "Heartbeat",
                 "Potion Alerts", "Streamer Mode", "Tab Ping Numbers", "Window Title", "Profile Hotkeys", "Shulker Preview",
                 "Rarity Slots", "Compost Info", "Fuel Info", "Inventory Total", "Stack Size");

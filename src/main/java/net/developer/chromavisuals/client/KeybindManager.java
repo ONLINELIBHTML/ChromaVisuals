@@ -19,6 +19,12 @@ import java.util.Set;
 public final class KeybindManager {
 
     private static final Set<Module> HELD = new HashSet<>();
+    /** Клавиши, нажатые с прошлого тика (даже если уже отпущены). */
+    private static final Set<Integer> PRESSED = new HashSet<>();
+
+    public static void pressed(int key) {
+        PRESSED.add(key);
+    }
 
     private KeybindManager() {
     }
@@ -28,14 +34,15 @@ public final class KeybindManager {
 
         // Пока открыт любой GUI (в т.ч. меню и ввод в поиск) keybind'ы не срабатывают.
         if (mc.screen != null) {
-            // Модули в режиме "удержание" не должны залипать включёнными, если открылся GUI
+            // клавиша задействования считается отпущенной, если открылся GUI
             for (Module held : HELD) {
-                if (held.holdToActivate()) {
-                    held.setEnabled(false);
+                if (held.hasActivationKey()) {
+                    held.onActivationKey(false);
                 }
             }
 
             HELD.clear();
+            PRESSED.clear();
             return;
         }
 
@@ -48,20 +55,36 @@ public final class KeybindManager {
                 continue;
             }
 
-            boolean down = isDown(mc, handle, keybind.key());
+            boolean tapped = PRESSED.contains(keybind.key());
+            boolean down = tapped || isDown(mc, handle, keybind.key());
+
+            if (module.hasActivationKey()) {
+                // выключенная в меню функция на клавишу не реагирует
+                if (!module.isEnabled()) {
+                    if (HELD.remove(module)) {
+                        module.onActivationKey(false);
+                    }
+                    continue;
+                }
+                if (down && HELD.add(module)) {
+                    module.onActivationKey(true);
+                } else if (!down && HELD.remove(module)) {
+                    module.onActivationKey(false);
+                }
+                continue;
+            }
 
             if (down && !HELD.contains(module)) {
                 HELD.add(module);
-
-                if (module.holdToActivate()) {
-                    module.setEnabled(true);
-                } else {
-                    module.toggle();
-                }
-            } else if (!down && HELD.remove(module) && module.holdToActivate()) {
-                module.setEnabled(false);
+                module.toggle();
+            } else if (!down) {
+                HELD.remove(module);
+            }
+            if (tapped && !isDown(mc, handle, keybind.key())) {
+                HELD.remove(module); // короткое нажатие уже отпущено: следующее снова сработает
             }
         }
+        PRESSED.clear();
     }
 
     private static boolean isDown(Minecraft mc, long handle, int keyCode) {

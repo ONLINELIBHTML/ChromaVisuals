@@ -60,7 +60,7 @@ public class NotificationsModule extends Module {
 
     public NotificationsModule() {
         super("Notifications", "Pop-up alerts: health, hunger, players",
-                Category.HUD, true);
+                Category.HUD, false);
         INSTANCE = this;
     }
 

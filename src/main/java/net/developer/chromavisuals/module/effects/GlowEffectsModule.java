@@ -15,7 +15,7 @@ public class GlowEffectsModule extends Module {
     private final NumberSetting brightness = register(new NumberSetting("Brightness", "How bright they glow", 0.2f, 1f, 0.05f, 0.9f, ""));
 
     public GlowEffectsModule() {
-        super("Glow Effects", "All mod effects glow like Trails", Category.EFFECTS, true);
+        super("Glow Effects", "All mod effects glow like Trails", Category.EFFECTS, false);
         GlowFx.init();
     }
 

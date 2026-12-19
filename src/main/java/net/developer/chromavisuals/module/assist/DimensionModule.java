@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class DimensionModule extends AssistModule {
 
     public DimensionModule() {
-        super("Dimension", "Shows the current dimension", true);
+        super("Dimension", "Shows the current dimension", false);
     }
 
     @Override

@@ -97,7 +97,7 @@ public final class HudPack2Modules {
         private final BooleanSetting rainbow = register(new BooleanSetting("Rainbow Name", "Animated rainbow name", false));
 
         public WatermarkModule() {
-            super("Watermark", "Mod logo with FPS in the corner");
+            super("Watermark", "Mod logo with FPS in the corner", true);
         }
 
         @Override

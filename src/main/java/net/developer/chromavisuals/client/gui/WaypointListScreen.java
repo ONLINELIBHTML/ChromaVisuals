@@ -402,7 +402,7 @@ public class WaypointListScreen extends MenuScreenBase {
                     wp.tracked ? UiTheme.withAlpha(UiTheme.WARNING, 0.8f) : UiTheme.lerpColor(UiTheme.BORDER, UiTheme.BORDER_STRONG, this.hoverAnim));
 
             // Цветовая метка (клик - следующий цвет)
-            UiTheme.rrect(g, this.x + 9, this.y + 12, 8, this.h - 24, 3, wp.argb());
+            UiTheme.rrectExact(g, this.x + 9, this.y + 12, 8, this.h - 24, 3, wp.argb());
 
             int rightEdge = this.switchX() - 10;
             int textW = rightEdge - (this.x + 26);

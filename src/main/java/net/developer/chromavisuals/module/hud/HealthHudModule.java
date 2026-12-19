@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class HealthHudModule extends BarHudModule {
 
     public HealthHudModule() {
-        super("Health HUD", "Health bar", true, 10, 50, 220, 60, 60);
+        super("Health HUD", "Health bar", false, 10, 50, 220, 60, 60);
     }
 
     @Override

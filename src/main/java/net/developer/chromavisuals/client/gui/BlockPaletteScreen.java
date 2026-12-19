@@ -182,7 +182,7 @@ public class BlockPaletteScreen extends MenuScreenBase {
             return;
         }
         g.item(new ItemStack(e.item()), x + 8, y + 20);
-        UiTheme.rrect(g, x + 30, y + 22, 12, 12, 3, 0xFF000000 | e.rgb());
+        UiTheme.rrectExact(g, x + 30, y + 22, 12, 12, 3, 0xFF000000 | e.rgb());
         UiTheme.text(g, this.font, String.format(Locale.ROOT, "#%06X", e.rgb()), x + 48, y + 24, UiTheme.TEXT_DIM);
         UiTheme.textFit(g, this.font, e.block().getName().getString(), x + 8, y + 44, w - 16, UiTheme.TEXT);
     }

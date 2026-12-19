@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 public class DirectionModule extends AssistModule {
 
     public DirectionModule() {
-        super("Direction", "Which way you face", true);
+        super("Direction", "Which way you face", false);
     }
 
     @Override

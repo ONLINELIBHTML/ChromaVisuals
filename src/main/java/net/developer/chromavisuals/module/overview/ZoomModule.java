@@ -39,7 +39,7 @@ public class ZoomModule extends Module {
     private long lastFrame;
 
     public ZoomModule() {
-        super("Zoom", "Zoom in while holding C", Category.OVERVIEW, true);
+        super("Zoom", "Zoom in while holding C", Category.OVERVIEW, false);
         INSTANCE = this;
     }
 

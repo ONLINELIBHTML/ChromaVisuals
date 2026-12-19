@@ -35,6 +35,9 @@ import java.util.Locale;
  */
 public class VideoRecorderModule extends Module implements HudDraggable {
 
+    private final net.developer.chromavisuals.api.module.FolderSetting folder = register(
+            new net.developer.chromavisuals.api.module.FolderSetting("Save Folder", "Where videos and replays are saved",
+                    VideoRecorder::defaultVideosDir));
     private final KeybindSetting recordKey = register(new KeybindSetting("Record Key", GLFW.GLFW_KEY_F9));
     private final KeybindSetting replayKey = register(new KeybindSetting("Save Replay Key", GLFW.GLFW_KEY_F10));
     private final BooleanSetting replayBuffer = register(new BooleanSetting("Replay Buffer",
@@ -72,9 +75,10 @@ public class VideoRecorderModule extends Module implements HudDraggable {
 
     public VideoRecorderModule() {
         super("Video Recorder", "Record video (F9) or the last 30 s (F10)",
-                Category.MEDIA, true);
+                Category.MEDIA, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
+        VideoRecorder.folder = this.folder::folder;
         this.sound.setVisible(SystemAudio.supported());
         this.download.setVisible(FFmpeg.canDownload());
         VideoRecorder.setListener(msg -> {

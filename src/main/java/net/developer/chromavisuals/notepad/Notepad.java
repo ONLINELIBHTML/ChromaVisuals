@@ -133,13 +133,13 @@ public final class Notepad {
             return "";
         }
         if (dim.endsWith("the_nether")) {
-            return "Nether";
+            return net.developer.chromavisuals.Translations.ui("Nether");
         }
         if (dim.endsWith("the_end")) {
-            return "End";
+            return net.developer.chromavisuals.Translations.ui("End");
         }
         if (dim.endsWith("overworld")) {
-            return "Overworld";
+            return net.developer.chromavisuals.Translations.ui("Overworld");
         }
         int i = dim.indexOf(':');
         return i >= 0 ? dim.substring(i + 1) : dim;

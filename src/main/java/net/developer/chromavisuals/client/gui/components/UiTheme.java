@@ -65,7 +65,14 @@ public final class UiTheme {
     /** Тема Rainbow включена в текущем окне. */
     private static boolean rainbowNow;
 
+    /** Масштаб окна меню (pose scale). Модели игрока в окне рисуются без него, поэтому координаты умножаются. */
+    public static float uiScale = 1f;
+
+    /** Меню с темой сейчас рисуется: текст подстраивается под фон, чтобы его было видно. */
+    public static boolean menuActive;
+
     public static void applyTheme(int theme) {
+        menuActive = true;
         rainbowNow = theme == 4;
         switch (theme) {
             case 1 -> set(new int[]{0xF0000000, 0xFF050505, 0xFF000000, 0xFF0A0A0A, 0xFF161616, 0x22FFFFFF, 0x40FFFFFF,
@@ -89,6 +96,7 @@ public final class UiTheme {
 
     /** Вернуть стандартные цвета (для HUD и остального, что рисуется вне меню). */
     public static void resetTheme() {
+        menuActive = false;
         set(DEFAULTS);
         accentOverride = 0;
         rainbowNow = false;
@@ -122,6 +130,9 @@ public final class UiTheme {
 
     /** Осветлённый акцент - для текста и подсветки поверх тёмного фона. */
     public static int accentLight() {
+        if (lightBackground()) {
+            return lerpColor(accent(), 0xFF000000, 0.3f);
+        }
         return lerpColor(accent(), 0xFFFFFFFF, 0.35f);
     }
 
@@ -206,6 +217,53 @@ public final class UiTheme {
         return v < 0f ? 0f : Math.min(v, 1f);
     }
 
+    private static int luma(int c) {
+        return (((c >> 16) & 0xFF) * 299 + ((c >> 8) & 0xFF) * 587 + (c & 0xFF) * 114) / 1000;
+    }
+
+    /** Светлый ли фон у текущей темы меню. */
+    public static boolean lightBackground() {
+        return menuActive && luma(PANEL) > 140;
+    }
+
+    /**
+     * Цвет текста, который точно читается на фоне темы: если он слишком близок
+     * к фону (белый текст на Pure White, тёмный на Pure Black), он сдвигается к цвету текста темы.
+     */
+    public static int readable(int color) {
+        if (!menuActive) {
+            return color;
+        }
+        int bg = luma(CARD);
+        int diff = Math.abs(luma(color) - bg);
+        if (diff >= 110) {
+            return color;
+        }
+        float t = 1f - diff / 110f;
+        int fixed = lerpColor(color | 0xFF000000, TEXT | 0xFF000000, Math.min(1f, 0.35f + t));
+        return (color & 0xFF000000) | (fixed & 0xFFFFFF);
+    }
+
+    /**
+     * Тёмные плашки, заданные числом (поля ввода, коробки, выбранный пункт), на светлой теме
+     * становятся светлыми, иначе тёмный текст темы на них не видно.
+     */
+    private static int themedFill(int color) {
+        if (!lightBackground()) {
+            return color;
+        }
+        int alpha = color >>> 24;
+        int r = (color >> 16) & 0xFF;
+        int g = (color >> 8) & 0xFF;
+        int b = color & 0xFF;
+        int chroma = Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b));
+        if (alpha < 0x60 || luma(color) >= 80 || chroma > 60) {
+            return color; // светлые и цветные (акцент) не трогаем
+        }
+        int base = r - g > 20 ? lerpColor(DANGER, 0xFFFFFFFF, 0.78f) : luma(color) < 25 ? CARD_HOVER : CARD;
+        return (Math.max(alpha, 0xC0) << 24) | (base & 0xFFFFFF);
+    }
+
     private static int f(int color) {
         if (fade >= 0.999f) {
             return color;
@@ -220,6 +278,9 @@ public final class UiTheme {
     }
 
     public static void fill(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
+        if ((color & 0xFFFFFF) == 0xFFFFFF && (color >>> 24) < 0x60 && lightBackground()) {
+            color &= 0xFF000000; // тонкие белые линии-разделители на светлой теме делаем тёмными
+        }
         if (x2 > x1 && y2 > y1) {
             g.fill(x1, y1, x2, y2, f(color));
         }
@@ -301,9 +362,25 @@ public final class UiTheme {
     }
 
     /** Скруглённый прямоугольник со сглаженными краями: 4 угла-текстуры и 3 заливки. */
+    /** Скруглённый прямоугольник точно заданного цвета (образцы цвета), без подстройки под тему. */
+    public static void rrectExact(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
+        boolean was = exact;
+        exact = true;
+        try {
+            rrect(g, x, y, w, h, r, color);
+        } finally {
+            exact = was;
+        }
+    }
+
+    private static boolean exact;
+
     public static void rrect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) {
             return;
+        }
+        if (!exact) {
+            color = themedFill(color);
         }
 
         int c = f(color);
@@ -459,6 +536,11 @@ public final class UiTheme {
 
     public static void textCentered(GuiGraphicsExtractor g, Font font, String s, int cx, int y, int color) {
         s = tr(s);
+        ModFont.draw(g, font, s, cx - ModFont.width(font, s) / 2, y, f(color), false);
+    }
+
+    /** Как textCentered, но без перевода (названия клавиш, ники). */
+    public static void textCenteredRaw(GuiGraphicsExtractor g, Font font, String s, int cx, int y, int color) {
         ModFont.draw(g, font, s, cx - ModFont.width(font, s) / 2, y, f(color), false);
     }
 

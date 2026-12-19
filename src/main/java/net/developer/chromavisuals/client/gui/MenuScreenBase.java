@@ -211,6 +211,7 @@ public abstract class MenuScreenBase extends Screen {
         int theme = this.themeOverride();
         UiTheme.applyTheme(theme < 0 ? ModConfig.menuTheme : theme);
         UiTheme.accentOverride = this.accentOverride();
+        UiTheme.uiScale = this.ui;
         if (this.minecraft != null) {
             UiTheme.deviceScale = Math.max(1, Math.round(this.minecraft.getWindow().getGuiScale() * this.ui));
         }

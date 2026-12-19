@@ -74,6 +74,9 @@ public final class ModFont {
     }
 
     public static int width(Font font, String text) {
+        if (!net.developer.chromavisuals.client.gui.components.UiTheme.menuActive) {
+            text = net.developer.chromavisuals.Translations.hudText(text);
+        }
         return measure(font, text, false);
     }
 
@@ -135,13 +138,19 @@ public final class ModFont {
 
     public static void draw(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color, boolean shadow) {
         if (!text.isEmpty()) {
-            g.text(font, sequence(text, false), x, y, color, shadow);
+            if (!net.developer.chromavisuals.client.gui.components.UiTheme.menuActive) {
+                text = net.developer.chromavisuals.Translations.hudText(text);
+            }
+            g.text(font, sequence(text, false), x, y, net.developer.chromavisuals.client.gui.components.UiTheme.readable(color), shadow);
         }
     }
 
     public static void drawBold(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color, boolean shadow) {
         if (!text.isEmpty()) {
-            g.text(font, sequence(text, true), x, y, color, shadow);
+            if (!net.developer.chromavisuals.client.gui.components.UiTheme.menuActive) {
+                text = net.developer.chromavisuals.Translations.hudText(text);
+            }
+            g.text(font, sequence(text, true), x, y, net.developer.chromavisuals.client.gui.components.UiTheme.readable(color), shadow);
         }
     }
 }

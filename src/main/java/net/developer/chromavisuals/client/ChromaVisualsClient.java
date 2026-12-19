@@ -328,12 +328,11 @@ public class ChromaVisualsClient implements ClientModInitializer {
 
         ModuleManager.register(new net.developer.chromavisuals.module.overview.InventorySearchModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.RaritySlotsModule());
-        ModuleManager.register(new net.developer.chromavisuals.module.overview.ChatMentionsModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.overview.ChatNotifyModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.TntTimerModule());
         ModuleManager.register(new net.developer.chromavisuals.module.hud.ItemPickupFeedModule());
         ModuleManager.register(new net.developer.chromavisuals.module.overview.PotionAlertsModule());
         ModuleManager.register(new net.developer.chromavisuals.module.pvp.CombatTimerModule());
-        ModuleManager.register(new net.developer.chromavisuals.module.overview.EnderChestMemoryModule());
         ModuleManager.register(new net.developer.chromavisuals.module.world.ChunkBordersModule());
         ModuleManager.register(new net.developer.chromavisuals.module.effects.BreakEffectsModule());
 
@@ -462,6 +461,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
     }
 
     private static void onClientTick(Minecraft client) {
+        WorldPreview.tick(client);
         net.developer.chromavisuals.client.track.PlaceTracker.tick(client);
         while (openMenuKey.consumeClick()) {
             if (client.player != null && client.screen == null) {
@@ -543,6 +543,9 @@ public class ChromaVisualsClient implements ClientModInitializer {
     /** Рисует весь HUD мода. Вызывается из игры и из меню. */
     public static void drawHud(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
+        if (client.player != null && client.screen == null) {
+            WorldPreview.render(graphics, client);
+        }
         if (client.player == null || client.options.hideGui || !ModConfig.hudEnabled) {
             return;
         }

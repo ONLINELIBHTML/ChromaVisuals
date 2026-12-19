@@ -13,6 +13,7 @@ import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.api.module.Setting;
 import net.developer.chromavisuals.client.gui.components.CrosshairPreview;
+import net.developer.chromavisuals.client.gui.components.VisualPreview;
 import net.developer.chromavisuals.client.gui.components.TextField;
 import net.developer.chromavisuals.module.visuals.CustomCrosshairModule;
 import net.developer.chromavisuals.client.gui.components.UiElement;
@@ -342,11 +343,11 @@ public class MyModMenuScreen extends MenuScreenBase {
         sorted.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
         for (int i = 0; i < sorted.size(); i += per) {
             List<Module> part = sorted.subList(i, Math.min(sorted.size(), i + per));
-            String t = title;
+            String t = net.developer.chromavisuals.Translations.ui(title);
             if (parts > 1) {
                 char from = Character.toUpperCase(part.get(0).name().charAt(0));
                 char to = Character.toUpperCase(part.get(part.size() - 1).name().charAt(0));
-                t = title + "  " + from + (from == to ? "" : " - " + to);
+                t = t + "  " + from + (from == to ? "" : " - " + to);
             }
             out.add(new Group(t, new ArrayList<>(part)));
         }
@@ -723,8 +724,19 @@ public class MyModMenuScreen extends MenuScreenBase {
         y += header.h + 10;
 
         if (module instanceof ModuleGroup group) {
+            List<Module> previewed = VisualPreview.supported(group.parts());
+            if (!previewed.isEmpty()) {
+                this.scroll.add(new VisualPreview(previewed, w, () -> this.minecraft.setScreen(this)), 0, y);
+                y += VisualPreview.H + 10;
+            }
             this.buildGroupDetail(group, w, y);
             return;
+        }
+
+        if (VisualPreview.supports(module)) {
+            // живое превью: модель в меню или просмотр в мире (переключатель на самой панели)
+            this.scroll.add(new VisualPreview(List.of(module), w, () -> this.minecraft.setScreen(this)), 0, y);
+            y += VisualPreview.H + 10;
         }
 
         int cols = w >= 400 ? 2 : 1;
@@ -1018,9 +1030,10 @@ public class MyModMenuScreen extends MenuScreenBase {
             int maxTitle = this.w - 34 - 64;
             UiTheme.textBold(g, font, UiTheme.fit(font, this.module.name(), maxTitle), textX, this.y + 7, UiTheme.TEXT);
 
-            String sub = this.module.category().displayName();
+            String sub = net.developer.chromavisuals.Translations.ui(this.module.category().displayName());
             if (this.module.keybind().isBound()) {
-                sub += "  ·  key " + Widgets.KeybindRow.keyName(this.module.keybind().key());
+                sub += "  ·  " + net.developer.chromavisuals.Translations.ui("key") + " "
+                        + Widgets.KeybindRow.keyName(this.module.keybind().key());
             }
             UiTheme.textFit(g, font, sub, textX, this.y + 18, maxTitle, UiTheme.accentLight());
 
