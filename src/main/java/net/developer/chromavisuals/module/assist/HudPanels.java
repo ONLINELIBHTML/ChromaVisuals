@@ -90,6 +90,18 @@ public final class HudPanels {
         public void setHudPosition(int x, int y) {
             HudLayout.set(this.id, x, y);
         }
+
+        @Override
+        public int hudDrawX() {
+            int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+            return Math.max(0, Math.min(Math.max(0, screenW - Math.round(this.width * this.hudScale())), this.hudX()));
+        }
+
+        @Override
+        public int hudDrawY() {
+            int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+            return Math.max(0, Math.min(Math.max(0, screenH - Math.round(this.height * this.hudScale())), this.hudY()));
+        }
     }
 
     private static Panel panelFor(AssistModule module) {
@@ -158,7 +170,7 @@ public final class HudPanels {
             return panel.shownOwners.get(0);
         }
         int lineH = HudStyle.style() == HudStyle.GLASS ? LINE_H + 1 : LINE_H;
-        float local = (mouseY - panel.hudY()) / Math.max(0.1f, panel.hudScale()) - HudStyle.padY();
+        float local = (mouseY - panel.hudDrawY()) / Math.max(0.1f, panel.hudScale()) - HudStyle.padY();
         int index = (int) Math.floor(local / lineH);
         index = Math.max(0, Math.min(panel.shownOwners.size() - 1, index));
         return panel.shownOwners.get(index);
@@ -176,7 +188,7 @@ public final class HudPanels {
             return null;
         }
         float scale = panel.hudScale();
-        int y = panel.hudY() + Math.round((HudStyle.padY() + first * lineH) * scale);
+        int y = panel.hudDrawY() + Math.round((HudStyle.padY() + first * lineH) * scale);
         int h = Math.round((last - first + 1) * lineH * scale);
         return new int[]{y, h};
     }
@@ -242,7 +254,6 @@ public final class HudPanels {
 
         Font font = client.font;
         int screenW = client.getWindow().getGuiScaledWidth();
-        int screenH = client.getWindow().getGuiScaledHeight();
         int padX = HudStyle.padX();
         int padY = HudStyle.padY();
         int lineH = HudStyle.style() == HudStyle.GLASS ? LINE_H + 1 : LINE_H;
@@ -278,8 +289,8 @@ public final class HudPanels {
 
             // Панель не должна уехать за экран (например, после смены разрешения)
             float scale = panel.hudScale();
-            int x = Math.max(0, Math.min(Math.max(0, screenW - Math.round(panel.width * scale)), panel.hudX()));
-            int y = Math.max(0, Math.min(Math.max(0, screenH - Math.round(panel.height * scale)), panel.hudY()));
+            int x = panel.hudDrawX();
+            int y = panel.hudDrawY();
             var pose = graphics.pose();
             pose.pushMatrix();
             pose.translate(x, y);

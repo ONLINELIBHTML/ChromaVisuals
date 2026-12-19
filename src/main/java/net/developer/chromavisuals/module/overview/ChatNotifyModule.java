@@ -12,7 +12,7 @@ import net.minecraft.network.chat.TextColor;
 import java.util.Locale;
 
 /**
- * Chat Notify: подсвечивает сообщения, где упомянут ваш ник или ваши слова, и играет звук.
+ * Chat Notify: подсвечивает в сообщениях ваш ник и ваши слова (только сами слова) и играет звук.
  * Друзья добавляются в поле "Friends" на странице функции (ники через запятую).
  */
 public class ChatNotifyModule extends Module {
@@ -25,8 +25,8 @@ public class ChatNotifyModule extends Module {
     private final TextSetting friends = register(new TextSetting("Friends",
             "Type your friends' nicknames here, separated by commas (Alex, Notch). Their messages get their own color "
                     + "and can play a sound", "", "friend1, friend2", 300));
-    private final ColorSetting friendColor = register(new ColorSetting("Friend Color", "Color of messages from friends", 110, 220, 140, 255));
-    private final ColorSetting color = register(new ColorSetting("Color", "Color of highlighted messages", 255, 211, 74, 255));
+    private final ColorSetting friendColor = register(new ColorSetting("Friend Color", "Color of your friends' nicknames in chat", 110, 220, 140, 255));
+    private final ColorSetting color = register(new ColorSetting("Color", "Color of your nick and your words in messages", 255, 211, 74, 255));
     private final BooleanSetting sound = register(new BooleanSetting("Sound", "Play a sound when you are mentioned", true));
     private final net.developer.chromavisuals.api.module.ModeSetting soundType = register(new net.developer.chromavisuals.api.module.ModeSetting(
             "Sound Type", "Which game sound plays on a mention. Picking one plays it so you can hear it",
@@ -64,21 +64,37 @@ public class ChatNotifyModule extends Module {
             return contents;
         }
         String name = mc.player.getGameProfile().name();
-        String lower = stripTime(contents.getString().toLowerCase(Locale.ROOT));
+        String full = contents.getString();
+        String lower = full.toLowerCase(Locale.ROOT);
+        if (lower.length() != full.length()) {
+            // редкие буквы меняют длину при смене регистра, тогда позиции бы съехали
+            lower = full;
+        }
+        int off = timeEnd(lower);
         // Ищем только в сообщениях игроков: "<Ник> текст", "[Ник] текст", "Ранг Ник: текст".
         // Ответы команд вроде "Teleported Ник to ..." не подсвечиваются.
-        int sep = senderEnd(lower);
+        int sep = senderEnd(lower.substring(off));
         if (sep < 0) {
             return contents;
         }
-        String sender = lower.substring(0, sep);
-        String body = lower.substring(sep);
+        int bodyStart = off + sep;
+        String sender = lower.substring(off, bodyStart);
         String me = name.toLowerCase(Locale.ROOT);
         if (containsWord(sender, me) && !m.mine.get()) {
             return contents;
         }
-        boolean friend = anyWord(sender, m.friends.get());
-        boolean mention = m.mentioned(body, me);
+        int mentionRgb = m.color.argb() & 0xFFFFFF;
+        int friendRgb = m.friendColor.argb() & 0xFFFFFF;
+        java.util.List<int[]> marks = new java.util.ArrayList<>();
+        // упоминание: светится только само слово (ник), а не всё сообщение и не отправитель
+        markWords(marks, lower, bodyStart, lower.length(), me, mentionRgb);
+        markList(marks, lower, bodyStart, lower.length(), m.nicks.get(), mentionRgb);
+        markList(marks, lower, bodyStart, lower.length(), m.words.get(), mentionRgb);
+        boolean mention = !marks.isEmpty();
+        // друг: светится его ник в начале сообщения
+        int before = marks.size();
+        markList(marks, lower, off, bodyStart, m.friends.get(), friendRgb);
+        boolean friend = marks.size() > before;
         if (!friend && !mention) {
             return contents;
         }
@@ -86,18 +102,76 @@ public class ChatNotifyModule extends Module {
             m.lastSound = System.currentTimeMillis();
             m.playSound();
         }
-        TextColor tc = TextColor.fromRgb((mention ? m.color.argb() : m.friendColor.argb()) & 0xFFFFFF);
-        if (!mention) {
-            return Component.literal("\u258d").withStyle(s -> s.withColor(tc)).append(contents.copy());
-        }
-        return Component.literal("\u258d").withStyle(s -> s.withColor(tc))
-                .append(contents.copy().withStyle(s -> s.withColor(tc)));
+        return highlight(contents, marks);
     }
 
-    /** Убирает метку времени в начале ("[12:30] "), её добавляет Chat Tweaks или сервер. */
-    private static String stripTime(String text) {
+    /** Собирает сообщение заново: отмеченные куски получают цвет и жирность, остальное как было. */
+    private static Component highlight(Component contents, java.util.List<int[]> marks) {
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        int[] pos = {0};
+        contents.visit((style, text) -> {
+            int start = pos[0];
+            int end = start + text.length();
+            int i = start;
+            while (i < end) {
+                int next = end;
+                int[] hit = null;
+                for (int[] mk : marks) {
+                    if (mk[0] <= i && i < mk[1]) {
+                        hit = mk;
+                        next = Math.min(next, mk[1]);
+                    } else if (mk[0] > i) {
+                        next = Math.min(next, mk[0]);
+                    }
+                }
+                String piece = text.substring(i - start, next - start);
+                net.minecraft.network.chat.Style st = hit == null ? style
+                        : style.withColor(TextColor.fromRgb(hit[2])).withBold(true);
+                out.append(Component.literal(piece).withStyle(st));
+                i = next;
+            }
+            pos[0] = end;
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return out;
+    }
+
+    private static void markList(java.util.List<int[]> marks, String lower, int from, int to, String list, int rgb) {
+        for (String w : list.split("[,;]")) {
+            markWords(marks, lower, from, to, w.trim().toLowerCase(Locale.ROOT), rgb);
+        }
+    }
+
+    /** Отмечает каждое вхождение слова целиком (не кусок другого слова) в промежутке [from, to). */
+    private static void markWords(java.util.List<int[]> marks, String text, int from, int to, String word, int rgb) {
+        if (word.isEmpty()) {
+            return;
+        }
+        int i = text.indexOf(word, from);
+        while (i >= 0 && i + word.length() <= to) {
+            int end = i + word.length();
+            boolean startOk = i == 0 || !Character.isLetterOrDigit(text.charAt(i - 1));
+            boolean endOk = end >= text.length() || !Character.isLetterOrDigit(text.charAt(end));
+            if (startOk && endOk && !overlaps(marks, i, end)) {
+                marks.add(new int[]{i, end, rgb});
+            }
+            i = text.indexOf(word, i + 1);
+        }
+    }
+
+    private static boolean overlaps(java.util.List<int[]> marks, int s, int e) {
+        for (int[] mk : marks) {
+            if (s < mk[1] && mk[0] < e) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Длина метки времени в начале ("[12:30] "), её добавляет Chat Tweaks или сервер. */
+    private static int timeEnd(String text) {
         java.util.regex.Matcher m = TIME.matcher(text);
-        return m.lookingAt() ? text.substring(m.end()) : text;
+        return m.lookingAt() ? m.end() : 0;
     }
 
     private static final java.util.regex.Pattern TIME = java.util.regex.Pattern.compile("\\s*[\\[(]?\\d{1,2}:\\d{2}(:\\d{2})?[\\])]?\\s+");
@@ -124,24 +198,6 @@ public class ChatNotifyModule extends Module {
             }
         }
         return best;
-    }
-
-    private boolean mentioned(String lower, String name) {
-        if (containsWord(lower, name)) {
-            return true;
-        }
-        return anyWord(lower, this.words.get()) || anyWord(lower, this.nicks.get());
-    }
-
-    /** Есть ли в тексте хоть одно слово из списка через запятую (или точку с запятой). */
-    private static boolean anyWord(String lower, String list) {
-        for (String w : list.split("[,;]")) {
-            String word = w.trim().toLowerCase(Locale.ROOT);
-            if (!word.isEmpty() && containsWord(lower, word)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static boolean containsWord(String text, String word) {

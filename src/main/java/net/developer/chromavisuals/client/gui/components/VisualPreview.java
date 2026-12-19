@@ -27,7 +27,10 @@ public final class VisualPreview extends UiElement {
 
     /** Функции, у которых есть превью. */
     private static final Set<String> SUPPORTED = Set.of("China Hat", "Aura", "Ground Aura", "Ambient Mist", "Trails",
-            "Elytra Trail", "Projectile Trails", "Jump Effect", "Landing Effect");
+            "Elytra Trail", "Projectile Trails", "Jump Effect", "Landing Effect", "Chroma Cape");
+
+    /** Пока true, модель в превью поворачивается спиной (виден плащ). Читает миксин InventoryScreen. */
+    public static boolean showBack;
 
     private final List<Module> modules;
     private final Runnable reopen;
@@ -146,8 +149,17 @@ public final class VisualPreview extends UiElement {
             float k = UiTheme.uiScale;
             g.pose().pushMatrix();
             g.pose().scale(1f / k, 1f / k);
+            boolean cape = false;
+            for (Module m : list) {
+                cape |= m.name().equals("Chroma Cape");
+            }
+            if (cape) {
+                net.developer.chromavisuals.module.visuals.ChromaCapeModule.markPreview();
+            }
+            showBack = cape;
             InventoryScreen.extractEntityInInventoryFollowsMouse(g, Math.round((cx - half) * k), Math.round(y1 * k),
                     Math.round((cx + half) * k), Math.round(y2 * k), Math.round(s * k), 0.0625f, mx * k, my * k, mc.player);
+            showBack = false;
             g.pose().popMatrix();
         }
         g.nextStratum();
@@ -191,6 +203,9 @@ public final class VisualPreview extends UiElement {
                 if (back) {
                     this.elytraTrail(g, m, cx, fy, s);
                 }
+            }
+            case "Chroma Cape" -> {
+                // плащ рисует сама модель игрока
             }
             case "Projectile Trails" -> {
                 if (!back) {

@@ -40,13 +40,22 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
+import net.developer.chromavisuals.module.pvp.dummy.DummyServerPlayer;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.util.UUID;
 
 /**
- * Манекен для тренировки и проверки визуалов. Существует только у вас в клиенте:
- * сервер о нём не знает, удары по нему на сервер не уходят, другие игроки его не видят.
- * Урон, броня, криты, отбрасывание и тотемы считаются здесь по ванильным формулам.
+ * Манекен для тренировки и проверки визуалов.
+ * В одиночной игре (и в своём мире, открытом для LAN) это настоящий игрок на встроенном
+ * сервере ({@link DummyServerPlayer}): всё по нему работает как в ванилле.
+ * На чужих серверах игрока не создать, там манекен живёт только у вас в клиенте и
+ * считает удары, отбрасывание, толчки и взрывы по ванильным формулам сам.
  */
 public class FakePlayerModule extends Module {
 
@@ -114,12 +123,33 @@ public class FakePlayerModule extends Module {
     private static boolean hooked;
 
     public FakePlayerModule() {
-        super("Fake Player", "Client-only dummy to hit and test visuals on, nobody else sees it", Category.PVP, false);
+        super("Fake Player", "Training dummy. In single player it is a real player: vanilla knockback, spear, mace, "
+                + "wind charges, crystals, you can push it. On servers only you see it", Category.PVP, false);
         instance = this;
     }
 
+    // ---- настоящий игрок в одиночной игре (поля трогает и поток сервера)
+    private volatile DummyServerPlayer serverDummy;
+    private volatile UUID serverUuid;
+    private volatile boolean spawnPending;
+    private volatile boolean deadForGood;
+    private volatile int serverTotems;
+    private volatile boolean hadTotem;
+    private volatile UUID hostUuid;
+    private String serverGear = "";
+    private int serverRegenTicks;
+    private boolean serverMode;
+
+    /** Манекен ли это (клиентский или настоящий из одиночной игры). Для скина. */
     public static boolean isFake(Object entity) {
-        return instance != null && instance.fake != null && entity == instance.fake;
+        if (instance == null) {
+            return false;
+        }
+        if (instance.fake != null && entity == instance.fake) {
+            return true;
+        }
+        UUID id = instance.serverUuid;
+        return id != null && entity instanceof Player p && !(entity instanceof DummyServerPlayer) && id.equals(p.getUUID());
     }
 
     public static boolean copiesSkin() {
@@ -132,7 +162,7 @@ public class FakePlayerModule extends Module {
             hooked = true;
             // Наш обработчик идёт после остальных, так что комбо, хит-маркеры и т.п. удар тоже увидят
             AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-                if (level.isClientSide() && isFake(entity) && instance.isEnabled()) {
+                if (level.isClientSide() && instance.fake != null && entity == instance.fake && instance.isEnabled()) {
                     instance.onHit((LocalPlayer) player);
                     return InteractionResult.SUCCESS;
                 }
@@ -145,6 +175,19 @@ public class FakePlayerModule extends Module {
     @Override
     protected void onDisable() {
         remove();
+        removeServerDummy();
+        this.deadForGood = false;
+    }
+
+    private void removeServerDummy() {
+        DummyServerPlayer d = this.serverDummy;
+        this.serverDummy = null;
+        if (d != null) {
+            net.minecraft.server.MinecraftServer server = d.level().getServer();
+            if (server != null) {
+                server.execute(d::removeFromWorld);
+            }
+        }
     }
 
     private void remove() {
@@ -160,7 +203,21 @@ public class FakePlayerModule extends Module {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer me = mc.player;
         if (mc.level == null || me == null) {
+            this.serverDummy = null;
+            this.deadForGood = false;
             return;
+        }
+        IntegratedServer server = mc.getSingleplayerServer();
+        this.serverMode = server != null;
+        if (server != null) {
+            if (this.fake != null) {
+                remove();
+            }
+            tickServerMode(mc, me, server);
+            return;
+        }
+        if (this.serverDummy != null) {
+            this.serverDummy = null;
         }
         if (this.fake == null || this.fake.level() != mc.level || this.fake.isRemoved()) {
             // ждём, пока после входа придут позиция игрока и чанки вокруг
@@ -231,12 +288,29 @@ public class FakePlayerModule extends Module {
             f.setXRot(pitch);
         }
 
-        // простая физика: отлёт от удара и гравитация, со столкновениями с блоками
-        Vec3 v = this.velocity.add(0, -0.08, 0);
+        // толчок телом: как Entity.push в ванилле, когда вы заходите в манекен
+        if (me.getBoundingBox().intersects(f.getBoundingBox()) && !me.isSpectator()) {
+            double dx = f.getX() - me.getX();
+            double dz = f.getZ() - me.getZ();
+            double far = Math.max(Math.abs(dx), Math.abs(dz));
+            if (far >= 0.01) {
+                far = Math.sqrt(far);
+                double k = Math.min(1.0, 1.0 / far) * 0.05;
+                this.velocity = this.velocity.add(dx / far * k, 0, dz / far * k);
+                this.sinceHurt = Math.min(this.sinceHurt, 20);
+            }
+        }
+
+        // физика как у живой сущности: отлёт, гравитация, трение, столкновения с блоками
+        // порядок как в LivingEntity.travel: сдвиг, затем гравитация и трение
+        Vec3 v = this.velocity;
         f.move(MoverType.SELF, v);
-        double drag = f.onGround() ? 0.55 : 0.91;
-        double vy = f.onGround() && v.y < 0 ? 0 : v.y * 0.98;
-        this.velocity = new Vec3(v.x * drag, vy, v.z * drag);
+        double drag = f.onGround() ? 0.6 * 0.91 : 0.91;
+        double vy = (f.verticalCollision ? 0 : v.y) - 0.08;
+        if (f.onGround() && vy < 0) {
+            vy = 0;
+        }
+        this.velocity = new Vec3(v.x * drag, vy * 0.98, v.z * drag);
         if (f.onGround() && this.velocity.horizontalDistanceSqr() < 1.0E-4) {
             this.velocity = Vec3.ZERO;
         }
@@ -289,11 +363,22 @@ public class FakePlayerModule extends Module {
 
     private void equip(Minecraft mc) {
         RemotePlayer f = this.fake;
-        if (f == null) {
+        if (f == null || mc.level == null) {
             return;
         }
+        applyGear(f, mc.level.registryAccess(), this.infiniteTotems.get() || this.totemsLeft > 0);
+        this.gearKey = gearKey();
+    }
+
+    /** Броня, оружие и тотемы по настройкам (для клиентского и настоящего манекена). */
+    private void applyGear(Player f, RegistryAccess registries, boolean hasTotems) {
         int tier = this.armor.index();
-        Holder<Enchantment> prot = enchantment(mc, Enchantments.PROTECTION);
+        Holder<Enchantment> prot = null;
+        try {
+            prot = registries.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PROTECTION);
+        } catch (RuntimeException ignored) {
+            // без зачарований
+        }
         for (int i = 0; i < SLOTS.length; i++) {
             ItemStack stack = tier == 0 ? ItemStack.EMPTY : new ItemStack(ARMOR_ITEMS[tier][i]);
             if (!stack.isEmpty() && this.enchanted.get() && prot != null) {
@@ -301,7 +386,6 @@ public class FakePlayerModule extends Module {
             }
             f.setItemSlot(SLOTS[i], stack);
         }
-        boolean hasTotems = this.infiniteTotems.get() || this.totemsLeft > 0;
         ItemStack main = switch (this.mainHand.index()) {
             case 1 -> new ItemStack(SWORDS[tier]);
             case 2 -> new ItemStack(AXES[tier]);
@@ -313,7 +397,183 @@ public class FakePlayerModule extends Module {
         f.setItemSlot(EquipmentSlot.MAINHAND, main);
         f.setItemSlot(EquipmentSlot.OFFHAND, this.offhandTotem.get() && hasTotems
                 ? new ItemStack(Items.TOTEM_OF_UNDYING) : ItemStack.EMPTY);
-        this.gearKey = gearKey();
+    }
+
+    // ------------------------------------------------------------------ одиночная игра: настоящий игрок
+
+    private String serverGearKey() {
+        return this.armor.index() + ":" + this.enchanted.get() + ":" + this.mainHand.index() + ":" + this.offhandTotem.get();
+    }
+
+    private void tickServerMode(Minecraft mc, LocalPlayer me, IntegratedServer server) {
+        this.hostUuid = me.getUUID();
+        DummyServerPlayer d = this.serverDummy;
+        String wantName = this.name.get().isBlank() ? "Dummy" : this.name.get().trim();
+        if (d != null && (d.isRemoved() || !d.getGameProfile().name().equals(wantName)
+                || d.level().dimension() != me.level().dimension())) {
+            // сменили имя или измерение - пересоздаём рядом с вами
+            removeServerDummy();
+            return;
+        }
+        if (d == null) {
+            if (this.spawnPending || this.deadForGood || me.tickCount < 40 || !mc.level.hasChunkAt(me.blockPosition())) {
+                return;
+            }
+            this.spawnPending = true;
+            Vec3 pos = spawnPos(me);
+            float yaw = me.getYRot() + 180f;
+            net.minecraft.resources.ResourceKey<Level> dim = me.level().dimension();
+            UUID id = UUID.nameUUIDFromBytes(("chromavisuals-dummy:" + wantName).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            String n = wantName;
+            server.execute(() -> {
+                try {
+                    ServerLevel level = server.getLevel(dim);
+                    if (level == null || server.getPlayerList().getPlayer(id) != null) {
+                        return;
+                    }
+                    this.serverUuid = id;
+                    this.home = pos;
+                    this.serverTotems = (int) this.totems.get();
+                    this.hadTotem = false;
+                    this.serverGear = "";
+                    this.serverDummy = DummyServerPlayer.spawn(server, level, new GameProfile(id, n), new ServerBrain(),
+                            pos.x, pos.y, pos.z, yaw);
+                } catch (RuntimeException e) {
+                    org.slf4j.LoggerFactory.getLogger("chromavisuals").warn("Fake Player could not join the world", e);
+                } finally {
+                    this.spawnPending = false;
+                }
+            });
+            return;
+        }
+        if (ActionKey.pressed(this.bringKey) && mc.screen == null) {
+            Vec3 pos = spawnPos(me);
+            float yaw = me.getYRot() + 180f;
+            server.execute(() -> {
+                this.home = pos;
+                d.teleportTo(d.level(), pos.x, pos.y, pos.z, java.util.Set.of(), yaw, 0f, true);
+                d.setDeltaMovement(Vec3.ZERO);
+            });
+        }
+    }
+
+    /** Поведение настоящего манекена; всё здесь выполняется в потоке сервера. */
+    private final class ServerBrain implements DummyServerPlayer.Brain {
+
+        @Override
+        public void tick(DummyServerPlayer d) {
+            // сыт, но не лечится сам от сытости: лечение задаёт настройка Regeneration
+            d.getFoodData().setFoodLevel(17);
+            d.getFoodData().setSaturation(0f);
+            AttributeInstance hp = d.getAttribute(Attributes.MAX_HEALTH);
+            if (hp != null && hp.getBaseValue() != maxHealth.get()) {
+                hp.setBaseValue(maxHealth.get());
+                d.setHealth(Math.min(d.getHealth(), d.getMaxHealth()));
+            }
+            RegistryAccess reg = d.level().registryAccess();
+            if (!serverGearKey().equals(serverGear)) {
+                serverGear = serverGearKey();
+                applyGear(d, reg, infiniteTotems.get() || serverTotems > 0);
+            }
+            // тотемы: сработавший тотем исчезает из руки, кладём следующий, пока они есть
+            boolean has = d.getOffhandItem().is(Items.TOTEM_OF_UNDYING) || d.getMainHandItem().is(Items.TOTEM_OF_UNDYING);
+            if (hadTotem && !has && !infiniteTotems.get()) {
+                serverTotems = Math.max(0, serverTotems - 1);
+            }
+            boolean wantsTotem = offhandTotem.get() || mainHand.index() == 3;
+            if (!has && wantsTotem && (infiniteTotems.get() || serverTotems > 0)) {
+                if (mainHand.index() == 3) {
+                    d.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+                }
+                if (offhandTotem.get()) {
+                    d.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+                }
+                has = true;
+            }
+            hadTotem = has;
+
+            int every = switch (regen.index()) {
+                case 1 -> 80;
+                case 2 -> 40;
+                case 3 -> 10;
+                default -> 0;
+            };
+            if (every > 0 && d.getHealth() < d.getMaxHealth() && d.sinceHurt > 20 && ++serverRegenTicks >= every) {
+                serverRegenTicks = 0;
+                d.heal(1f);
+            }
+
+            UUID host = hostUuid;
+            net.minecraft.server.MinecraftServer server = d.level().getServer();
+            ServerPlayer me = host == null || server == null ? null : server.getPlayerList().getPlayer(host);
+            if (lookAtMe.get() && me != null && me.level() == d.level()) {
+                double dx = me.getX() - d.getX();
+                double dz = me.getZ() - d.getZ();
+                double dy = me.getEyeY() - d.getEyeY();
+                float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90f;
+                float pitch = (float) -(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * Mth.RAD_TO_DEG);
+                d.setYRot(yaw);
+                d.setYHeadRot(yaw);
+                d.setYBodyRot(yaw);
+                d.setXRot(pitch);
+            }
+            // пока вы толкаете манекен телом, он не идёт обратно
+            boolean pushed = me != null && me.level() == d.level() && !me.isSpectator()
+                    && me.getBoundingBox().inflate(0.15, 0, 0.15).intersects(d.getBoundingBox());
+            if (pushed) {
+                d.sinceHurt = Math.min(d.sinceHurt, 20);
+                // формула Entity.push; ваш клиент не даёт хитбоксам заметно залезть друг в друга,
+                // поэтому толчок считаем уже при касании
+                double dx = d.getX() - me.getX();
+                double dz = d.getZ() - me.getZ();
+                double far = Math.max(Math.abs(dx), Math.abs(dz));
+                if (far >= 0.01) {
+                    far = Math.sqrt(far);
+                    double k = Math.min(1.0, 1.0 / far) * 0.05;
+                    d.push(dx / far * k, 0, dz / far * k);
+                }
+            }
+            if (returnHome.get() && d.sinceHurt > 40 && d.onGround()) {
+                Vec3 to = new Vec3(home.x - d.getX(), 0, home.z - d.getZ());
+                double len = to.length();
+                if (len > 0.3) {
+                    Vec3 v = d.getDeltaMovement();
+                    Vec3 step = to.scale(Math.min(0.15, len * 0.3) / len);
+                    d.setDeltaMovement(step.x, v.y, step.z);
+                }
+            }
+            if (d.getY() < d.level().getMinY() - 10) {
+                d.teleportTo(d.level(), home.x, home.y, home.z, java.util.Set.of(), d.getYRot(), 0f, true);
+                d.setDeltaMovement(Vec3.ZERO);
+            }
+        }
+
+        @Override
+        public boolean onDeath(DummyServerPlayer d, DamageSource source) {
+            ServerLevel level = d.level();
+            level.sendParticles(ParticleTypes.POOF, d.getX(), d.getY() + 1, d.getZ(), 20, 0.3, 0.6, 0.3, 0.02);
+            level.playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.PLAYER_DEATH, SoundSource.PLAYERS, 1f, 1f);
+            if (!respawn.get()) {
+                deadForGood = true;
+                serverDummy = null;
+                return false;
+            }
+            // встаёт сразу на своё место с полным здоровьем и новым запасом тотемов
+            d.setHealth(d.getMaxHealth());
+            d.removeAllEffects();
+            d.clearFire();
+            d.setDeltaMovement(Vec3.ZERO);
+            d.teleportTo(level, home.x, home.y, home.z, java.util.Set.of(), d.getYRot(), 0f, true);
+            serverTotems = (int) totems.get();
+            serverGear = "";
+            hadTotem = false;
+            return true;
+        }
+
+        @Override
+        public boolean knockback() {
+            return knockback.get();
+        }
     }
 
     private static Holder<Enchantment> enchantment(Minecraft mc, ResourceKey<Enchantment> key) {
@@ -393,17 +653,27 @@ public class FakePlayerModule extends Module {
         playSound(f, SoundEvents.PLAYER_HURT);
 
         if (this.knockback.get()) {
-            double dx = me.getX() - f.getX();
-            double dz = me.getZ() - f.getZ();
-            double len = Math.max(1.0E-4, Math.sqrt(dx * dx + dz * dz));
-            double kb = 0.4 + (sprintHit ? 0.5 : 0);
-            this.velocity = new Vec3(this.velocity.x / 2 - dx / len * kb, f.onGround() ? Math.min(0.4, this.velocity.y / 2 + 0.4) : this.velocity.y,
-                    this.velocity.z / 2 - dz / len * kb);
-            if (sprintHit) {
-                me.setSprinting(false);
+            // как в ванилле: обычный отлёт от атакующего, затем добавка за спринт по взгляду
+            applyKnockback(f, 0.4, me.getX() - f.getX(), me.getZ() - f.getZ());
+            float kbBonus = (float) me.getAttributeValue(Attributes.ATTACK_KNOCKBACK) + (sprintHit ? 1f : 0f);
+            Holder<Enchantment> kbEnch = enchantment(mc, Enchantments.KNOCKBACK);
+            if (kbEnch != null) {
+                kbBonus += EnchantmentHelper.getItemEnchantmentLevel(kbEnch, weapon);
+            }
+            if (kbBonus > 0) {
+                float yaw = me.getYRot() * Mth.DEG_TO_RAD;
+                applyKnockback(f, kbBonus * 0.5, Mth.sin(yaw), -Mth.cos(yaw));
+                if (sprintHit) {
+                    me.setSprinting(false);
+                }
             }
         }
 
+        applyDamage(mc, f, dealt);
+    }
+
+    /** Отнимает здоровье; при смерти срабатывает тотем, если он есть. */
+    private void applyDamage(Minecraft mc, RemotePlayer f, float dealt) {
         float hp = f.getHealth() - dealt;
         if (hp <= 0) {
             if (this.infiniteTotems.get() || this.totemsLeft > 0) {
@@ -422,6 +692,78 @@ public class FakePlayerModule extends Module {
             return;
         }
         f.setHealth(hp);
+    }
+
+    /** LivingEntity.knockback: та же формула, только для скорости клиентского манекена. */
+    private void applyKnockback(RemotePlayer f, double strength, double x, double z) {
+        strength *= 1.0 - f.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+        if (strength <= 0 || x * x + z * z < 1.0E-5) {
+            return;
+        }
+        Vec3 dir = new Vec3(x, 0, z).normalize().scale(strength);
+        Vec3 v = this.velocity;
+        this.velocity = new Vec3(v.x / 2 - dir.x, f.onGround() ? Math.min(0.4, v.y / 2 + strength) : v.y, v.z / 2 - dir.z);
+    }
+
+    /**
+     * Взрыв рядом (пакет от сервера): заряд ветра только отбрасывает, кристалл и прочее ещё и ранят.
+     * Формулы как у ServerExplosion. Вызывается из миксина обработки взрыва.
+     */
+    public static void onExplosion(Vec3 center, float radius, net.minecraft.core.particles.ParticleOptions particle) {
+        FakePlayerModule m = instance;
+        if (m == null || !m.isEnabled() || m.fake == null || m.fake.isDeadOrDying() || radius <= 0) {
+            return;
+        }
+        RemotePlayer f = m.fake;
+        double diameter = radius * 2.0;
+        double dist = Math.sqrt(f.distanceToSqr(center)) / diameter;
+        if (dist > 1.0) {
+            return;
+        }
+        Vec3 eye = new Vec3(f.getX(), f.getEyeY(), f.getZ());
+        Vec3 dir = eye.subtract(center);
+        if (dir.lengthSqr() < 1.0E-8) {
+            return;
+        }
+        dir = dir.normalize();
+        float seen = net.minecraft.world.level.ServerExplosion.getSeenPercent(center, f);
+        double impact = (1.0 - dist) * seen;
+        boolean wind = particle.getType() == ParticleTypes.GUST_EMITTER_SMALL || particle.getType() == ParticleTypes.GUST_EMITTER_LARGE;
+        if (m.knockback.get()) {
+            m.velocity = m.velocity.add(dir.scale(impact * (wind ? 1.22 : 1.0)));
+        }
+        m.sinceHurt = Math.min(m.sinceHurt, 20);
+        if (wind) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        float damage = (float) ((impact * impact + impact) / 2.0 * 7.0 * diameter + 1.0);
+        DamageSource src = mc.level.damageSources().explosion(null, null);
+        damage = CombatRules.getDamageAfterAbsorb(f, damage, src, armorValue(f, Attributes.ARMOR), armorValue(f, Attributes.ARMOR_TOUGHNESS));
+        damage = CombatRules.getDamageAfterMagicAbsorb(damage, m.enchanted.get() && m.armor.index() > 0 ? 16 : 0);
+        if (damage > 0.01f) {
+            f.animateHurt(0);
+            f.hurtTime = 10;
+            f.hurtDuration = 10;
+            m.sinceHurt = 0;
+            m.playSound(f, SoundEvents.PLAYER_HURT);
+            m.applyDamage(mc, f, damage);
+        }
+    }
+
+    /** Удар копьём (выпад): если манекен на линии взгляда в пределах досягаемости, это попадание. */
+    public static void onPiercingAttack(LocalPlayer me) {
+        FakePlayerModule m = instance;
+        if (m == null || !m.isEnabled() || m.fake == null || me == null) {
+            return;
+        }
+        RemotePlayer f = m.fake;
+        Vec3 eye = me.getEyePosition();
+        Vec3 look = me.getViewVector(1f);
+        Vec3 end = eye.add(look.scale(5.0));
+        if (f.getBoundingBox().inflate(0.4).clip(eye, end).isPresent()) {
+            m.onHit(me);
+        }
     }
 
     private static float armorValue(RemotePlayer f, Holder<net.minecraft.world.entity.ai.attributes.Attribute> attr) {

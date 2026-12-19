@@ -78,8 +78,8 @@ public final class HudEditor {
         for (int i = ELEMENTS.size() - 1; i >= 0; i--) {
             HudDraggable element = ELEMENTS.get(i);
 
-            if (mouseX >= element.hudX() && mouseX < element.hudX() + sw(element)
-                    && mouseY >= element.hudY() && mouseY < element.hudY() + sh(element)) {
+            if (mouseX >= element.hudDrawX() && mouseX < element.hudDrawX() + sw(element)
+                    && mouseY >= element.hudDrawY() && mouseY < element.hudDrawY() + sh(element)) {
                 hovered = element;
                 break;
             }
@@ -91,9 +91,9 @@ public final class HudEditor {
             net.developer.chromavisuals.module.assist.AssistModule owner = HudPanels.ownerAt(hovered, mouseX, mouseY);
             if (owner != null) {
                 if (HudPanels.isGroup(hovered)) {
-                    int nx = hovered.hudX() + sw(hovered) + 8;
+                    int nx = hovered.hudDrawX() + sw(hovered) + 8;
                     if (nx + 60 > screenW) {
-                        nx = Math.max(0, hovered.hudX() - 90);
+                        nx = Math.max(0, hovered.hudDrawX() - 90);
                     }
                     HudPanels.detach(owner, nx, Math.max(0, Math.min(screenH - 12, mouseY - 6)));
                 } else {
@@ -106,8 +106,8 @@ public final class HudEditor {
 
         if (down && !wasDown && hovered != null) {
             dragging = hovered;
-            grabOffsetX = mouseX - hovered.hudX();
-            grabOffsetY = mouseY - hovered.hudY();
+            grabOffsetX = mouseX - hovered.hudDrawX();
+            grabOffsetY = mouseY - hovered.hudDrawY();
         }
 
         if (dragging != null) {
@@ -175,7 +175,7 @@ public final class HudEditor {
             var owner = HudPanels.ownerAt(hovered, mouseX, mouseY);
             int[] line = owner == null ? null : HudPanels.lineBounds(hovered, owner);
             if (line != null) {
-                g.fill(hovered.hudX(), line[0], hovered.hudX() + sw(hovered), line[0] + line[1], 0x33FFFFFF);
+                g.fill(hovered.hudDrawX(), line[0], hovered.hudDrawX() + sw(hovered), line[0] + line[1], 0x33FFFFFF);
             }
         }
 
@@ -216,8 +216,8 @@ public final class HudEditor {
         for (int i = ELEMENTS.size() - 1; i >= 0; i--) {
             HudDraggable element = ELEMENTS.get(i);
             if (element != dragging && HudPanels.isGroup(element)
-                    && mouseX >= element.hudX() && mouseX < element.hudX() + sw(element)
-                    && mouseY >= element.hudY() - 4 && mouseY < element.hudY() + sh(element) + 4) {
+                    && mouseX >= element.hudDrawX() && mouseX < element.hudDrawX() + sw(element)
+                    && mouseY >= element.hudDrawY() - 4 && mouseY < element.hudDrawY() + sh(element) + 4) {
                 return element;
             }
         }
@@ -246,8 +246,8 @@ public final class HudEditor {
     }
 
     private static void drawFrame(GuiGraphicsExtractor g, Font font, HudDraggable element, int color) {
-        int x = element.hudX() - 2;
-        int y = element.hudY() - 2;
+        int x = element.hudDrawX() - 2;
+        int y = element.hudDrawY() - 2;
         int w = sw(element) + 4;
         int h = sh(element) + 4;
 

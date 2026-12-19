@@ -20,6 +20,18 @@ public interface HudDraggable {
 
     void setHudPosition(int x, int y);
 
+    /**
+     * Где элемент нарисован на самом деле. Панели прижимаются к краю, если не влезают
+     * в экран (другое разрешение, увеличенный масштаб), и рамка редактора должна быть там же.
+     */
+    default int hudDrawX() {
+        return this.hudX();
+    }
+
+    default int hudDrawY() {
+        return this.hudY();
+    }
+
     /** Ключ для сохранения масштаба. */
     default String hudId() {
         return "module:" + this.hudLabel();

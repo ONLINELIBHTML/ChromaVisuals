@@ -118,6 +118,14 @@ public class ChromaVisualsClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(ChromaVisualsClient::onClientTick);
 
+        // Плащ ChromaVisuals - отдельный слой модели игрока
+        net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback.EVENT.register(
+                (type, renderer, helper, context) -> {
+                    if (renderer instanceof net.minecraft.client.renderer.entity.player.AvatarRenderer<?> avatar) {
+                        helper.register(new net.developer.chromavisuals.client.render.ChromaCapeLayer(avatar));
+                    }
+                });
+
         // При закрытии игры сохраняем конфиг и возвращаем изменённые настройки игры (FOV, гамма и т.д.)
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             saveAll();
@@ -185,6 +193,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.HitColorModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.DamageNumbersModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.CustomHandModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.ChromaCapeModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.CustomSkyModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.MotionBlurModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.BloomModule());

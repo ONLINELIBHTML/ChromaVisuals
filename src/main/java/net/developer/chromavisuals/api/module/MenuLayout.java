@@ -31,7 +31,7 @@ final class MenuLayout {
         put(Category.UTILITY, "Better Tooltips", "Break Reminder", "Death Recap", "Inventory Search",
                 "Last Server Button", "Reconnect Button", "Mute When Unfocused", "Sound Filters", "Heartbeat",
                 "Potion Alerts", "Streamer Mode", "Tab Ping Numbers", "Window Title", "Profile Hotkeys", "Shulker Preview",
-                "Rarity Slots", "Compost Info", "Fuel Info", "Inventory Total", "Stack Size");
+                "Rarity Slots", "Compost Info", "Fuel Info", "Inventory Total", "Stack Size", "Mod Browser");
         // Мир
         put(Category.WORLD, "World Alerts", "Biome", "Climate", "Weather", "Weather Forecast", "Time of Day", "World Day",
                 "Moon Phase", "Full Moon In", "Day/Night Timer", "Sleep Status", "Phantom Timer", "Slime Chunk",

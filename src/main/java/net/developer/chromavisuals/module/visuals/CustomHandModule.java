@@ -24,6 +24,12 @@ public class CustomHandModule extends Module {
     private final NumberSetting offsetY = register(new NumberSetting("Offset Y", "Move the hand down/up", -1f, 1f, 0.02f, 0f, ""));
     private final NumberSetting offsetZ = register(new NumberSetting("Offset Z", "Move the hand closer/farther", -1f, 1f, 0.02f, 0f, ""));
     private final NumberSetting scale = register(new NumberSetting("Scale", "Size of the hand and the held item", 0.3f, 1.5f, 0.05f, 1f, "x"));
+    private final NumberSetting rotX = register(new NumberSetting("Tilt Up/Down",
+            "Tilt the hand up or down around the wrist", -90f, 90f, 1f, 0f, "\u00b0"));
+    private final NumberSetting rotY = register(new NumberSetting("Turn Left/Right",
+            "Turn the hand left or right around the wrist", -90f, 90f, 1f, 0f, "\u00b0"));
+    private final NumberSetting rotZ = register(new NumberSetting("Roll",
+            "Roll the hand around its own axis", -180f, 180f, 1f, 0f, "\u00b0"));
     private final NumberSetting swingSpeed = register(new NumberSetting("Swing Speed",
             "Speed of the swing animation (only the look, attacks are not faster)", 0.25f, 3f, 0.05f, 1f, "x"));
     private final net.developer.chromavisuals.api.module.ModeSetting swingStyle = register(new net.developer.chromavisuals.api.module.ModeSetting(
@@ -64,6 +70,17 @@ public class CustomHandModule extends Module {
         if (s != 1f) {
             pose.translate(0.56f * side, -0.52f, -0.72f);
             pose.scale(s, s, s);
+            pose.translate(-0.56f * side, 0.52f, 0.72f);
+        }
+        float rx = this.rotX.get();
+        float ry = this.rotY.get();
+        float rz = this.rotZ.get();
+        if (rx != 0f || ry != 0f || rz != 0f) {
+            // поворот вокруг кисти; для левой руки зеркально
+            pose.translate(0.56f * side, -0.52f, -0.72f);
+            pose.mulPose(Axis.YP.rotationDegrees(-ry * side));
+            pose.mulPose(Axis.XP.rotationDegrees(rx));
+            pose.mulPose(Axis.ZP.rotationDegrees(-rz * side));
             pose.translate(-0.56f * side, 0.52f, 0.72f);
         }
 

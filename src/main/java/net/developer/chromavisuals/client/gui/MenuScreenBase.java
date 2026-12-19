@@ -44,6 +44,8 @@ public abstract class MenuScreenBase extends Screen {
 
     private long lastNanos;
     private float fadeValue;
+    /** Ход анимации появления окна, 0..1. */
+    private float openValue;
 
     /**
      * Собственный масштаб меню: меню рисуется так, будто масштаб интерфейса игры равен выбранному
@@ -226,6 +228,18 @@ public abstract class MenuScreenBase extends Screen {
         g.nextStratum();
         g.pose().pushMatrix();
         g.pose().scale(this.ui, this.ui);
+        // Плавное появление: окно чуть поднимается и вырастает до своего размера
+        this.openValue = Math.min(1f, this.openValue + dt * 3.2f * ModConfig.menuAnimationSpeed);
+        if (this.openValue < 1f) {
+            float t = 1f - this.openValue;
+            float ease = 1f - t * t * t;
+            float grow = 0.92f + 0.08f * ease;
+            float cx = this.winX + this.winW / 2f;
+            float cy = this.winY + this.winH / 2f;
+            g.pose().translate(cx, cy + (1f - ease) * 14f);
+            g.pose().scale(grow, grow);
+            g.pose().translate(-cx, -cy);
+        }
 
         try {
             this.frameUpdate();

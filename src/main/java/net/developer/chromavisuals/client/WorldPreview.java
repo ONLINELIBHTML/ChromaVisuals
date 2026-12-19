@@ -46,7 +46,9 @@ public final class WorldPreview {
         }
         ModuleManager.syncGroups();
         camera = mc.options.getCameraType();
-        mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        // плащ видно со спины, остальное - спереди
+        boolean cape = modules.stream().anyMatch(m -> m.name().equals("Chroma Cape"));
+        mc.options.setCameraType(cape ? CameraType.THIRD_PERSON_BACK : CameraType.THIRD_PERSON_FRONT);
         mc.setScreen(null);
     }
 

@@ -230,8 +230,11 @@ public final class UiTheme {
      * Цвет текста, который точно читается на фоне темы: если он слишком близок
      * к фону (белый текст на Pure White, тёмный на Pure Black), он сдвигается к цвету текста темы.
      */
+    /** Пока true, цвет текста не подгоняется под тему (текст на цветной плашке). */
+    private static boolean exactColor;
+
     public static int readable(int color) {
-        if (!menuActive) {
+        if (!menuActive || exactColor) {
             return color;
         }
         int bg = luma(CARD);
@@ -516,6 +519,21 @@ public final class UiTheme {
 
     public static void text(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
         ModFont.draw(g, font, tr(s), x, y, f(color), false);
+    }
+
+    /** Текст поверх цветной плашки: цвет берётся как есть, без подгонки под тему. */
+    public static void textOn(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
+        exactColor = true;
+        try {
+            ModFont.draw(g, font, s, x, y, f(color), false);
+        } finally {
+            exactColor = false;
+        }
+    }
+
+    /** Чёрный или белый текст, смотря что лучше видно на цвете rgb. */
+    public static int contrastOn(int rgb) {
+        return luma(rgb & 0xFFFFFF) > 150 ? 0xFF101218 : 0xFFFFFFFF;
     }
 
     public static int widthBold(Font font, String s) {

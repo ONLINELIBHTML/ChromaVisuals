@@ -827,9 +827,7 @@ public final class Widgets {
             // цветная «таблетка» с hex, как в современных меню
             UiTheme.rrect(g, px, this.y + 5, pw, 15, 5, 0xFF2B2F45);
             UiTheme.rrectExact(g, px, this.y + 5, pw, 15, 5, this.setting.argb());
-            float[] lum = ColorWheel.rgbToHsv(this.setting.rgbHex());
-            boolean light = lum[2] > 0.75f && lum[1] < 0.5f || lum[2] > 0.9f;
-            UiTheme.text(g, font, hex, px + 7, this.y + 9, light ? 0xFF101218 : 0xFFFFFFFF);
+            UiTheme.textOn(g, font, hex, px + 7, this.y + 9, UiTheme.contrastOn(this.setting.rgbHex()));
 
             if (this.setting.isThemed()) {
                 UiTheme.text(g, font, net.developer.chromavisuals.Translations.ui("Synced with the menu color"),
@@ -1218,8 +1216,7 @@ public final class Widgets {
                 int pw = ModFont.width(font, hex) + 10;
                 int px = iconsLeft - 4 - pw;
                 UiTheme.rrectExact(g, px, this.y + 5, pw, this.h - 10, 4, 0xFF000000 | color.rgbHex());
-                float[] hsv = ColorWheel.rgbToHsv(color.rgbHex());
-                UiTheme.text(g, font, hex, px + 5, textY(font, this.y, this.h), hsv[2] > 0.8f && hsv[1] < 0.5f ? 0xFF101218 : 0xFFFFFFFF);
+                UiTheme.textOn(g, font, hex, px + 5, textY(font, this.y, this.h), UiTheme.contrastOn(color.rgbHex()));
                 iconsLeft = px;
             }
             int textMax = iconsLeft - 6 - textX;

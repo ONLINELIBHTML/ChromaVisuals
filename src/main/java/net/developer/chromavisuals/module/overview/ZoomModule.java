@@ -28,6 +28,12 @@ public class ZoomModule extends Module {
             "Smooth", "Zoom in and out smoothly", true));
     private final BooleanSetting hideHand = register(new BooleanSetting(
             "Hide Hand", "Hide your hand and held item while zooming", true));
+    private final BooleanSetting slowMouse = register(new BooleanSetting(
+            "Lower Sensitivity", "The closer the zoom, the slower the mouse turns, so far away targets do not jump around", true));
+    private final NumberSetting sensitivity = register(new NumberSetting(
+            "Zoom Sensitivity", "Mouse speed while zoomed. Less than 100% makes aiming at far targets calmer", 10, 200, 5, 100, "%"));
+    private final BooleanSetting cinematic = register(new BooleanSetting(
+            "Cinematic Camera", "Smooth, floaty mouse while zoomed, like the game's cinematic camera", false));
 
     private static ZoomModule INSTANCE;
     private static boolean zooming;
@@ -51,12 +57,43 @@ public class ZoomModule extends Module {
             this.level = this.zoom.get();
         }
         zooming = want;
+        boolean smoothCam = want && this.cinematic.get();
+        if (smoothCam != this.cinematicOn) {
+            // включаем плавную камеру игры только на время зума и потом возвращаем как было
+            if (smoothCam) {
+                this.savedSmooth = mc.options.smoothCamera;
+                mc.options.smoothCamera = true;
+            } else {
+                mc.options.smoothCamera = this.savedSmooth;
+            }
+            this.cinematicOn = smoothCam;
+        }
     }
+
+    private boolean cinematicOn;
+    private boolean savedSmooth;
 
     @Override
     protected void onDisable() {
         zooming = false;
         this.current = 1f;
+        if (this.cinematicOn) {
+            Minecraft.getInstance().options.smoothCamera = this.savedSmooth;
+            this.cinematicOn = false;
+        }
+    }
+
+    /** Во сколько раз замедлить мышь сейчас (1 - без зума). Вызывается из миксина мыши. */
+    public static double mouseFactor() {
+        ZoomModule m = INSTANCE;
+        if (m == null || !m.isEnabled() || m.current <= 1.0001f) {
+            return 1.0;
+        }
+        // пока зум плавно уходит, чувствительность так же плавно возвращается
+        float blend = Math.min(1f, (m.current - 1f) / Math.max(0.001f, Math.max(1f, (m.level < 0 ? m.zoom.get() : m.level)) - 1f));
+        double factor = m.slowMouse.get() ? 1.0 / m.current : 1.0;
+        double custom = factor * m.sensitivity.get() / 100.0;
+        return 1.0 + (custom - 1.0) * (zooming ? 1f : blend);
     }
 
     /** Колёсико во время зума: true, если прокрутку забрали. */
@@ -94,12 +131,6 @@ public class ZoomModule extends Module {
             m.current = target;
         }
         return m.current <= 1.0001f ? fov : fov / m.current;
-    }
-
-    /** Множитель зума сейчас (для чувствительности мыши). */
-    public static float factor() {
-        ZoomModule m = INSTANCE;
-        return m == null || !m.isEnabled() ? 1f : m.current;
     }
 
     /** Прятать ли руку прямо сейчас (вызывается из миксина руки). */

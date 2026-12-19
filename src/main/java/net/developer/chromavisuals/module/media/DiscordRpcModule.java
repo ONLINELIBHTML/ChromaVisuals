@@ -58,6 +58,10 @@ public class DiscordRpcModule extends Module {
     private final BooleanSetting recording = register(new BooleanSetting("Show Recording",
             "Show \"Recording a video\" while the Video Recorder is on", true));
 
+    private final BooleanSetting priority = register(new BooleanSetting("Priority Over Other Apps",
+            "Keep this status on top of other activities like launchers: it is placed again every half a minute, "
+                    + "so Discord sees it as the newest one", true));
+
     private final ModeSetting language = register(new ModeSetting("Status Language",
             "Language of the text your friends see in Discord", new String[]{"English", "Русский"}, 0));
 
@@ -303,10 +307,15 @@ public class DiscordRpcModule extends Module {
                 }
             }
             String want = this.pending;
-            if (want == null || want.equals(sent) || now - lastSend < 5000) {
+            // Приоритет: раз в 30 секунд снимаем и ставим статус заново, чтобы он был самым свежим
+            boolean reassert = want != null && want.equals(sent) && this.priority.get() && now - lastSend >= 30_000;
+            if (want == null || (want.equals(sent) && !reassert) || now - lastSend < 5000) {
                 continue;
             }
             try {
+                if (reassert) {
+                    ipc.setActivity(null);
+                }
                 ipc.setActivity(JsonParser.parseString(want).getAsJsonObject());
                 sent = want;
                 lastSend = now;
