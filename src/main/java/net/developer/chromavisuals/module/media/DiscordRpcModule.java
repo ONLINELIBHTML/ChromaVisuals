@@ -178,7 +178,7 @@ public class DiscordRpcModule extends Module {
                 case "Music" -> {
                     MediaSession.Track t = MediaSession.pick(MediaSession.SOURCE_ANY);
                     yield t != null && t.playing()
-                            ? "♪ " + (t.artist().isEmpty() ? t.title() : t.artist() + " — " + t.title())
+                            ? "♪ " + (t.artist().isEmpty() ? t.title() : t.artist() + " - " + t.title())
                             : dim;
                 }
                 case "Off" -> null;

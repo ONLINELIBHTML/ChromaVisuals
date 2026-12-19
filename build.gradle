@@ -6,7 +6,7 @@ version = project.version
 group = project.group
 
 dependencies {
-	// Версии — в gradle.properties
+	// Версии - в gradle.properties
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"

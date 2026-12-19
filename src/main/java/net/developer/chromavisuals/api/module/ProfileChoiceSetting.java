@@ -11,7 +11,7 @@ import java.util.List;
  */
 public class ProfileChoiceSetting extends ModeSetting {
 
-    public static final String NONE = "—";
+    public static final String NONE = "-";
 
     private String selected = NONE;
 
@@ -45,7 +45,8 @@ public class ProfileChoiceSetting extends ModeSetting {
 
     @Override
     public void deserialize(String raw) {
-        this.selected = raw == null || raw.isBlank() ? NONE : raw;
+        // "\u2014" - так "нет профиля" хранилось в старых конфигах
+        this.selected = raw == null || raw.isBlank() || raw.equals("\u2014") ? NONE : raw;
         this.refresh();
     }
 }

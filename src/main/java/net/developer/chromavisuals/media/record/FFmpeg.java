@@ -372,7 +372,7 @@ public final class FFmpeg {
     public static List<String> encoderArgs(String enc, int quality, int speed, int fps, int w, int h) {
         List<String> a = new ArrayList<>();
         int q = new int[]{28, 23, 19}[quality];
-        // битрейт для кодировщиков без режима постоянного качества: ~0.06–0.14 бит на пиксель
+        // битрейт для кодировщиков без режима постоянного качества: ~0.06-0.14 бит на пиксель
         long bitrate = Math.round(w * (double) h * fps * new double[]{0.06, 0.09, 0.14}[quality]);
         switch (enc) {
             case "h264_nvenc" -> a.addAll(List.of("-c:v", enc, "-preset", new String[]{"p1", "p4", "p5"}[speed],

@@ -178,7 +178,7 @@ public class BlockPaletteScreen extends MenuScreenBase {
         UiTheme.rrectBorder(g, x, y, w, h, 6, UiTheme.BORDER);
         UiTheme.text(g, this.font, label, x + 8, y + 6, UiTheme.TEXT_DIM);
         if (e == null) {
-            UiTheme.text(g, this.font, "—", x + 8, y + 26, UiTheme.TEXT_FAINT);
+            UiTheme.text(g, this.font, "-", x + 8, y + 26, UiTheme.TEXT_FAINT);
             return;
         }
         g.item(new ItemStack(e.item()), x + 8, y + 20);

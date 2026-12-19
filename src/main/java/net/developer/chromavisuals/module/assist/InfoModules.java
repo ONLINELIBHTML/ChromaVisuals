@@ -53,7 +53,7 @@ public final class InfoModules {
             }
 
             var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-            return info == null ? "Ping: —" : "Ping: " + info.getLatency() + " ms";
+            return info == null ? "Ping: -" : "Ping: " + info.getLatency() + " ms";
         }
     }
 

@@ -51,7 +51,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             net.minecraft.resources.Identifier.fromNamespaceAndPath("chromavisuals", "textures/gui/logo.png");
 
     public MyModMenuScreen() {
-        super("ChromaVisuals — Control Center");
+        super("ChromaVisuals - Control Center");
     }
 
     private static final int STATUS_H = 18;

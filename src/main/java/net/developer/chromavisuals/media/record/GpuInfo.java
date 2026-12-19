@@ -31,7 +31,7 @@ public final class GpuInfo {
 
     // Дискретные Intel Arc: A380, A770, B580... (встроенная Arc в Meteor Lake - без номера модели)
     private static final Pattern ARC_DISCRETE = Pattern.compile("arc(\\(tm\\))?\\s+[ab]\\d{3}");
-    // Встроенные Radeon: Vega 3–11, 610M/660M/680M/740M/760M/780M/880M/890M, "Radeon Graphics", R5/R7 Graphics
+    // Встроенные Radeon: Vega 3-11, 610M/660M/680M/740M/760M/780M/880M/890M, "Radeon Graphics", R5/R7 Graphics
     private static final Pattern AMD_APU = Pattern.compile(
             "vega\\s*\\d{1,2}\\b|radeon(\\(tm\\))?\\s+(graphics|\\d{3}m\\b|r[2-7]\\s+graphics)|radeon(\\(tm\\))?\\s+r[2-7]\\b|renoir|cezanne|rembrandt|phoenix|lucienne|barcelo|raphael|mendocino|vangogh|stoney|picasso|raven");
 

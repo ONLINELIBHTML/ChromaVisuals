@@ -21,7 +21,7 @@ import org.joml.Matrix3x2fStack;
 import java.util.List;
 
 /**
- * Текст песни в мире: строка висит в 1–5 блоках от игрока и проявляется слева направо
+ * Текст песни в мире: строка висит в 1-5 блоках от игрока и проявляется слева направо
  * точно по голосу - по времени из синхронизированного текста (LRCLIB) и текущей позиции трека
  * (системная панель медиа Windows). Каждое слово появляется в момент, когда оно поётся,
  * буквы внутри слова - по ходу слова, а звучащее сейчас слово слегка "подпрыгивает".
@@ -245,7 +245,7 @@ public class LyricsModule extends Module {
 
     private void drawContent(GuiGraphicsExtractor g, Font font, MediaSession.Track track,
                              LyricsProvider.Result result, long t, long now) {
-        String title = track.artist().isEmpty() ? track.title() : track.title() + " — " + track.artist();
+        String title = track.artist().isEmpty() ? track.title() : track.title() + " - " + track.artist();
 
         if (result == null || result.status() == LyricsProvider.Status.LOADING) {
             this.drawStatus(g, font, "♪ " + title, "searching lyrics…");

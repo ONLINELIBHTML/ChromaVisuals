@@ -148,7 +148,7 @@ public final class SafeJsonFile {
         result = parse(readText(backup), parser);
 
         if (result != null) {
-            System.err.println("[ChromaVisuals] " + path.getFileName() + " was damaged — restored from the backup");
+            System.err.println("[ChromaVisuals] " + path.getFileName() + " was damaged - restored from the backup");
         }
 
         return result;

@@ -278,7 +278,7 @@ public class WaypointModule extends Module {
         String text;
 
         if (!dim.equals(target.dimension)) {
-            text = "\u2605 " + target.name + " — other dimension";
+            text = "\u2605 " + target.name + " - other dimension";
         } else {
             double dx = target.x - eye.x;
             double dy = target.y - eye.y;
@@ -292,7 +292,7 @@ public class WaypointModule extends Module {
             text = arrow + " " + target.name;
 
             if (this.showDistance.get()) {
-                text += " — " + Math.round(dist) + " m";
+                text += " - " + Math.round(dist) + " m";
             }
         }
 
