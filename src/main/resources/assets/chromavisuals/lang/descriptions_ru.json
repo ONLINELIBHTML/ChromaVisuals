@@ -1170,5 +1170,6 @@
   "Light column above the event marker, easy to see from far away": "Светлый столб над меткой ивента, хорошо видно издалека",
   "When the event is behind you or off screen, an arrow at the screen edge shows where to turn": "Когда ивент позади или за краем экрана, стрелка у края показывает, куда повернуть",
   "Color of the event markers": "Цвет меток ивентов",
-  "Size of the marker text": "Размер текста метки"
+  "Size of the marker text": "Размер текста метки",
+  "How long to show an event after it really started, if the server did not say it ended. Regular events come every 15 minutes, so one never lasts longer": "Сколько показывать ивент после его настоящего начала, если сервер не написал о конце. Стандартные ивенты идут каждые 15 минут, поэтому дольше ни один не длится"
 }

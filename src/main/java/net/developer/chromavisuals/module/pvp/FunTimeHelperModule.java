@@ -98,6 +98,8 @@ public class FunTimeHelperModule extends AssistModule {
             "Death Wagon", "Countdown to the global Death Wagon event at 16:00 and 20:00 Moscow time", true));
     private final NumberSetting globalBefore = register(new NumberSetting(
             "Wagon Show Before", "Show the Death Wagon countdown this long before it starts", 5, 240, 5, 60, "min"));
+    private final NumberSetting maxTime = register(new NumberSetting(
+            "Event Max Time", "How long to show an event after it really started, if the server did not say it ended. Regular events come every 15 minutes, so one never lasts longer", 3, 15, 1, 10, "min"));
     private final TextSetting extraWords = register(new TextSetting(
             "Extra Event Words", "Your own words for new events, separated by commas. A message with such a word and a time or coordinates becomes a timer",
             "", "новый ивент", 200));
@@ -176,7 +178,7 @@ public class FunTimeHelperModule extends AssistModule {
     private static final class Event {
         final Kind kind;
         int rarity = -1;
-        long seenMillis;
+        final long firstMillis; // первое сообщение о нём, дальше не сдвигается
         long startMillis;    // когда начнётся (по времени из сообщения), 0 если неизвестно
         long coordsMillis;   // когда ждём координаты, 0 если не ждём
         long phaseStart;     // от этого момента считаются фазы призывных ивентов
@@ -186,7 +188,7 @@ public class FunTimeHelperModule extends AssistModule {
 
         Event(Kind kind, long now) {
             this.kind = kind;
-            this.seenMillis = now;
+            this.firstMillis = now;
         }
     }
 
@@ -246,7 +248,7 @@ public class FunTimeHelperModule extends AssistModule {
         this.placed.removeIf(t -> this.clientTicks >= t.endTick());
 
         long now = System.currentTimeMillis();
-        this.eventsByKind.values().removeIf(e -> now - e.seenMillis > lifetime(e));
+        this.eventsByKind.values().removeIf(e -> now > this.endOf(e));
         for (Event e : this.eventsByKind.values()) {
             // координаты так и не пришли: перестаём ждать, но ивент ещё показываем
             if (e.coordsMillis > 0 && now > e.coordsMillis + 60_000) {
@@ -255,15 +257,31 @@ public class FunTimeHelperModule extends AssistModule {
         }
     }
 
-    /** Сколько держать ивент в панели без новых сообщений о нём. */
-    private static long lifetime(Event e) {
+    /**
+     * Когда ивент по-настоящему начался: по времени из сообщения, по приходу координат,
+     * по открытию портала (для резни) или по объявлению.
+     */
+    private static long activeStart(Event e) {
+        if (e.startMillis > 0) {
+            return e.startMillis;
+        }
+        if (e.phaseStart > 0) {
+            return e.phaseStart;
+        }
+        return e.firstMillis + e.kind.coordsDelay() * 1000L;
+    }
+
+    /**
+     * Когда убрать ивент, если сервер не написал о конце. Считается от начала ивента,
+     * а не от последнего сообщения о нём: повторные напоминания в чате не продлевают его бесконечно.
+     */
+    private long endOf(Event e) {
         int phases = 0;
         for (int s : e.kind.phases()) {
             phases += s;
         }
-        long base = e.kind.regular() ? 12 * 60_000L : 8 * 60_000L;
-        return Math.max(base, (e.kind.coordsDelay() + phases) * 1000L + 120_000L)
-                + Math.max(0, e.startMillis - e.seenMillis);
+        long show = Math.max(Math.round(this.maxTime.get() * 60_000L), phases * 1000L + 30_000L);
+        return activeStart(e) + show;
     }
 
     // ---------------------------------------------------------------- кулдауны и трапки
@@ -375,7 +393,6 @@ public class FunTimeHelperModule extends AssistModule {
             e = new Event(kind, now);
             this.eventsByKind.put(kind, e);
         }
-        e.seenMillis = now;
         Matcher r = RARITY.matcher(text);
         if (r.find()) {
             e.rarity = rarityIndex(r.group(1).toLowerCase(Locale.ROOT));
@@ -540,7 +557,7 @@ public class FunTimeHelperModule extends AssistModule {
         if (phase != null) {
             return phase;
         }
-        long from = e.startMillis > 0 ? e.startMillis : (e.phaseStart > 0 ? e.phaseStart : e.seenMillis);
+        long from = activeStart(e);
         return (ru ? "идёт " : "on for ") + clock(Math.max(0, now - from) / 1000);
     }
 
