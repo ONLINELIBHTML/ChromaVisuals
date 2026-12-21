@@ -94,7 +94,7 @@
     "Watermark": "The mod logo with FPS, ping or time in a corner of the screen.",
     "Waypoints": "Save points in the world. They are shown with a light beam and distance, so you can always find your way back.",
     "Weather Changer": "Choose the weather you see (clear, rain, snow). Only for you, the server weather does not change.",
-    "Zoom": "Hold C to zoom in like a spyglass. The mouse slows down the closer you zoom so far targets stay steady; set your own zoom sensitivity or turn on a smooth cinematic camera. Your hand and item are hidden while zooming."
+    "Zoom": "Hold C to zoom in (or switch Key Mode to Toggle). Zooming in and out each have their own curve and time, so it can be instant, even or soft like a camera lens. The wheel changes the zoom in smooth steps and shows the level under the crosshair. The mouse slows down the closer you zoom; set your own zoom sensitivity or turn on the cinematic camera. Extras: hide the hand or the whole HUD, dark screen edges or a spyglass circle, spyglass sounds. Far Zoom Key: a separate very strong zoom that slides in slowly, for screenshots and videos."
   },
   "ru": {
     "AFK FPS Limit": "Когда вы не трогаете клавиатуру и мышь, игра снижает FPS, чтобы меньше грузить и греть компьютер. Стоит пошевелиться, и FPS сразу вернётся.",
@@ -191,6 +191,6 @@
     "Watermark": "Логотип мода с FPS, пингом или временем в углу экрана.",
     "Waypoints": "Сохраняйте точки в мире. Они показываются лучом света и расстоянием, чтобы всегда найти дорогу.",
     "Weather Changer": "Выберите погоду, которую видите вы (ясно, дождь, снег). Только у вас, на сервере погода не меняется.",
-    "Zoom": "Зажмите C, чтобы приблизить, как в подзорную трубу. Чем сильнее приближение, тем медленнее мышь, и далёкие цели не прыгают. Можно задать свою чувствительность в зуме или включить плавную камеру. Рука и предмет при этом прячутся."
+    "Zoom": "Зажмите C, чтобы приблизить (или поставьте режим клавиши «Переключение»). У приближения и отдаления своя кривая и своё время: можно сделать мгновенно, ровно или мягко, как объектив камеры. Колёсико меняет силу плавными шагами и показывает её под прицелом. Чем сильнее зум, тем медленнее мышь; можно задать свою чувствительность или включить плавную камеру. Ещё: скрыть руку или весь интерфейс, тёмные края экрана или круг подзорной трубы, звуки подзорной трубы. Клавиша дальнего зума: отдельный очень сильный зум, который медленно наезжает, для скриншотов и видео."
   }
 }

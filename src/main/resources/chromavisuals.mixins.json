@@ -46,6 +46,7 @@
     "TabPingMixin",
     "FreeLookScrollMixin",
     "ZoomMouseMixin",
+    "ZoomOverlayMixin",
     "ChromaCapeHideMixin",
     "PreviewBackViewMixin",
     "ConnectionAccessor",
