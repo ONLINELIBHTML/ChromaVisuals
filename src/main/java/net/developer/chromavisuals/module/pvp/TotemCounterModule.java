@@ -40,6 +40,10 @@ public class TotemCounterModule extends AssistModule {
         if (player == mc.player && !m.self.get()) {
             return;
         }
+        // считаем только тех, кого видно: про игрока за стеной или невидимку мод не подсказывает
+        if (player != mc.player && !net.developer.chromavisuals.client.LegitVisibility.canSee(player)) {
+            return;
+        }
         String name = player.getName().getString();
         int count = m.pops.merge(name, 1, Integer::sum);
         m.pops.remove(name);

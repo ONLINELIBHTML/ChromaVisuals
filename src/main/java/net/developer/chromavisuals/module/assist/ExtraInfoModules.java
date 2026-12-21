@@ -350,7 +350,9 @@ public final class ExtraInfoModules {
             double limit = this.radius.get() * this.radius.get();
 
             for (AbstractClientPlayer other : mc.level.players()) {
-                if (other != self && !other.isSpectator() && other.distanceToSqr(self) <= limit) {
+                // только видимые игроки: список не должен подсказывать, кто за стеной или невидим
+                if (other != self && !other.isSpectator() && other.distanceToSqr(self) <= limit
+                        && net.developer.chromavisuals.client.LegitVisibility.canSee(other)) {
                     players.add(other);
                 }
             }

@@ -350,7 +350,8 @@ public class WinterModule extends Module {
                 continue;
             }
 
-            if (!player.onGround() || player.isSpectator() || player.isInWater()) {
+            // следы невидимки выдавали бы, где он стоит
+            if (!player.onGround() || player.isSpectator() || player.isInWater() || player.isInvisibleTo(self)) {
                 continue;
             }
 

@@ -47,7 +47,7 @@ public class TntTimerModule extends Module {
         }
         double r = this.range.get();
         for (Entity e : mc.level.entitiesForRendering()) {
-            if (e instanceof PrimedTnt tnt && e.distanceToSqr(mc.player) <= r * r && mc.player.hasLineOfSight(e)) {
+            if (e instanceof PrimedTnt tnt && e.distanceToSqr(mc.player) <= r * r && net.developer.chromavisuals.client.LegitVisibility.canSee(e)) {
                 this.visible.add(tnt);
                 if (this.visible.size() >= 32) {
                     break;

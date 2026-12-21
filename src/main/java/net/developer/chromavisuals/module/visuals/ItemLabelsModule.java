@@ -49,7 +49,7 @@ public class ItemLabelsModule extends Module {
         }
         double r = this.range.get();
         for (Entity e : mc.level.entitiesForRendering()) {
-            if (e instanceof ItemEntity item && e.distanceToSqr(mc.player) <= r * r && mc.player.hasLineOfSight(e)) {
+            if (e instanceof ItemEntity item && e.distanceToSqr(mc.player) <= r * r && net.developer.chromavisuals.client.LegitVisibility.canSee(e)) {
                 this.visible.add(item);
                 if (this.visible.size() >= 40) {
                     break;

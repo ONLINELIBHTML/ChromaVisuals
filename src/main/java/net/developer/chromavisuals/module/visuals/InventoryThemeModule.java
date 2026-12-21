@@ -115,7 +115,8 @@ public class InventoryThemeModule extends Module {
             return true;
         }
         try {
-            BufferedImage src = javax.imageio.ImageIO.read(path.toFile());
+            BufferedImage src = net.developer.chromavisuals.util.SafeImage.ok(path)
+                    ? javax.imageio.ImageIO.read(path.toFile()) : null;
             if (src == null) {
                 this.error = "Not a picture: " + name;
                 return false;

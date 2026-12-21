@@ -170,11 +170,27 @@ public final class ModrinthClient {
             if (response.statusCode() != 200) {
                 throw new IllegalStateException("HTTP " + response.statusCode());
             }
-            Path tmp = mods.resolve(name + ".part");
-            try (InputStream in = response.body()) {
-                Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+            // сумма файла от Modrinth: битый или подменённый файл в папку mods не попадёт
+            String expected = "";
+            if (file.has("hashes") && file.get("hashes").isJsonObject()) {
+                expected = str(file.getAsJsonObject("hashes"), "sha512").toLowerCase(java.util.Locale.ROOT);
             }
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            if (!expected.matches("[0-9a-f]{128}")) {
+                throw new IllegalStateException("No checksum for " + name);
+            }
+            Path tmp = mods.resolve(name + ".part");
+            try {
+                java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-512");
+                try (InputStream in = new java.security.DigestInputStream(response.body(), sha)) {
+                    Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+                }
+                if (!java.util.HexFormat.of().formatHex(sha.digest()).equals(expected)) {
+                    throw new IllegalStateException("Checksum mismatch for " + name);
+                }
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(tmp);
+            }
             done.add(name);
         }
         if (version.has("dependencies")) {

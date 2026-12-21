@@ -640,7 +640,12 @@ public final class MusicPlayer {
                     Files.createDirectories(dir);
                     Path tmp = dir.resolve(out.getFileName() + ".part");
                     try (java.io.InputStream in = OnlineMusic.open(track.coverUrl, 0, null)) {
-                        Files.copy(in, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        // обложка не больше 8 МБ: больше обложек не бывает, а огромный ответ забил бы диск
+                        byte[] data = in.readNBytes(8 * 1024 * 1024 + 1);
+                        if (data.length > 8 * 1024 * 1024) {
+                            return;
+                        }
+                        Files.write(tmp, data);
                     }
                     Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }

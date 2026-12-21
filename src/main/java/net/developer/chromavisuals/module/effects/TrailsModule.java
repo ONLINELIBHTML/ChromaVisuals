@@ -229,7 +229,7 @@ public class TrailsModule extends Module {
             Vec3 last = this.lastPositions.put(player.getUUID(), now);
 
             // Шлейф только у движущихся: стоящий на месте игрок следов не оставляет
-            if (last == null || last.distanceToSqr(now) < 0.0004 || player.isSpectator()) {
+            if (last == null || last.distanceToSqr(now) < 0.0004 || player.isSpectator() || player.isInvisibleTo(mc.player)) {
                 continue;
             }
 

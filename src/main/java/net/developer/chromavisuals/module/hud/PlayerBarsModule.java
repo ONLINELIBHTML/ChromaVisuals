@@ -42,8 +42,6 @@ public class PlayerBarsModule extends Module {
             "Show Health Value", "Show the health number next to the name", true));
     private final BooleanSetting showArmor = register(new BooleanSetting(
             "Show Armor", "Show a thin armor bar under the health bar", true));
-    private final BooleanSetting onlyVisible = register(new BooleanSetting(
-            "Only Visible", "Skip players hidden behind blocks", true));
     private final BooleanSetting includeMobs = register(new BooleanSetting(
             "Include Mobs", "Also show bars over mobs", false));
 
@@ -110,7 +108,8 @@ public class PlayerBarsModule extends Module {
                 continue;
             }
 
-            if (this.onlyVisible.get() && !self.hasLineOfSight(entity)) {
+            // только если его (хоть руку или ногу) видно глазами: не сквозь блоки и не невидимок
+            if (!net.developer.chromavisuals.client.LegitVisibility.canSee(entity)) {
                 continue;
             }
 

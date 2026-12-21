@@ -116,10 +116,12 @@ public final class AudioMeter {
     private static void run() {
         while (worker == Thread.currentThread()) {
             Process p = null;
+            java.nio.file.Path file = null;
             try {
                 String script = SCRIPT.replace("__PID__", Long.toString(ProcessHandle.current().pid()));
                 // Скрипт длинный для командной строки Windows (лимит ~32К символов), поэтому - через файл
-                java.nio.file.Path file = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "chromavisuals_audio.ps1");
+                // файл со случайным именем: заранее подложить или подменить его другая программа не сможет
+                file = java.nio.file.Files.createTempFile("chromavisuals_audio_", ".ps1");
                 java.nio.file.Files.writeString(file, script, StandardCharsets.UTF_8);
                 ProcessBuilder builder = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive",
                         "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", file.toString());
@@ -161,6 +163,13 @@ public final class AudioMeter {
                     p.destroyForcibly();
                 }
                 process = null;
+                if (file != null) {
+                    try {
+                        java.nio.file.Files.deleteIfExists(file);
+                    } catch (Exception ignored) {
+                        // файл ещё держит PowerShell - удалится при следующем запуске системы
+                    }
+                }
             }
             try {
                 Thread.sleep(5000);

@@ -54,7 +54,7 @@ public class HitColorModule extends Module {
 
         for (Entity e : mc.level.entitiesForRendering()) {
             if (e instanceof LivingEntity living && living.hurtTime == living.hurtDuration - 1 && living.hurtDuration > 0
-                    && e.distanceToSqr(mc.player) < 48 * 48) {
+                    && e.distanceToSqr(mc.player) < 48 * 48 && !e.isInvisibleTo(mc.player)) {
                 int rgb = this.currentColor() & 0xFFFFFF;
                 DustParticleOptions dust = new DustParticleOptions(rgb, 0.9f);
                 int n = Math.round(this.sparkCount.get());

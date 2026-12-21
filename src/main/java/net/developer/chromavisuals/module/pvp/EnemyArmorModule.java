@@ -7,6 +7,7 @@ import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.client.ChromaVisualsClient;
+import net.developer.chromavisuals.client.LegitVisibility;
 import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.client.WorldProjector;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
@@ -40,8 +41,6 @@ public class EnemyArmorModule extends Module {
             "Durability", "How to show the durability of each piece", new String[]{"Percent", "Bar", "Both", "Off"}, 0));
     private final BooleanSetting background = register(new BooleanSetting(
             "Background", "Dark plate behind the icons", true));
-    private final BooleanSetting onlyVisible = register(new BooleanSetting(
-            "Only Visible", "Skip players hidden behind blocks", true));
     private final BooleanSetting skipEmpty = register(new BooleanSetting(
             "Hide Empty Slots", "Do not leave gaps for missing armor", true));
     private final BooleanSetting mobs = register(new BooleanSetting(
@@ -76,11 +75,12 @@ public class EnemyArmorModule extends Module {
             if (!(e instanceof Player || (this.mobs.get() && e instanceof Mob)) || !(e instanceof LivingEntity p)) {
                 continue;
             }
-            if (p == mc.player || p.isInvisible() || !p.isAlive() || p.isSpectator()
+            if (p == mc.player || !p.isAlive() || p.isSpectator()
                     || p.distanceToSqr(mc.player) > r * r) {
                 continue;
             }
-            if (this.onlyVisible.get() && !mc.player.hasLineOfSight(p)) {
+            // только если игрока (хоть руку или ногу) видно глазами: не сквозь блоки и не невидимок
+            if (!LegitVisibility.canSee(p)) {
                 continue;
             }
             this.targets.add(p);

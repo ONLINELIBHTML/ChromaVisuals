@@ -80,6 +80,10 @@ public class DamageNumbersModule extends Module {
             if (!(e instanceof LivingEntity living) || e == mc.player || e.distanceToSqr(mc.player) > 40 * 40) {
                 continue;
             }
+            // цифры только над теми, кого видно: не сквозь блоки и не над невидимками
+            if (!net.developer.chromavisuals.client.LegitVisibility.canSee(e)) {
+                continue;
+            }
             float hp = living.getHealth();
             seen.put(e.getId(), hp);
             Float before = this.health.get(e.getId());

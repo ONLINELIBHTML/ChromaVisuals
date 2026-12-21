@@ -374,6 +374,9 @@ public class ChromaCapeModule extends Module {
             return;
         }
         Path chosen = file;
+        if (!net.developer.chromavisuals.util.SafeImage.ok(chosen)) {
+            return; // слишком большая или не картинка
+        }
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
             try (InputStream in = Files.newInputStream(chosen); NativeImage src = NativeImage.read(in)) {

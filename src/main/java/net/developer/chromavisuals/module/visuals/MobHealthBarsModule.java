@@ -64,7 +64,7 @@ public class MobHealthBarsModule extends Module {
             if (this.onlyDamaged.get() && living.getHealth() >= living.getMaxHealth()) {
                 continue;
             }
-            if (!mc.player.hasLineOfSight(e)) {
+            if (!net.developer.chromavisuals.client.LegitVisibility.canSee(e)) {
                 continue;
             }
             this.visible.add(living);

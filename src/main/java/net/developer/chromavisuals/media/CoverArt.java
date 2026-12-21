@@ -59,7 +59,8 @@ public final class CoverArt {
 
     private static void decode(String file) {
         try {
-            BufferedImage src = ImageIO.read(new File(file));
+            BufferedImage src = net.developer.chromavisuals.util.SafeImage.ok(new File(file).toPath())
+                    ? ImageIO.read(new File(file)) : null;
             if (src == null) {
                 return;
             }

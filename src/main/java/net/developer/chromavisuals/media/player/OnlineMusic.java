@@ -139,6 +139,10 @@ public final class OnlineMusic {
     static InputStream open(String url, long fromByte, long[] length) throws Exception {
         HttpURLConnection c = null;
         for (int redirects = 0; redirects < 6; redirects++) {
+            // только https: и сам адрес, и каждое перенаправление (без незашифрованного http и локальных файлов)
+            if (!"https".equalsIgnoreCase(URI.create(url).getScheme())) {
+                throw new Exception("Only https is allowed");
+            }
             c = (HttpURLConnection) URI.create(url).toURL().openConnection();
             c.setConnectTimeout(8000);
             c.setReadTimeout(20000);
