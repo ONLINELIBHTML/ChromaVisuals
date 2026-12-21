@@ -47,6 +47,8 @@
     "FreeLookScrollMixin",
     "ZoomMouseMixin",
     "ZoomOverlayMixin",
+    "FunTimeCooldownMixin",
+    "FunTimeAuctionMixin",
     "ChromaCapeHideMixin",
     "PreviewBackViewMixin",
     "ConnectionAccessor",

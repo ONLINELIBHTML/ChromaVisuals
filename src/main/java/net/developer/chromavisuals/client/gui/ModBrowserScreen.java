@@ -18,9 +18,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Загрузка модов прямо из игры (Modrinth). Ищет моды для этой версии игры и Fabric,
- * кнопка Install кладёт мод и обязательные зависимости в папку mods.
- * Моды начинают работать после перезапуска игры. На свой страх и риск.
+ * Загрузка модов, ресурспаков и шейдеров прямо из игры (Modrinth).
+ * Ресурспаки и шейдеры включаются сразу после скачивания. Моды Fabric подключает только
+ * при запуске, поэтому после установки есть кнопка быстрого перезапуска игры.
+ * На свой страх и риск.
  */
 public class ModBrowserScreen extends MenuScreenBase {
 
@@ -32,6 +33,9 @@ public class ModBrowserScreen extends MenuScreenBase {
     private boolean dirty = true;
     private static final Map<String, String> STATE = new HashMap<>();
     private static boolean restartNeeded;
+    /** Какая вкладка открыта (запоминается между открытиями). */
+    private static ModrinthClient.Kind kind = ModrinthClient.Kind.MOD;
+    private Widgets.Button restartButton;
 
     public ModBrowserScreen(Screen parent) {
         super("Mod Browser");
@@ -59,15 +63,51 @@ public class ModBrowserScreen extends MenuScreenBase {
         int top = this.winY + HEADER_H + 8;
         int cx = this.winX + 10;
         int cw = this.winW - 20;
-        this.input = new TextField(Translations.ui("Search mods on Modrinth, then Enter")).maxLength(80).onEnter(this::search);
-        this.addField(this.input, cx, top, cw - 80, 22);
+        // вкладки: моды / ресурспаки / шейдеры
+        String[] tabs = {"Mods", "Resource Packs", "Shaders"};
+        int tx = cx;
+        for (int i = 0; i < tabs.length; i++) {
+            ModrinthClient.Kind k = ModrinthClient.Kind.values()[i];
+            String label = Translations.ui(tabs[i]);
+            int tw = ModFont.width(this.font, label) + 18;
+            this.addFixed(new Widgets.Button(label, k == kind ? Widgets.Button.PRIMARY : Widgets.Button.NEUTRAL, () -> this.switchKind(k)),
+                    tx, top, tw, 22);
+            tx += tw + 4;
+        }
+        this.input = new TextField(Translations.ui("Search on Modrinth, then Enter")).maxLength(80).onEnter(this::search);
+        this.addField(this.input, tx + 4, top, cx + cw - 80 - tx - 4, 22);
         this.addFixed(new Widgets.Button(Translations.ui("Search"), Widgets.Button.PRIMARY, this::search), cx + cw - 74, top, 74, 22);
+        this.restartButton = new Widgets.Button(Translations.ui("Restart now"), Widgets.Button.PRIMARY, this::restartGame);
+        int rw = ModFont.width(this.font, Translations.ui("Restart now")) + 20;
+        this.addFixed(this.restartButton, this.winX + this.winW - 10 - rw, top + 26, rw, 18);
+        this.restartButton.visible = restartNeeded;
         int listTop = top + 52;
         this.scroll.setBounds(cx, listTop, cw, this.winY + this.winH - 10 - listTop);
         this.dirty = true;
         if (this.results.isEmpty() && !this.loading) {
             this.search();
         }
+    }
+
+    private void switchKind(ModrinthClient.Kind k) {
+        if (k == kind || this.loading) {
+            return;
+        }
+        kind = k;
+        this.results = new ArrayList<>();
+        this.requestRebuild(); // вкладки перерисуются с новой выбранной
+        this.search();
+    }
+
+    private void restartGame() {
+        if (!net.developer.chromavisuals.client.GameRestart.restart()) {
+            this.status = Translations.ui("Could not restart by itself: close the game and start it again");
+            this.dirty = true;
+        }
+    }
+
+    private static String key(ModrinthClient.Project p) {
+        return kind.name() + ":" + p.id();
     }
 
     private void search() {
@@ -77,7 +117,7 @@ public class ModBrowserScreen extends MenuScreenBase {
         this.loading = true;
         this.status = Translations.ui("Searching...");
         String query = this.input == null ? "" : this.input.value().trim();
-        ModrinthClient.search(query).whenComplete((list, err) -> Minecraft.getInstance().execute(() -> {
+        ModrinthClient.search(query, kind).whenComplete((list, err) -> Minecraft.getInstance().execute(() -> {
             this.loading = false;
             if (err != null) {
                 this.status = Translations.ui("Could not reach Modrinth") + ": " + rootMessage(err);
@@ -98,17 +138,41 @@ public class ModBrowserScreen extends MenuScreenBase {
     }
 
     private void install(ModrinthClient.Project p) {
-        if (STATE.containsKey(p.id()) && !STATE.get(p.id()).startsWith("!")) {
+        String id = key(p);
+        String state = STATE.get(id);
+        if ("ok".equals(state) && kind == ModrinthClient.Kind.MOD) {
+            this.restartGame(); // кнопка "Перезапустить" у только что поставленного мода
             return;
         }
-        STATE.put(p.id(), "...");
+        if (state != null && !state.startsWith("!")) {
+            return;
+        }
+        STATE.put(id, "...");
+        if (kind != ModrinthClient.Kind.MOD) {
+            ModrinthClient.Kind k = kind;
+            ModrinthClient.installPack(p.id(), k).whenComplete((name, err) -> Minecraft.getInstance().execute(() -> {
+                if (err != null) {
+                    STATE.put(id, "!" + rootMessage(err));
+                } else if (k == ModrinthClient.Kind.RESOURCE_PACK) {
+                    // включается сразу, игра просто перезагружает ресурсы
+                    STATE.put(id, net.developer.chromavisuals.modrinth.PackApplier.enableResourcePack(name) ? "on" : "saved");
+                } else {
+                    STATE.put(id, net.developer.chromavisuals.modrinth.PackApplier.enableShader(name) ? "on"
+                            : net.developer.chromavisuals.modrinth.PackApplier.irisLoaded() ? "saved" : "noiris");
+                }
+            }));
+            return;
+        }
         ModrinthClient.install(p.id()).whenComplete((files, err) -> Minecraft.getInstance().execute(() -> {
             if (err != null) {
-                STATE.put(p.id(), "!" + rootMessage(err));
+                STATE.put(id, "!" + rootMessage(err));
             } else {
-                STATE.put(p.id(), "ok");
+                STATE.put(id, "ok");
                 if (!files.isEmpty()) {
                     restartNeeded = true;
+                    if (this.restartButton != null) {
+                        this.restartButton.visible = true;
+                    }
                 }
             }
         }));
@@ -143,10 +207,20 @@ public class ModBrowserScreen extends MenuScreenBase {
                 tx + UiTheme.widthBold(this.font, "Mod Browser") + 6, ty, UiTheme.TEXT_FAINT);
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H, this.winX + this.winW - 1, this.winY + HEADER_H + 1, 0x1AFFFFFF);
         int wy = this.winY + HEADER_H + 36;
-        String warn = restartNeeded
-                ? Translations.ui("Installed! Restart Minecraft to load the new mods")
-                : Translations.ui("At your own risk: mods from the internet can break the game or conflict with each other");
-        UiTheme.textFit(g, this.font, warn, this.winX + 12, wy, this.winW - 24, restartNeeded ? UiTheme.SUCCESS : UiTheme.WARNING);
+        String warn;
+        if (kind == ModrinthClient.Kind.MOD && restartNeeded) {
+            warn = Translations.ui("Installed! Mods load when the game starts: press Restart now");
+        } else if (kind == ModrinthClient.Kind.SHADER && !net.developer.chromavisuals.modrinth.PackApplier.irisLoaded()) {
+            warn = Translations.ui("Shaders need the Iris mod: install it on the Mods tab first");
+        } else if (kind == ModrinthClient.Kind.MOD) {
+            warn = Translations.ui("At your own risk: mods from the internet can break the game or conflict with each other");
+        } else {
+            warn = Translations.ui("Packs turn on right after download, no restart needed");
+        }
+        boolean good = kind == ModrinthClient.Kind.MOD ? restartNeeded
+                : kind != ModrinthClient.Kind.SHADER || net.developer.chromavisuals.modrinth.PackApplier.irisLoaded();
+        int room = this.restartButton != null && this.restartButton.visible ? this.restartButton.w + 12 : 0;
+        UiTheme.textFit(g, this.font, warn, this.winX + 12, wy, this.winW - 24 - room, good ? UiTheme.SUCCESS : UiTheme.WARNING);
     }
 
     @Override
@@ -166,10 +240,10 @@ public class ModBrowserScreen extends MenuScreenBase {
         }
 
         private String label() {
-            if (ModrinthClient.loaded(this.p)) {
+            if (kind == ModrinthClient.Kind.MOD && ModrinthClient.loaded(this.p)) {
                 return Translations.ui("Installed");
             }
-            String s = STATE.get(this.p.id());
+            String s = STATE.get(key(this.p));
             if (s == null) {
                 return Translations.ui("Install");
             }
@@ -178,6 +252,15 @@ public class ModBrowserScreen extends MenuScreenBase {
             }
             if (s.equals("ok")) {
                 return Translations.ui("Restart game");
+            }
+            if (s.equals("on")) {
+                return Translations.ui("Turned on");
+            }
+            if (s.equals("saved")) {
+                return Translations.ui("Downloaded");
+            }
+            if (s.equals("noiris")) {
+                return Translations.ui("Needs Iris");
             }
             return Translations.ui("Retry");
         }
@@ -193,7 +276,7 @@ public class ModBrowserScreen extends MenuScreenBase {
                 UiTheme.text(g, font, line, this.x + 9, ty, UiTheme.TEXT_DIM);
                 ty += 10;
             }
-            String s = STATE.get(this.p.id());
+            String s = STATE.get(key(this.p));
             if (s != null && s.startsWith("!")) {
                 UiTheme.textFit(g, font, s.substring(1), this.x + 9, this.y + this.h - 11, this.w - 120, UiTheme.DANGER);
             }
@@ -201,7 +284,7 @@ public class ModBrowserScreen extends MenuScreenBase {
             int bw = ModFont.width(font, label) + 16;
             this.btnX = this.x + this.w - bw - 8;
             int by = this.y + (this.h - 18) / 2;
-            boolean installed = ModrinthClient.loaded(this.p);
+            boolean installed = kind == ModrinthClient.Kind.MOD ? ModrinthClient.loaded(this.p) : "on".equals(s);
             int color = installed ? UiTheme.SUCCESS : UiTheme.accent();
             boolean over = this.hovered && this.mouseX >= this.btnX;
             UiTheme.rrect(g, this.btnX, by, bw, 18, 6, UiTheme.withAlpha(color, over ? 0.75f : 0.4f));
@@ -210,7 +293,7 @@ public class ModBrowserScreen extends MenuScreenBase {
 
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
-            if (button != 0 || mx < this.btnX || ModrinthClient.loaded(this.p)) {
+            if (button != 0 || mx < this.btnX || (kind == ModrinthClient.Kind.MOD && ModrinthClient.loaded(this.p))) {
                 return false;
             }
             playClick();

@@ -1149,5 +1149,17 @@
   "How far the far zoom goes (times closer)": "Насколько сильно приближает дальний зум (во сколько раз)",
   "The far zoom slides in slowly over this time, nice for screenshots and videos": "Дальний зум медленно наезжает за это время, красиво для скриншотов и видео",
   "Hide the interface during the far zoom for a clean shot": "Скрывать интерфейс во время дальнего зума, чтобы кадр был чистым",
-  "Picture around the zoom. Dark Edges: soft dark edges of the screen. Spyglass: round view like looking through a spyglass": "Рамка вокруг зума. Тёмные края: мягкое затемнение краёв экрана. Подзорная труба: круглый обзор, как через подзорную трубу"
+  "Picture around the zoom. Dark Edges: soft dark edges of the screen. Spyglass: round view like looking through a spyglass": "Рамка вокруг зума. Тёмные края: мягкое затемнение краёв экрана. Подзорная труба: круглый обзор, как через подзорную трубу",
+  "Helper for FunTime: item cooldowns, event timers, auction prices, important messages": "Помощник для FunTime: кулдауны предметов, таймеры ивентов, цены на аукционе, важные сообщения",
+  "Countdown for items on cooldown: traps, layers, disorientation and other special items, pearls, apples": "Обратный отсчёт перезарядки предметов: трапки, пласты, дезориентация и другие особые предметы, жемчуг, яблоки",
+  "Show only items from the list below, not pearls and other ordinary items": "Показывать только предметы из списка ниже, без жемчуга и других обычных",
+  "Names of special items, separated by commas (any part of the name works)": "Названия особых предметов через запятую (можно часть названия)",
+  "Turn event announcements in chat into countdowns with coordinates": "Объявления ивентов в чате превращаются в обратный отсчёт с координатами",
+  "Words that mark an event announcement, separated by commas": "Слова, по которым узнаётся объявление ивента, через запятую",
+  "In the auction: price for one piece in the tooltip and a frame around the cheapest lot of each item": "На аукционе: цена за 1 штуку в подсказке и рамка вокруг самого дешёвого лота каждого предмета",
+  "Frame color of the cheapest lot": "Цвет рамки самого дешёвого лота",
+  "Words in the window title that mean it is the auction, separated by commas": "Слова в названии окна, по которым узнаётся аукцион, через запятую",
+  "Mark important server messages in chat: your lot sold, events, wipes": "Выделять важные сообщения сервера в чате: продажа вашего лота, ивенты, вайпы",
+  "Color of important messages": "Цвет важных сообщений",
+  "Words that make a message important, separated by commas": "Слова, из-за которых сообщение считается важным, через запятую"
 }

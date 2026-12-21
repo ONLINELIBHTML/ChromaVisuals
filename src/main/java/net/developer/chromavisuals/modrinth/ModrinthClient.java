@@ -38,6 +38,21 @@ public final class ModrinthClient {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
+    /** Что ищем: моды ставятся после перезапуска, ресурспаки и шейдеры включаются сразу. */
+    public enum Kind {
+        MOD("mod", "fabric"),
+        RESOURCE_PACK("resourcepack", "minecraft"),
+        SHADER("shader", "iris");
+
+        final String type;
+        final String loader;
+
+        Kind(String type, String loader) {
+            this.type = type;
+            this.loader = loader;
+        }
+    }
+
     /** Мод из результатов поиска. */
     public record Project(String id, String slug, String title, String description, long downloads, String author) {
     }
@@ -72,9 +87,14 @@ public final class ModrinthClient {
 
     /** Поиск модов для этой версии игры и Fabric. Пустой запрос - самые популярные. */
     public static CompletableFuture<List<Project>> search(String query) {
+        return search(query, Kind.MOD);
+    }
+
+    /** Поиск модов, ресурспаков или шейдеров для этой версии игры. */
+    public static CompletableFuture<List<Project>> search(String query, Kind kind) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                String facets = "[[\"versions:" + gameVersion() + "\"],[\"categories:fabric\"],[\"project_type:mod\"]]";
+                String facets = "[[\"versions:" + gameVersion() + "\"],[\"categories:" + kind.loader + "\"],[\"project_type:" + kind.type + "\"]]";
                 String url = API + "/search?limit=30&index=" + (query.isBlank() ? "downloads" : "relevance")
                         + "&query=" + enc(query) + "&facets=" + enc(facets);
                 JsonArray hits = get(url).getAsJsonObject().getAsJsonArray("hits");
@@ -97,7 +117,11 @@ public final class ModrinthClient {
 
     /** Лучшая версия проекта для этой игры и Fabric или null. */
     private static JsonObject bestVersion(String projectId) throws Exception {
-        String url = API + "/project/" + enc(projectId) + "/version?loaders=" + enc("[\"fabric\"]")
+        return bestVersion(projectId, Kind.MOD);
+    }
+
+    private static JsonObject bestVersion(String projectId, Kind kind) throws Exception {
+        String url = API + "/project/" + enc(projectId) + "/version?loaders=" + enc("[\"" + kind.loader + "\"]")
                 + "&game_versions=" + enc("[\"" + gameVersion() + "\"]");
         JsonArray versions = get(url).getAsJsonArray();
         JsonObject fallback = null;
@@ -152,7 +176,7 @@ public final class ModrinthClient {
         if (file == null) {
             return;
         }
-        String name = str(file, "filename").replaceAll("[\\\\/:*?\"<>|]", "_");
+        String name = safeName(str(file, "filename"));
         Path mods = modsFolder();
         Files.createDirectories(mods);
         Path target = mods.resolve(name).normalize();
@@ -212,6 +236,83 @@ public final class ModrinthClient {
             return FabricLoader.getInstance().isModLoaded(slug) || FabricLoader.getInstance().isModLoaded(str(p, "slug"));
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    /** Папка для ресурспаков или шейдеров. */
+    public static Path packFolder(Kind kind) {
+        return FabricLoader.getInstance().getGameDir().resolve(kind == Kind.SHADER ? "shaderpacks" : "resourcepacks");
+    }
+
+    /**
+     * Скачивает ресурспак или шейдер (zip) с проверкой суммы. Возвращает имя файла.
+     * Включает его уже вызывающий код в потоке игры (см. PackApplier).
+     */
+    public static CompletableFuture<String> installPack(String projectId, Kind kind) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                JsonObject version = bestVersion(projectId, kind);
+                if (version == null) {
+                    throw new IllegalStateException("No version for " + gameVersion());
+                }
+                JsonObject file = null;
+                for (JsonElement e : version.getAsJsonArray("files")) {
+                    JsonObject f = e.getAsJsonObject();
+                    if (file == null || f.has("primary") && f.get("primary").getAsBoolean()) {
+                        file = f;
+                    }
+                }
+                if (file == null) {
+                    throw new IllegalStateException("No file");
+                }
+                String name = safeName(str(file, "filename"));
+                Path dir = packFolder(kind);
+                Files.createDirectories(dir);
+                Path target = dir.resolve(name).normalize();
+                if (!target.startsWith(dir.normalize()) || !name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
+                    throw new IllegalStateException("Unexpected file " + name);
+                }
+                if (!Files.exists(target)) {
+                    download(file, name, dir, target);
+                }
+                return name;
+            } catch (Exception e) {
+                throw new RuntimeException(e.getMessage(), e);
+            }
+        });
+    }
+
+    /** Скачивает файл версии с cdn.modrinth.com и сверяет SHA-512, потом кладёт на место. */
+    private static void download(JsonObject file, String name, Path dir, Path target) throws Exception {
+        String url = str(file, "url");
+        if (!url.startsWith("https://cdn.modrinth.com/")) {
+            throw new IllegalStateException("Unexpected download host");
+        }
+        String expected = "";
+        if (file.has("hashes") && file.get("hashes").isJsonObject()) {
+            expected = str(file.getAsJsonObject("hashes"), "sha512").toLowerCase(java.util.Locale.ROOT);
+        }
+        if (!expected.matches("[0-9a-f]{128}")) {
+            throw new IllegalStateException("No checksum for " + name);
+        }
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(3))
+                .header("User-Agent", USER_AGENT).GET().build();
+        HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        if (response.statusCode() != 200) {
+            throw new IllegalStateException("HTTP " + response.statusCode());
+        }
+        Path tmp = dir.resolve(name + ".part");
+        try {
+            java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-512");
+            try (InputStream in = new java.security.DigestInputStream(response.body(), sha)) {
+                Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (!java.util.HexFormat.of().formatHex(sha.digest()).equals(expected)) {
+                throw new IllegalStateException("Checksum mismatch for " + name);
+            }
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(tmp);
         }
     }
 
@@ -295,5 +396,12 @@ public final class ModrinthClient {
     /** Загружен ли мод с таким slug в этой игре. */
     public static boolean loaded(String slug) {
         return FabricLoader.getInstance().isModLoaded(slug) || FabricLoader.getInstance().isModLoaded(slug.replace('-', '_'));
+    }
+
+    // имена с Modrinth бывают с цветовыми кодами (§8) и прочим, а Path на системе не в UTF-8 на них падает
+    static String safeName(String raw) {
+        String name = raw.replaceAll("§.", "").replaceAll("[^A-Za-z0-9 ._()+\\[\\]-]", "_").trim();
+        while (name.startsWith(".")) name = name.substring(1);
+        return name.isEmpty() ? "download" : name;
     }
 }

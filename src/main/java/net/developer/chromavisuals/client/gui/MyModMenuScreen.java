@@ -775,7 +775,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             UiElement open = new Widgets.Button("Open mod browser", Widgets.Button.PRIMARY,
                     () -> this.minecraft.setScreen(new ModBrowserScreen(this)))
                     .size(colW - 16, 24)
-                    .tooltip("Search Modrinth and install mods for this game version. Restart the game after installing");
+                    .tooltip("Search Modrinth for mods, resource packs and shaders. Packs turn on at once, mods need a quick restart");
             rows.add(0, open);
             total += open.h + 2;
         }

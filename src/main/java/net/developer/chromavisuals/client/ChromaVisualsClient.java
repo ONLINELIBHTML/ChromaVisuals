@@ -283,6 +283,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.pvp.PvpInfoModules.ComboCounterModule());
         ModuleManager.register(new net.developer.chromavisuals.module.pvp.PvpInfoModules.ReachDisplayModule());
         ModuleManager.register(new net.developer.chromavisuals.module.pvp.TotemCounterModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.pvp.FunTimeHelperModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.HitMarkerModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.KillEffectsModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.MobHealthBarsModule());
