@@ -2,13 +2,21 @@ package net.developer.chromavisuals.module.pvp;
 
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
+import net.developer.chromavisuals.api.module.ColorSetting;
 import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.api.module.TextSetting;
 import net.developer.chromavisuals.module.assist.AssistModule;
 import net.developer.chromavisuals.util.NotifySounds;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.client.ModFont;
+import net.developer.chromavisuals.client.WorldProjector;
+import net.developer.chromavisuals.client.gui.components.UiTheme;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -16,6 +24,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import java.time.Duration;
 import java.time.ZoneId;
@@ -71,8 +80,16 @@ public class FunTimeHelperModule extends AssistModule {
             "Event Timers", "Events from chat: name, rarity, phase, coordinates and how long it has been going", true));
     private final ModeSetting minRarity = register(new ModeSetting(
             "Min Rarity", "Hide events with lower loot rarity (when the server names it)", RARITIES, 0));
-    private final BooleanSetting direction = register(new BooleanSetting(
-            "Direction", "Arrow and distance to the event once its coordinates are known", true));
+    private final BooleanSetting markers = register(new BooleanSetting(
+            "World Markers", "Events with coordinates are shown as a marker in the world with the name, timer and distance instead of a line in the list", true));
+    private final BooleanSetting markerBeam = register(new BooleanSetting(
+            "Marker Beam", "Light column above the event marker, easy to see from far away", true));
+    private final BooleanSetting edgeArrow = register(new BooleanSetting(
+            "Edge Arrow", "When the event is behind you or off screen, an arrow at the screen edge shows where to turn", true));
+    private final ColorSetting markerColor = register(new ColorSetting(
+            "Marker Color", "Color of the event markers", 255, 170, 60, 255));
+    private final NumberSetting markerScale = register(new NumberSetting(
+            "Marker Size", "Size of the marker text", 0.5f, 2f, 0.05f, 1f, "x"));
     private final BooleanSetting eventSound = register(new BooleanSetting(
             "Event Sound", "Sound when a new event appears and when its coordinates arrive", true));
     private final BooleanSetting nextEvent = register(new BooleanSetting(
@@ -89,7 +106,8 @@ public class FunTimeHelperModule extends AssistModule {
 
     /** Вид ивента: как узнать в чате, иконка, через сколько придут координаты, фазы и подсказка. */
     private record Kind(String en, String ru, Pattern match, Item icon, boolean regular, int coordsDelay,
-                        String hint, int[] phases, String[] phaseEn, String[] phaseRu) {
+                        String hint, int[] phases, String[] phaseEn, String[] phaseRu,
+                        boolean teleport, String waitEn, String waitRu) {
     }
 
     private static Pattern p(String regex) {
@@ -100,12 +118,20 @@ public class FunTimeHelperModule extends AssistModule {
     private static final String[] NO_NAMES = {};
 
     private static Kind regular(String en, String ru, String regex, Item icon, int coordsDelay, String hint) {
-        return new Kind(en, ru, p(regex), icon, true, coordsDelay, hint, NONE, NO_NAMES, NO_NAMES);
+        return new Kind(en, ru, p(regex), icon, true, coordsDelay, hint, NONE, NO_NAMES, NO_NAMES,
+                false, "coords in", "коорд. через");
+    }
+
+    /** Ивент, на который попадают телепортом: он всегда в списке, а не меткой в мире. */
+    private static Kind teleport(String en, String ru, String regex, Item icon, boolean regular, int waitSeconds, String hint) {
+        return new Kind(en, ru, p(regex), icon, regular, waitSeconds, hint, NONE, NO_NAMES, NO_NAMES,
+                true, "portal in", "портал через");
     }
 
     private static Kind summoned(String en, String ru, String regex, Item icon, int coordsDelay,
                                  int[] phases, String[] phaseEn, String[] phaseRu) {
-        return new Kind(en, ru, p(regex), icon, false, coordsDelay, "", phases, phaseEn, phaseRu);
+        return new Kind(en, ru, p(regex), icon, false, coordsDelay, "", phases, phaseEn, phaseRu,
+                false, "coords in", "коорд. через");
     }
 
     /** Ивенты FunTime по вики сервера (funtime.wiki, декабрь 2026). */
@@ -114,8 +140,8 @@ public class FunTimeHelperModule extends AssistModule {
             regular("Volcano", "Вулкан", "вулкан", Items.MAGMA_BLOCK, 180, ""),
             regular("Meteor Shower", "Метеоритный дождь", "метеорит", Items.FIRE_CHARGE, 180, ""),
             regular("Killer Beacon", "Маяк убийца", "маяк\\S*[\\s-]+убийц", Items.BEACON, 180, ""),
-            regular("Hell Massacre", "Адская резня", "адск\\S*\\s+резн", Items.NETHERRACK, 180, "/warp portal"),
-            regular("Death Chest", "Сундук смерти", "сундук\\S*\\s+смерти", Items.CHEST, 0, "/darena"),
+            teleport("Hell Massacre", "Адская резня", "адск\\S*\\s+резн", Items.NETHERRACK, true, 180, "/warp portal"),
+            teleport("Death Chest", "Сундук смерти", "сундук\\S*\\s+смерти", Items.CHEST, true, 0, "/darena"),
             regular("Geyser", "Гейзер", "гейзер", Items.LAVA_BUCKET, 180, ""),
             regular("Cursed Cemetery", "Проклятое кладбище", "проклят\\S*\\s+кладбищ", Items.SKELETON_SKULL, 180, ""),
             // призывные: их ставят игроки
@@ -128,11 +154,10 @@ public class FunTimeHelperModule extends AssistModule {
             summoned("Mysterious Beacon", "Загадочный маяк", "загадочн\\S*\\s+маяк", Items.LODESTONE, 0,
                     new int[]{60}, new String[]{"coins in"}, new String[]{"монеты через"}),
             // глобальный: 16:00 и 20:00 МСК
-            new Kind("Death Wagon", "Смертельный вагон", p("смертельн\\S*\\s+вагон"), Items.MINECART, false, 0,
-                    "/warp wagon", NONE, NO_NAMES, NO_NAMES)
+            teleport("Death Wagon", "Смертельный вагон", "смертельн\\S*\\s+вагон", Items.MINECART, false, 0, "/warp wagon")
     );
     private static final Kind GENERIC = new Kind("Event", "Ивент", p("ивент|event"), Items.BELL, false, 0,
-            "", NONE, NO_NAMES, NO_NAMES);
+            "", NONE, NO_NAMES, NO_NAMES, false, "coords in", "коорд. через");
     private static final Kind WAGON = KINDS.get(KINDS.size() - 1);
 
     private static final Pattern RARITY = p("(обычн|солидн|богат|элитн|легендарн)");
@@ -180,7 +205,7 @@ public class FunTimeHelperModule extends AssistModule {
     private long clientTicks;
 
     public FunTimeHelperModule() {
-        super("FunTime Helper", "Helper for FunTime: item cooldowns, trap and layer timers, server events with phases, coordinates and direction",
+        super("FunTime Helper", "Helper for FunTime: item cooldowns, trap and layer timers, event markers in the world and the next event countdown",
                 Category.PVP, false);
         INSTANCE = this;
         this.panel.setIndex(0);
@@ -462,57 +487,203 @@ public class FunTimeHelperModule extends AssistModule {
             return;
         }
         long now = System.currentTimeMillis();
-        boolean regularActive = false;
+        boolean ru = ru();
+        boolean pendingRegular = false;
         for (Event e : this.eventsByKind.values()) {
-            if (this.passesRarity(e)) {
-                regularActive |= e.kind.regular();
-                out.add(withItem(e.kind.icon(), this.eventLine(e, now, mc)));
+            if (!this.passesRarity(e)) {
+                continue;
+            }
+            if (e.kind.teleport()) {
+                // на такие ивенты попадают командой: в списке с подсказкой
+                out.add(withItem(e.kind.icon(), this.title(e, ru) + ": " + this.status(e, now, ru) + "  " + e.kind.hint()));
+            } else if (e.x == null) {
+                // координат ещё нет: это и есть следующий ивент
+                pendingRegular |= e.kind.regular();
+                if (this.nextEvent.get()) {
+                    out.add(withItem(e.kind.icon(), (ru ? "След. ивент: " : "Next event: ") + this.title(e, ru)
+                            + ", " + this.status(e, now, ru)));
+                }
+            } else if (!this.markers.get()) {
+                out.add(withItem(e.kind.icon(), this.title(e, ru) + ": " + this.status(e, now, ru)
+                        + "  " + e.x + ' ' + (e.y == null ? "~" : e.y.toString()) + ' ' + e.z + this.directionText(e, mc, ru)));
             }
         }
-        if (this.nextEvent.get() && this.lastRegularMillis > 0 && !regularActive) {
+        if (this.nextEvent.get() && this.lastRegularMillis > 0 && !pendingRegular) {
             long next = this.lastRegularMillis + 15 * 60_000L;
             if (next > now) {
-                out.add(withItem(Items.CLOCK, (ru() ? "След. ивент: ~" : "Next event: ~") + clock((next - now) / 1000)));
+                out.add(withItem(Items.CLOCK, (ru ? "След. ивент: ~" : "Next event: ~") + clock((next - now) / 1000)));
             }
         }
         if (this.globalEvents.get() && !this.eventsByKind.containsKey(WAGON)) {
             long left = secondsToWagon();
             if (left <= this.globalBefore.get() * 60) {
-                out.add(withItem(Items.MINECART, (ru() ? WAGON.ru() : WAGON.en()) + ": " + clock(left) + "  /warp wagon"));
+                out.add(withItem(Items.MINECART, (ru ? WAGON.ru() : WAGON.en()) + ": " + clock(left) + "  /warp wagon"));
             }
         }
     }
 
-    private String eventLine(Event e, long now, Minecraft mc) {
-        boolean ru = ru();
-        StringBuilder b = new StringBuilder(ru ? e.kind.ru() : e.kind.en());
-        if (e.rarity >= 0) {
-            b.append(" [").append(rarityName(e.rarity, ru)).append(']');
-        }
-        b.append(": ");
-        String phase = phaseText(e, now, ru);
+    /** Название ивента с редкостью. */
+    private String title(Event e, boolean ru) {
+        String name = ru ? e.kind.ru() : e.kind.en();
+        return e.rarity >= 0 ? name + " [" + rarityName(e.rarity, ru) + "]" : name;
+    }
+
+    /** Что сейчас с ивентом: отсчёт до начала, до координат, фаза или сколько уже идёт. */
+    private String status(Event e, long now, boolean ru) {
         if (e.startMillis > now) {
-            b.append(ru ? "через " : "in ").append(clock((e.startMillis - now) / 1000));
-        } else if (e.x == null && e.coordsMillis > now) {
-            b.append(ru ? "коорд. через " : "coords in ").append(clock((e.coordsMillis - now) / 1000));
-        } else if (phase != null) {
-            b.append(phase);
-        } else {
-            long from = e.startMillis > 0 ? e.startMillis : (e.phaseStart > 0 ? e.phaseStart : e.seenMillis);
-            b.append(ru ? "идёт " : "on for ").append(clock(Math.max(0, now - from) / 1000));
+            return (ru ? "через " : "in ") + clock((e.startMillis - now) / 1000);
         }
-        if (e.x != null) {
-            b.append("  ").append(e.x).append(' ').append(e.y == null ? "~" : e.y.toString()).append(' ').append(e.z);
-            if (this.direction.get() && mc.player.level().dimension() == Level.OVERWORLD) {
-                double dx = e.x + 0.5 - mc.player.getX();
-                double dz = e.z + 0.5 - mc.player.getZ();
-                int dist = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
-                b.append("  ").append(arrow(dx, dz, mc.player.getYRot())).append(' ').append(dist).append(ru ? "м" : "m");
+        if (e.x == null && e.coordsMillis > now) {
+            return (ru ? e.kind.waitRu() : e.kind.waitEn()) + " " + clock((e.coordsMillis - now) / 1000);
+        }
+        String phase = phaseText(e, now, ru);
+        if (phase != null) {
+            return phase;
+        }
+        long from = e.startMillis > 0 ? e.startMillis : (e.phaseStart > 0 ? e.phaseStart : e.seenMillis);
+        return (ru ? "идёт " : "on for ") + clock(Math.max(0, now - from) / 1000);
+    }
+
+    private String directionText(Event e, Minecraft mc, boolean ru) {
+        if (mc.player.level().dimension() != Level.OVERWORLD) {
+            return "";
+        }
+        double dx = e.x + 0.5 - mc.player.getX();
+        double dz = e.z + 0.5 - mc.player.getZ();
+        int dist = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
+        return "  " + arrow(dx, dz, mc.player.getYRot()) + ' ' + dist + (ru ? "м" : "m");
+    }
+
+    // ---------------------------------------------------------------- метки в мире
+
+    private final double[] proj = new double[3];
+
+    @Override
+    public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!this.events.get() || !this.markers.get() || this.eventsByKind.isEmpty() || mc.player == null
+                || mc.options.hideGui || !ModConfig.hudEnabled || mc.player.level().dimension() != Level.OVERWORLD
+                || !WorldProjector.begin(mc)) {
+            return;
+        }
+        float partial = deltaTracker.getGameTimeDeltaPartialTick(false);
+        Vec3 eye = mc.player.getEyePosition(partial);
+        long now = System.currentTimeMillis();
+        boolean ru = ru();
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
+        for (Event e : this.eventsByKind.values()) {
+            if (e.x == null || e.kind.teleport() || !this.passesRarity(e)) {
+                continue;
             }
-        } else if (!e.kind.hint().isEmpty()) {
-            b.append("  ").append(e.kind.hint());
+            double x = e.x + 0.5;
+            double z = e.z + 0.5;
+            // высоту сервер иногда не пишет: тогда метка на уровне глаз
+            double y = e.y != null ? e.y + 1.0 : eye.y;
+            double dist = Math.sqrt((x - eye.x) * (x - eye.x) + (y - eye.y) * (y - eye.y) + (z - eye.z) * (z - eye.z));
+            String title = this.title(e, ru);
+            String timer = this.status(e, now, ru);
+            String meters = Math.round(dist) + (ru ? " м" : " m");
+            if (WorldProjector.project(x, y, z, this.proj)
+                    && this.proj[0] >= 0 && this.proj[0] <= screenW && this.proj[1] >= 0 && this.proj[1] <= screenH) {
+                if (this.markerBeam.get()) {
+                    this.drawBeam(g, x, y, z);
+                }
+                this.drawMarker(g, mc, e, (float) this.proj[0], (float) this.proj[1], title, timer, meters);
+            } else if (this.edgeArrow.get()) {
+                this.drawEdge(g, mc, e, x, y, z, title, meters, screenW, screenH);
+            }
         }
-        return b.toString();
+    }
+
+    /** Светлый столб над меткой: видно издалека. */
+    private void drawBeam(GuiGraphicsExtractor g, double x, double y, double z) {
+        double[] top = new double[3];
+        if (!WorldProjector.project(x, y + 60, z, top) || !WorldProjector.project(x, y, z, this.proj)) {
+            return;
+        }
+        double ppb = WorldProjector.pixelsPerBlock(this.proj[2]);
+        int half = (int) Math.max(1, Math.min(6, Math.round(ppb * 0.35)));
+        int rgb = this.markerColor.argb() & 0xFFFFFF;
+        int sx = (int) Math.round(this.proj[0]);
+        int y0 = (int) Math.round(Math.min(top[1], this.proj[1]));
+        int y1 = (int) Math.round(Math.max(top[1], this.proj[1]));
+        g.fill(sx - half - 2, y0, sx + half + 2, y1, (0x22 << 24) | rgb);
+        g.fill(sx - half, y0, sx + half, y1, (0x55 << 24) | rgb);
+    }
+
+    private void drawMarker(GuiGraphicsExtractor g, Minecraft mc, Event e, float sx, float sy,
+                            String title, String timer, String meters) {
+        Font font = mc.font;
+        int color = this.markerColor.argb() | 0xFF000000;
+        int w = Math.max(ModFont.width(font, title) + 12, Math.max(ModFont.width(font, timer), ModFont.width(font, meters)));
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(sx, sy);
+        float scale = this.markerScale.get();
+        pose.scale(scale, scale);
+        // ромб в точке ивента
+        for (int i = -4; i <= 4; i++) {
+            int h = 4 - Math.abs(i);
+            g.fill(-h - 1, i, h + 2, i + 1, 0xCC000000);
+        }
+        for (int i = -3; i <= 3; i++) {
+            int h = 3 - Math.abs(i);
+            g.fill(-h, i, h + 1, i + 1, color);
+        }
+        // плашка над ромбом: иконка и название, таймер, расстояние
+        int boxX = -w / 2 - 4;
+        int boxY = -40;
+        UiTheme.rrect(g, boxX, boxY, w + 8, 33, 3, 0xA0101018);
+        g.fill(boxX + 2, boxY + 32, boxX + w + 6, boxY + 33, color);
+        pose.pushMatrix();
+        pose.translate(boxX + 3, boxY + 1.5f);
+        pose.scale(0.625f, 0.625f);
+        g.item(new ItemStack(e.kind.icon()), 0, 0);
+        pose.popMatrix();
+        ModFont.draw(g, font, title, boxX + 15, boxY + 3, color, false);
+        int tw = ModFont.width(font, timer);
+        ModFont.draw(g, font, timer, -tw / 2, boxY + 13, 0xFFF4F5FA, false);
+        int mw = ModFont.width(font, meters);
+        ModFont.draw(g, font, meters, -mw / 2, boxY + 22, 0xFFB8BCCB, false);
+        pose.popMatrix();
+    }
+
+    /** Ивент позади или за краем экрана: стрелка у края, куда повернуть. */
+    private void drawEdge(GuiGraphicsExtractor g, Minecraft mc, Event e, double x, double y, double z,
+                          String title, String meters, int screenW, int screenH) {
+        Vec3 cam = mc.gameRenderer.getMainCamera().position();
+        float yaw = mc.gameRenderer.getMainCamera().yRot();
+        double target = Math.toDegrees(Math.atan2(-(x - cam.x), z - cam.z));
+        double rel = Math.toRadians(((target - yaw) % 360 + 540) % 360 - 180);
+        // по кругу вокруг центра экрана: вверх - впереди, вниз - позади
+        double rx = screenW / 2.0 - 40;
+        double ry = screenH / 2.0 - 30;
+        float cx = (float) (screenW / 2.0 + Math.sin(rel) * rx);
+        float cy = (float) (screenH / 2.0 - Math.cos(rel) * ry);
+        if (Math.cos(rel) < 0) {
+            // позади: внизу экрана чат и хотбар, поэтому прижимаем к боковому краю у середины
+            double side = Math.sin(rel) < 0 ? -1 : 1;
+            cx = (float) (screenW / 2.0 + side * rx);
+            cy = (float) (screenH / 2.0 - Math.cos(rel) * ry * 0.35);
+        }
+        int color = this.markerColor.argb() | 0xFF000000;
+        String arrow = arrow(x - cam.x, z - cam.z, yaw);
+        String text = arrow + " " + title + "  " + meters;
+        Font font = mc.font;
+        int w = ModFont.width(font, text);
+        float scale = this.markerScale.get() * 0.9f;
+        // надпись целиком на экране, даже у самого края
+        float half = (w / 2f + 6) * scale;
+        cx = Math.max(half + 2, Math.min(screenW - half - 2, cx));
+        cy = Math.max(10 * scale, Math.min(screenH - 10 * scale, cy));
+        var pose = g.pose();
+        pose.pushMatrix();
+        pose.translate(cx, cy);
+        pose.scale(scale, scale);
+        UiTheme.rrect(g, -w / 2 - 4, -6, w + 8, 13, 3, 0xA0101018);
+        ModFont.draw(g, font, text, -w / 2, -4, color, false);
+        pose.popMatrix();
     }
 
     /** Фаза призывного ивента по известным длительностям или null. */

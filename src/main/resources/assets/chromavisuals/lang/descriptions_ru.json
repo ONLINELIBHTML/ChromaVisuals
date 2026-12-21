@@ -1153,7 +1153,6 @@
   "Countdown for items on cooldown: traps, layers, disorientation and other special items, pearls, apples": "Обратный отсчёт перезарядки предметов: трапки, пласты, дезориентация и другие особые предметы, жемчуг, яблоки",
   "Show only items from the list below, not pearls and other ordinary items": "Показывать только предметы из списка ниже, без жемчуга и других обычных",
   "Names of special items, separated by commas (any part of the name works)": "Названия особых предметов через запятую (можно часть названия)",
-  "Helper for FunTime: item cooldowns, trap and layer timers, server events with phases, coordinates and direction": "Помощник для FunTime: кулдауны предметов, таймеры трапок и пластов, ивенты сервера с фазами, координатами и направлением",
   "Quiet sound when a special item is ready again": "Тихий звук, когда особый предмет снова готов",
   "How long your own trap or layer will stand after you used it": "Сколько ещё простоит ваша трапка или пласт после установки",
   "How long a trap stands": "Сколько стоит трапка",
@@ -1161,10 +1160,15 @@
   "How long a layer placed flat (looking up or down) stands": "Сколько стоит горизонтальный пласт (поставлен взглядом вверх или вниз)",
   "Events from chat: name, rarity, phase, coordinates and how long it has been going": "Ивенты из чата: название, редкость, фаза, координаты и сколько уже идёт",
   "Hide events with lower loot rarity (when the server names it)": "Скрывать ивенты с редкостью лута ниже выбранной (если сервер её пишет)",
-  "Arrow and distance to the event once its coordinates are known": "Стрелка и расстояние до ивента, когда известны координаты",
   "Sound when a new event appears and when its coordinates arrive": "Звук, когда появляется новый ивент и когда приходят его координаты",
   "Approximate time of the next regular event (they come every 15 minutes)": "Примерное время следующего стандартного ивента (они идут каждые 15 минут)",
   "Countdown to the global Death Wagon event at 16:00 and 20:00 Moscow time": "Отсчёт до глобального ивента Смертельный вагон в 16:00 и 20:00 по Москве",
   "Show the Death Wagon countdown this long before it starts": "За сколько до начала показывать отсчёт до Смертельного вагона",
-  "Your own words for new events, separated by commas. A message with such a word and a time or coordinates becomes a timer": "Свои слова для новых ивентов через запятую. Сообщение с таким словом и временем или координатами станет таймером"
+  "Your own words for new events, separated by commas. A message with such a word and a time or coordinates becomes a timer": "Свои слова для новых ивентов через запятую. Сообщение с таким словом и временем или координатами станет таймером",
+  "Helper for FunTime: item cooldowns, trap and layer timers, event markers in the world and the next event countdown": "Помощник для FunTime: кулдауны предметов, таймеры трапок и пластов, метки ивентов в мире и отсчёт до следующего ивента",
+  "Events with coordinates are shown as a marker in the world with the name, timer and distance instead of a line in the list": "Ивенты с координатами показываются меткой в мире с названием, таймером и расстоянием, а не строкой в списке",
+  "Light column above the event marker, easy to see from far away": "Светлый столб над меткой ивента, хорошо видно издалека",
+  "When the event is behind you or off screen, an arrow at the screen edge shows where to turn": "Когда ивент позади или за краем экрана, стрелка у края показывает, куда повернуть",
+  "Color of the event markers": "Цвет меток ивентов",
+  "Size of the marker text": "Размер текста метки"
 }

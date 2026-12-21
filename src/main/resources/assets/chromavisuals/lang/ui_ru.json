@@ -1553,7 +1553,6 @@
   "Layer Wall Time": "Пласт-стена",
   "Layer Floor Time": "Пласт-пол",
   "Min Rarity": "Мин. редкость",
-  "Direction": "Направление",
   "Event Sound": "Звук ивента",
   "Next Event": "Следующий ивент",
   "Death Wagon": "Смертельный вагон",
@@ -1561,5 +1560,10 @@
   "Extra Event Words": "Свои слова ивентов",
   "Rich": "Богатый",
   "Elite": "Элитный",
-  "Legendary": "Легендарный"
+  "Legendary": "Легендарный",
+  "World Markers": "Метки в мире",
+  "Marker Beam": "Луч метки",
+  "Edge Arrow": "Стрелка у края",
+  "Marker Color": "Цвет метки",
+  "Marker Size": "Размер метки"
 }
