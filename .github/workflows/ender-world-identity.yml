@@ -1,0 +1,73 @@
+name: ender chest world identity
+on:
+  push:
+    branches:
+      - qa/rc4-ender-world-identity*
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: Install headless graphics runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+      - name: Enable isolated Fabric client QA source set
+        run: |
+          chmod +x gradlew
+          printf '\napply from: "qa/client-smoke.gradle"\n' >> build.gradle
+      - name: Run official Fabric development client game test
+        shell: bash
+        run: |
+          mkdir -p client-smoke-logs
+          set +e
+          timeout --signal=TERM --kill-after=15s 480s xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee client-smoke-logs/console.log
+          result=${PIPESTATUS[0]}
+          set -e
+          printf 'launcher_exit=%s\n' "$result" > client-smoke-logs/result.txt
+          # No EULA acceptance, account credentials, or public server.
+          accepted=$(find build run -type f -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)
+          if [[ -n "$accepted" ]]; then
+            echo "Unexpected EULA acceptance output" >&2
+            exit 1
+          fi
+          test "$result" -eq 0
+          for stage in A_CAPTURE SAME_NAME_EMPTY_B B_CAPTURE REOPEN_A REOPEN_B LEGACY_BYTE_IDENTICAL; do
+            grep -F "CV_WORLD_ID_${stage}_PASS" client-smoke-logs/console.log >/dev/null
+          done
+          if grep -Ei '\b(WARN|ERROR)\].*\(ChromaVisuals(/[^)]*)?\)|\[ChromaVisuals\].*(failed|failure|exception|retry|disabled|turned off)' client-smoke-logs/console.log; then
+            echo "ChromaVisuals runtime diagnostics found" >&2
+            exit 1
+          fi
+          echo "Isolated same-name worlds and legacy history passed"
+      - name: Capture client evidence (including failure)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chroma-rc4-ender-world-identity-evidence
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            client-smoke-logs/
+            build/run/**/logs/
+            build/run/**/crash-reports/
+            build/run/**/screenshots/
+            run/**/logs/
+            run/**/crash-reports/
+            run/**/screenshots/
+            build/run/**/hs_err_pid*.log
+            run/**/hs_err_pid*.log

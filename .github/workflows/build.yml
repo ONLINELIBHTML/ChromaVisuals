@@ -4,7 +4,7 @@
 # against bad commits.
 
 name: build
-on: [pull_request, push]
+on: [workflow_dispatch] # QA-only branch: run the focused client workflow, not a second normal build
 
 jobs:
   build:
