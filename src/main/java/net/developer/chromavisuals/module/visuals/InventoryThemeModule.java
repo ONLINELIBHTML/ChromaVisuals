@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
-import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -23,7 +22,7 @@ import java.nio.file.Path;
  * Вид инвентаря и сундуков: цвет текстуры и своя картинка на фоне.
  * Картинку кладут в папку config/chromavisuals/backgrounds (png или jpg),
  * а Focus X / Focus Y / Image Zoom выбирают, какая часть фото видна.
- * Картинка уменьшается до 512 пикселей, чтобы не занимать много памяти.
+ * PNG/JPEG читаются в фоне с субсэмплингом; в GPU попадает не более 512px.
  */
 public class InventoryThemeModule extends Module {
 
@@ -45,103 +44,143 @@ public class InventoryThemeModule extends Module {
     private final NumberSetting windowOpacity = register(new NumberSetting("Window Opacity",
             "How much of the normal window stays on top of the picture (slots stay visible)", 0, 100, 5, 45, "%"));
 
+    private final InventoryPhotoLoader loader = new InventoryPhotoLoader();
+    private final Path imageFolder = folderPath();
     private DynamicTexture texture;
-    private String loadedKey = "";
+    private long textureGeneration = -1;
     private int imgW;
     private int imgH;
     private String error;
-    private long lastCheck;
 
     public InventoryThemeModule() {
         super("Inventory Theme", "Inventory color and your own picture as background", Category.VISUALS, false);
         INSTANCE = this;
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, mc) -> clearSelection());
+    }
+
+    private static Path folderPath() {
+        return FabricLoader.getInstance().getConfigDir().resolve("chromavisuals").resolve("backgrounds");
     }
 
     public static Path folder() {
-        Path dir = FabricLoader.getInstance().getConfigDir().resolve("chromavisuals").resolve("backgrounds");
+        Path dir = folderPath();
         try {
             Files.createDirectories(dir);
         } catch (Exception ignored) {
-            // нет прав - просто не будет картинки
+            // Explicit folder access; the render path never calls this method.
         }
         return dir;
     }
 
     @Override
     protected void onEnable() {
-        folder();
+        this.loader.prepare(this.imageFolder);
+        this.syncSelection();
     }
 
     @Override
     protected void onDisable() {
-        this.release();
+        this.clearSelection();
     }
 
-    private void release() {
-        if (this.texture != null) {
-            Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
-            this.texture = null;
-        }
-        this.loadedKey = "";
+    @Override
+    public void onTick() {
+        if (this.syncSelection()) Minecraft.getInstance().execute(this::releaseStaleTexture);
     }
 
-    /** Загружает картинку при смене файла (проверка не чаще раза в секунду). */
-    private boolean ensureImage() {
-        String name = this.file.get().trim();
-        if (name.isEmpty()) {
-            return false;
-        }
-        Path path = folder().resolve(name).normalize();
-        if (!path.startsWith(folder())) {
-            return false;
-        }
-        long now = System.currentTimeMillis();
-        if (this.texture != null && now - this.lastCheck < 1000) {
-            return true;
-        }
-        if (this.texture == null && now - this.lastCheck < 1000) {
-            return false;
-        }
-        this.lastCheck = now;
-        String key;
-        try {
-            key = name + ":" + Files.getLastModifiedTime(path).toMillis();
-        } catch (Exception e) {
-            this.error = "File not found: " + name;
-            this.release();
-            return false;
-        }
-        if (key.equals(this.loadedKey) && this.texture != null) {
-            return true;
-        }
-        try {
-            BufferedImage src = net.developer.chromavisuals.util.SafeImage.ok(path)
-                    ? javax.imageio.ImageIO.read(path.toFile()) : null;
-            if (src == null) {
-                this.error = "Not a picture: " + name;
-                return false;
+    @Override
+    public void onClientStopping() {
+        this.loader.close();
+        // CLIENT_STOPPING is fired on the client thread before texture-manager teardown.
+        this.releaseStaleTexture();
+    }
+
+    private void clearSelection() {
+        this.loader.select("");
+        this.error = null;
+        Minecraft.getInstance().execute(this::releaseStaleTexture);
+    }
+
+    /** Selecting by name is cheap; every filesystem operation belongs to the worker. */
+    private boolean syncSelection() {
+        boolean changed = this.loader.select(this.isEnabled() && this.useImage.get() ? this.file.get().trim() : "");
+        if (changed) this.error = null;
+        return changed;
+    }
+
+    private void releaseStaleTexture() {
+        if (this.texture != null && this.textureGeneration != this.loader.generation()) this.releaseTexture();
+    }
+
+    /** Texture-manager operations only on the Minecraft render/client thread. */
+    private void releaseTexture() {
+        DynamicTexture old = this.texture;
+        this.texture = null;
+        this.textureGeneration = -1;
+        this.imgW = 0;
+        this.imgH = 0;
+        if (old != null) {
+            try {
+                Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
+            } catch (RuntimeException e) {
+                try { old.close(); } catch (RuntimeException ignored) {}
             }
-            float k = Math.min(1f, 512f / Math.max(src.getWidth(), src.getHeight()));
-            int w = Math.max(1, Math.round(src.getWidth() * k));
-            int h = Math.max(1, Math.round(src.getHeight() * k));
-            NativeImage img = new NativeImage(w, h, false);
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    int argb = src.getRGB(Math.min(src.getWidth() - 1, (int) (x / k)), Math.min(src.getHeight() - 1, (int) (y / k)));
-                    img.setPixel(x, y, argb | 0xFF000000);
+        }
+    }
+
+    /**
+     * Called from the container render hook. Consumes a small heap-only result,
+     * creates the native/GPU texture here and never waits for the image worker.
+     */
+    private boolean ensureImage() {
+        this.syncSelection();
+        this.releaseStaleTexture();
+        if (!this.useImage.get() || !this.isEnabled() || this.file.get().trim().isEmpty()) return false;
+        InventoryPhotoLoader.Result result = this.loader.take();
+        if (result != null && result.generation() == this.loader.generation()) {
+            if (result.state() == InventoryPhotoLoader.State.READY) {
+                this.install(result);
+            } else if (result.state() == InventoryPhotoLoader.State.ERROR) {
+                this.releaseTexture();
+                this.error = result.error();
+            }
+            // UNCHANGED also preserves a previous error; the same bad file is not decoded again.
+        }
+        this.loader.request(this.imageFolder);
+        return this.texture != null && this.textureGeneration == this.loader.generation();
+    }
+
+    private void install(InventoryPhotoLoader.Result result) {
+        this.releaseTexture();
+        NativeImage nativeImage = null;
+        DynamicTexture candidate = null;
+        try {
+            nativeImage = new NativeImage(result.width(), result.height(), false);
+            int[] pixels = result.pixels();
+            for (int y = 0; y < result.height(); y++) {
+                for (int x = 0; x < result.width(); x++) {
+                    nativeImage.setPixel(x, y, pixels[y * result.width() + x] | 0xFF000000);
                 }
             }
-            this.release();
-            this.texture = new DynamicTexture(() -> "chromavisuals inventory background", img);
-            Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, this.texture);
-            this.imgW = w;
-            this.imgH = h;
-            this.loadedKey = key;
+            candidate = new DynamicTexture(() -> "chromavisuals inventory background", nativeImage);
+            nativeImage = null; // DynamicTexture owns it now.
+            Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, candidate);
+            this.texture = candidate;
+            candidate = null;
+            this.textureGeneration = result.generation();
+            this.imgW = result.width();
+            this.imgH = result.height();
             this.error = null;
-            return true;
-        } catch (Exception e) {
-            this.error = "Could not read: " + name;
-            return false;
+        } catch (RuntimeException | OutOfMemoryError e) {
+            this.error = "Could not upload inventory image";
+        } finally {
+            if (candidate != null) {
+                try { candidate.close(); } catch (RuntimeException ignored) {}
+            }
+            if (nativeImage != null) {
+                try { nativeImage.close(); } catch (RuntimeException ignored) {}
+            }
         }
     }
 
@@ -162,12 +201,16 @@ public class InventoryThemeModule extends Module {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
-        boolean image = m.useImage.get() && m.ensureImage();
-        if (image && mc.screen instanceof ContainerScreenAccessor acc) {
+        boolean image = false;
+        if (mc.screen instanceof ContainerScreenAccessor acc && m.useImage.get()) {
             int px = acc.chromavisuals$leftPos();
             int py = acc.chromavisuals$topPos();
             int pw = Math.max(1, acc.chromavisuals$imageWidth());
             int ph = Math.max(1, acc.chromavisuals$imageHeight());
+            // Only paint the photo inside its window; GUI sub-icons/tabs must remain opaque.
+            image = w > 0 && h > 0 && x >= px && y >= py
+                    && (long)x + w <= (long)px + pw && (long)y + h <= (long)py + ph && m.ensureImage();
+            if (image) {
             // часть фото под всё окно (по пропорциям окна), сдвинутая по Focus и приближённая Zoom
             float aspect = pw / (float) ph;
             float cw = Math.min(m.imgW, m.imgH * aspect);
@@ -182,8 +225,14 @@ public class InventoryThemeModule extends Module {
             float sy = ch / ph;
             float bu = cu + (x - px) * sx;
             float bv = cv + (y - py) * sy;
-            g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE_ID, x, y, bu, bv, w, h, Math.round(w * sx), Math.round(h * sy),
-                    m.imgW, m.imgH, 0xFFFFFFFF);
+                bu = Math.clamp(bu, 0f, m.imgW - 1f);
+                bv = Math.clamp(bv, 0f, m.imgH - 1f);
+                int bw = Math.max(1, Math.min(Math.round(m.imgW - bu), Math.round(w * sx)));
+                int bh = Math.max(1, Math.min(Math.round(m.imgH - bv), Math.round(h * sy)));
+                g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE_ID, x, y, bu, bv, w, h, bw, bh, m.imgW, m.imgH, 0xFFFFFFFF);
+            }
+        } else if (m.syncSelection()) {
+            m.releaseStaleTexture();
         }
         int color = m.windowColor(image);
         g.blit(pipeline, id, x, y, u, v, w, h, w, h, texW, texH, color);
