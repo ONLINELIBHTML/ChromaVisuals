@@ -18,6 +18,26 @@ import net.minecraft.client.gui.screens.TitleScreen;
 public final class ChromaFrameProbe implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext ctx) {
         ctx.waitForScreen(TitleScreen.class);
+        // Isolated experiment only. Verify the exact installed API and register this private mod
+        // pipeline before any world frame; do not replace or assign a vanilla/shared pipeline.
+        ctx.runOnClient(c -> {
+            try {
+                Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                Class<?> key = Class.forName("net.irisshaders.iris.api.v0.IrisProgram");
+                Object instance = api.getMethod("getInstance").invoke(null);
+                int revision = (int) api.getMethod("getMinorApiRevision").invoke(instance);
+                require(revision >= 3, "Iris public mapping API revision too old: " + revision);
+                var pipeline = net.developer.chromavisuals.client.render.WorldDraw.glowType().pipeline();
+                require(pipeline.getVertexFormat() == com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR,
+                    "sky geometry has changed");
+                Object program = key.getField("SKY_BASIC").get(null);
+                api.getMethod("assignPipeline", com.mojang.blaze3d.pipeline.RenderPipeline.class, key)
+                    .invoke(instance, pipeline, program);
+                System.out.println("CV_FRAME_PUBLIC_IRIS_MAPPING revision=" + revision + " program=" + program);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("exact installed public Iris mapping unavailable", e);
+            }
+        });
         try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
             world.getClientLevel().waitForChunksRender();
             ctx.waitFor(c -> c.player != null && c.screen == null, 300);

@@ -1,8 +1,8 @@
-name: RC3 real-frame Iris effect diagnosis
+name: RC3 public Iris sky mapping prototype
 on:
   push:
     branches:
-      - qa/rc3-iris-normal-frames
+      - qa/rc3-iris-mapped-frames
   workflow_dispatch:
 
 permissions:
@@ -66,7 +66,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: chroma-normal-frame-${{ matrix.profile }}
+          name: chroma-mapped-frame-${{ matrix.profile }}
           retention-days: 7
           path: |
             client-smoke-logs/
