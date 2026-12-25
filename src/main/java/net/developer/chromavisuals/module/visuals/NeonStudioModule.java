@@ -44,6 +44,7 @@ public final class NeonStudioModule extends Module {
 
     private record Burst(double x, double y, double z, long birth, boolean ring, boolean crit) {}
     private final Burst[] bursts = new Burst[6];
+    private final RuneHaloRenderer runeHalo = new RuneHaloRenderer();
     private int next;
     private int detail;
     private NeonPalette.Budget budget = new NeonPalette.Budget();
@@ -180,19 +181,16 @@ public final class NeonStudioModule extends Module {
             float alpha = light.get() * 0.01f * (1 - t * t);
             int step = tier == 0 ? 3 : tier == 1 ? 2 : 1;
             if (b.ring) {
+                if (halo.index() == 3) {
+                    runeHalo.render(frame, tier, x, y, z, haloSize.get(),
+                            net.developer.chromavisuals.client.ChromaEngine.beat(), t,
+                            light.get() * 0.01f, p.start, p.end);
+                    continue;
+                }
                 float radius = 0.12f + 0.15f * net.developer.chromavisuals.client.ChromaEngine.beat() + (haloSize.get() - 0.12f) * t * (2 - t);
                 float spin = 2.2f * t;
                 LightMesh.arc(frame,x,y,z,radius,0.085f,spin,6.283185f,0,alpha,p.start,p.end);
                 switch (halo.index()) {
-                    case 3 -> {
-                        int count=6+tier*3;
-                        for (int k=0;k<count;k++) {
-                            float a=6.283185f*k/count-spin;
-                            LightMesh.arc(frame,x,y+0.01f,z,radius*0.79f,0.055f,a,4f/count,0,alpha,p.end,p.start);
-                            float cx=x+radius*0.79f*(float)Math.cos(a),cz=z+radius*0.79f*(float)Math.sin(a);
-                            LightMesh.arc(frame,cx,y+0.013f,cz,radius*0.095f,0.034f,a,5.5f,0,alpha,p.start,p.end);
-                        }
-                    }
                     case 4 -> {
                         for (int j=0;j<STEPS;j+=step) {
                             float u=(j%16+1)/16f, a=spin*2+j/16*2.094395f+u*3.2f;
