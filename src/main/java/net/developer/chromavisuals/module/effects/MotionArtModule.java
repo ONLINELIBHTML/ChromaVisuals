@@ -15,13 +15,16 @@ import net.minecraft.world.phys.Vec3;
 public final class MotionArtModule extends Module {
     private final BooleanSetting prints = register(new BooleanSetting("Footprints","Leave glowing steps on the ground",true));
     private final BooleanSetting slash = register(new BooleanSetting("Sword Trails","Draw a fading arc during sword swings",true));
-    private final ModeSetting pet = register(new ModeSetting("Companion","A small light near your shoulder",new String[]{"Off","Butterfly","Wisp"},1));
+    private final ModeSetting pet = register(new ModeSetting("Companion","A floating cosmetic companion near your shoulder",new String[]{"Off","Butterfly","Wisp","Koi"},1));
     private final ModeSetting season = register(new ModeSetting("Season","Seasonal particles near you",new String[]{"Off","Spring","Summer","Autumn","Winter"},0));
     private final BooleanSetting motes = register(new BooleanSetting("Sun Dust","Slow dust in daylight",false));
     private record Step(Vec3 position,float yaw,int born) {}
     private final Step[] steps = new Step[20];
-    private int next,scene;
-    private Vec3 last,follow,prior;
+    private int next, companionMode;
+    private Vec3 last,follow,prior, lastOwnerPosition;
+    private Object scene, owner;
+    private float petYaw, priorPetYaw;
+    private final CompanionMesh companionMesh = new CompanionMesh();
 
     public MotionArtModule() {
         super("Motion Art","Footprints, sword trails and a floating companion",Category.EFFECTS,false);
@@ -31,19 +34,24 @@ public final class MotionArtModule extends Module {
     @Override
     protected void onDisable() {
         java.util.Arrays.fill(steps,null);
-        last=follow=prior=null;
+        last=follow=prior=lastOwnerPosition=null;
+        owner=scene=null;
+        companionMode=0;
+        next=0;
     }
 
     @Override
     public void onTick() {
         var mc=Minecraft.getInstance();
         var p=mc.player;
-        if (p==null || mc.level==null) return;
-        int id=System.identityHashCode(mc.level);
-        if (id!=scene || p.isSpectator() || p.isInvisible()) {
+        if (p==null || mc.level==null || p.isSpectator() || p.isInvisible()) {
+            if (owner!=null) onDisable();
+            return;
+        }
+        if (p!=owner || mc.level!=scene) {
             onDisable();
-            scene=id;
-            if (p.isSpectator() || p.isInvisible()) return;
+            owner=p;
+            scene=mc.level;
         }
         float a=(float)Math.toRadians(p.getYRot());
         double cs=Math.cos(a), sn=Math.sin(a);
@@ -56,12 +64,30 @@ public final class MotionArtModule extends Module {
             next=(next+1)%steps.length;
             last=pos;
         }
-        if (pet.index()!=0) {
-            Vec3 goal=pos.add(cs*0.69+sn*0.44,p.getBbHeight()*0.91,sn*0.69-cs*0.44);
-            if (follow==null || follow.distanceToSqr(goal)>16) follow=goal;
-            prior=follow;
-            follow=follow.lerp(goal,0.26);
+        int style = pet.index();
+        if (style!=0) {
+            // Attach to the body, not the camera; a head turn is no longer a teleport for the pet.
+            float body = p.yBodyRot;
+            double yaw = Math.toRadians(body);
+            double lateral = 0.77 + 0.06 * Math.sin(p.tickCount * 0.08);
+            double back = 0.42;
+            Vec3 goal = pos.add(Math.cos(yaw)*lateral+Math.sin(yaw)*back,
+                    p.getBbHeight()*0.93, Math.sin(yaw)*lateral-Math.cos(yaw)*back);
+            if (style!=companionMode || follow==null || follow.distanceToSqr(goal)>16
+                    || lastOwnerPosition==null || pos.distanceToSqr(lastOwnerPosition)>16) {
+                follow=prior=goal;
+                petYaw=priorPetYaw=body;
+            } else {
+                prior=follow;
+                priorPetYaw=petYaw;
+                follow=follow.lerp(goal,0.26);
+                petYaw+=net.minecraft.util.Mth.wrapDegrees(body-petYaw)*0.22f;
+            }
+        } else {
+            follow=prior=null;
         }
+        companionMode=style;
+        lastOwnerPosition=pos;
         if (p.tickCount% (NeonStudioModule.detailLevel()==0 ? 5 : 2)!=0 || mc.options.hideGui) return;
         var random=java.util.concurrent.ThreadLocalRandom.current();
         double x=p.getX()+random.nextDouble(-4,4), y=p.getY()+random.nextDouble(0.5,4), z=p.getZ()+random.nextDouble(-4,4);
@@ -86,7 +112,7 @@ public final class MotionArtModule extends Module {
         var mc=Minecraft.getInstance();
         var p=mc.player;
         if (!isEnabled() || mc.options.hideGui || p==null || p.isSpectator() || p.isInvisible()
-                || scene!=System.identityHashCode(mc.level)) return;
+                || scene!=mc.level || owner!=p) return;
         float time=p.tickCount+f.partial;
         if (prints.get()) for (Step step:steps) {
             if (step==null) continue;
@@ -103,25 +129,12 @@ public final class MotionArtModule extends Module {
                         u+c*w+s*l,y,v+s*w-c*l,u-c*w+s*l,y,v-s*w-c*l,color);
             }
         }
-        if (pet.index()!=0 && prior!=null && !mc.options.getCameraType().isFirstPerson()) {
+        if (pet.index()!=0 && pet.index()==companionMode && prior!=null && follow!=null
+                && !mc.options.getCameraType().isFirstPerson()) {
             Vec3 q=prior.lerp(follow,f.partial).subtract(f.cam);
-            float x=(float)q.x,y=(float)q.y+(float)Math.sin(time*0.15)*0.09f,z=(float)q.z;
-            LightMesh.crystal(f,x,y,z,0.045f,0xFFF3FBFF);
-            if (pet.index()==2) {
-                LightMesh.arc(f,x,y,z,0.14f,0.044f,time*0.18f,5,0.11f,0.9f,
-                        NeonStudioModule.spectrum(0),NeonStudioModule.spectrum(1));
-            } else {
-                float a=(float)Math.toRadians(p.getYRot());
-                float c=(float)Math.cos(a),s=(float)Math.sin(a), flap=0.6f+0.48f*(float)Math.sin(time*1.25f);
-                for (int sign=-1;sign<=1;sign+=2) for (int k=0;k<2;k++) {
-                    float span=sign*(k==0?0.22f:0.15f)*(float)Math.cos(flap);
-                    float lift=(float)Math.sin(flap)*0.12f;
-                    float h=k==0?0.15f:-0.14f;
-                    WorldDraw.quad(f.glow(),f.pose,x,y,z,x+c*span*0.55f,y+h+lift,z+s*span*0.55f,
-                            x+c*span,y+h*0.85f+lift,z+s*span,x+c*span*0.71f,y+lift,z+s*span*0.71f,
-                            UiTheme.withAlpha(NeonStudioModule.spectrum(k),0.8f));
-                }
-            }
+            float x=(float)q.x,y=(float)q.y+(float)Math.sin(time*0.15)*0.075f,z=(float)q.z;
+            float yaw = net.minecraft.util.Mth.rotLerp(f.partial, priorPetYaw, petYaw);
+            companionMesh.render(f, companionMode, NeonStudioModule.detailLevel(), x,y,z,yaw,time);
         }
         float progress=p.getAttackAnim(f.partial);
         if (slash.get() && progress>0 && p.getMainHandItem().is(ItemTags.SWORDS)) {
