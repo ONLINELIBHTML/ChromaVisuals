@@ -29,7 +29,9 @@ public class ProfileChoiceSetting extends ModeSetting {
 
     /** Имя выбранного профиля или null. */
     public String profile() {
-        return NONE.equals(this.selected) ? null : this.selected;
+        // A removed/malformed saved name is retained for the dropdown to recover later,
+        // but it must never become a filesystem path unless it is in the current local catalog.
+        return this.index() > 0 && this.selected.equals(this.get()) ? this.selected : null;
     }
 
     @Override

@@ -487,6 +487,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         net.developer.chromavisuals.module.effects.OptimizationModule.clientTick(client);
 
         if (client.player == null) {
+            KeybindManager.clear();
             if (lastConnection!=null) net.developer.chromavisuals.module.overview.ZoomModule.leaveWorld();
             if (lastConnection!=null) net.developer.chromavisuals.client.gui.StudioPanel.connection(false);
             lastConnection = null;
@@ -496,6 +497,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         // Новое подключение (вход в мир/на сервер) - сбрасываем время сессии
         Object connection = client.getConnection();
         if (connection != lastConnection) {
+            KeybindManager.clear();
             lastConnection = connection;
             net.developer.chromavisuals.client.gui.StudioPanel.connection(true);
             SessionTimeModule.reset();

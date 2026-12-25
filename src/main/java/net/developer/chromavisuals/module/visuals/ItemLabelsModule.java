@@ -61,21 +61,25 @@ public class ItemLabelsModule extends Module {
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (this.visible.isEmpty() || mc.options.hideGui || !ModConfig.hudEnabled || !WorldProjector.begin(mc)) {
+        if (this.visible.isEmpty() || mc.player == null || mc.level == null || mc.options.hideGui || !ModConfig.hudEnabled || !WorldProjector.begin(mc)) {
             return;
         }
         float partial = deltaTracker.getGameTimeDeltaPartialTick(false);
         for (ItemEntity e : this.visible) {
-            if (e.isRemoved()) {
+            if (e.isRemoved() || e.level() != mc.level) {
                 continue;
             }
             double x = e.xo + (e.getX() - e.xo) * partial;
             double y = e.yo + (e.getY() - e.yo) * partial + 0.75;
             double z = e.zo + (e.getZ() - e.zo) * partial;
-            if (!WorldProjector.project(x, y, z, this.proj)) {
+            if (!WorldProjector.project(x, y, z, this.proj) || !Double.isFinite(this.proj[0])
+                    || !Double.isFinite(this.proj[1]) || this.proj[0] < -8
+                    || this.proj[0] > mc.getWindow().getGuiScaledWidth() + 8
+                    || this.proj[1] < -8 || this.proj[1] > mc.getWindow().getGuiScaledHeight() + 8) {
                 continue;
             }
             ItemStack stack = e.getItem();
+            if (stack.isEmpty()) continue;
             String text = stack.getHoverName().getString() + (stack.getCount() > 1 ? " x" + stack.getCount() : "");
             if (this.despawn.get() && e.getAge() >= 0) {
                 int left = Math.max(0, (6000 - e.getAge()) / 20);

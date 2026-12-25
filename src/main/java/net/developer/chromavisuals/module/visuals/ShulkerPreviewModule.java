@@ -32,6 +32,11 @@ public class ShulkerPreviewModule extends Module {
                 Category.VISUALS, false);
         INSTANCE = this;
         EnderChestMemory.get();
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, mc) -> mc.execute(() -> {
+                    clearLock();
+                    EnderChestMemory.get().stop();
+                }));
     }
 
     private final net.developer.chromavisuals.api.module.BooleanSetting enderChest = register(
@@ -46,9 +51,9 @@ public class ShulkerPreviewModule extends Module {
 
     @Override
     public void onTick() {
-        if (this.enderChest.get()) {
-            EnderChestMemory.get().tick();
-        }
+        checkContext(Minecraft.getInstance());
+        if (this.enderChest.get()) EnderChestMemory.get().tick();
+        else EnderChestMemory.get().stop();
     }
 
     private final net.developer.chromavisuals.api.module.ModeSetting lockKey = register(new net.developer.chromavisuals.api.module.ModeSetting(
@@ -59,6 +64,33 @@ public class ShulkerPreviewModule extends Module {
     private static ItemStack lockedStack = ItemStack.EMPTY;
     private static int lockedX;
     private static int lockedY;
+    private static Object lockedScreen;
+    private static int lockedW, lockedH;
+    private static boolean lockedCopy;
+
+    private static void clearLock() {
+        lockedStack = ItemStack.EMPTY;
+        lockedScreen = null;
+        lockedCopy = false;
+    }
+
+    @Override
+    protected void onDisable() {
+        clearLock();
+        EnderChestMemory.get().stop();
+    }
+
+    @Override
+    public void onClientStopping() {
+        clearLock();
+        EnderChestMemory.get().stop();
+    }
+
+    private static void checkContext(Minecraft mc) {
+        int width = mc.getWindow().getGuiScaledWidth(), height = mc.getWindow().getGuiScaledHeight();
+        if (lockedScreen != mc.screen || lockedW != width || lockedH != height || mc.player == null) clearLock();
+        if (!lockedStack.isEmpty() && !isShulker(lockedStack)) clearLock();
+    }
 
     private static boolean lockHeld() {
         Minecraft mc = Minecraft.getInstance();
@@ -80,7 +112,9 @@ public class ShulkerPreviewModule extends Module {
      */
     public static boolean coversTooltip(int mouseX, int mouseY) {
         ShulkerPreviewModule module = INSTANCE;
-        if (module == null || !module.isEnabled() || lockedStack.isEmpty() || !lockHeld()) {
+        if (module == null || !module.isEnabled()) return false;
+        checkContext(Minecraft.getInstance());
+        if (lockedStack.isEmpty() || !lockHeld()) {
             return false;
         }
         return mouseX >= lockedX && mouseX < lockedX + width() && mouseY >= lockedY && mouseY < lockedY + height();
@@ -103,8 +137,13 @@ public class ShulkerPreviewModule extends Module {
         }
 
         Minecraft mc = Minecraft.getInstance();
+        checkContext(mc);
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
+        if (mc.player == null || screenW < width() + 8 || screenH < height() + 8) {
+            clearLock();
+            return;
+        }
         boolean held = lockHeld();
         ItemStack stack;
         int x;
@@ -112,13 +151,17 @@ public class ShulkerPreviewModule extends Module {
 
         if (held && !lockedStack.isEmpty()) {
             // закреплено: не следуем за курсором
+            if (!lockedCopy) {
+                lockedStack = lockedStack.copy();
+                lockedCopy = true;
+            }
             stack = lockedStack;
             x = lockedX;
             y = lockedY;
         } else {
             if (hovered == null || !hovered.hasItem() || !isShulker(hovered.getItem())) {
                 if (!held) {
-                    lockedStack = ItemStack.EMPTY;
+                    clearLock();
                 }
                 return;
             }
@@ -129,13 +172,24 @@ public class ShulkerPreviewModule extends Module {
             if (y < 4) {
                 y = Math.min(screenH - height() - 4, mouseY + 28);
             }
-            lockedStack = stack;
+            y = Math.max(4, Math.min(screenH - height() - 4, y));
+            lockedStack = held ? stack.copy() : stack;
+            lockedCopy = held;
+            lockedScreen = mc.screen;
+            lockedW = screenW;
+            lockedH = screenH;
             lockedX = x;
             lockedY = y;
+            if (held) stack = lockedStack;
         }
 
+        ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
+        if (contents == null) {
+            clearLock();
+            return;
+        }
         NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
-        stack.get(DataComponents.CONTAINER).copyInto(items);
+        contents.copyInto(items);
         Font font = mc.font;
         int width = width();
         int height = height();
@@ -145,9 +199,10 @@ public class ShulkerPreviewModule extends Module {
         UiTheme.rrectBorder(g, x, y, width, height, 6, UiTheme.withAlpha(held ? 0xFFF5B83D : UiTheme.accent(), 0.8f));
 
         String title = stack.getHoverName().getString();
-        ModFont.draw(g, font, title, x + PAD, y + 5, 0xFFE8E8F4, false);
-        String hint = held ? "Locked" : module.lockKey.get();
-        ModFont.draw(g, font, hint, x + width - PAD - ModFont.width(font, hint), y + 5, held ? 0xFFF5B83D : 0xFF6B7088, false);
+        String hint = held ? (net.developer.chromavisuals.ModConfig.descriptionsRussian ? "Закреплён" : "Locked") : module.lockKey.get();
+        int hintW = ModFont.width(font, hint);
+        UiTheme.textFit(g, font, title, x + PAD, y + 5, width - PAD * 2 - hintW - 8, 0xFFE8E8F4);
+        ModFont.draw(g, font, hint, x + width - PAD - hintW, y + 5, held ? 0xFFF5B83D : 0xFF6B7088, false);
 
         int gridX = x + PAD;
         int gridY = y + PAD + TITLE - 2;

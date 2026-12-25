@@ -43,6 +43,10 @@ public final class EnderChestMemory {
     private Map<String, LinkedHashMap<String, Integer>> memory = new HashMap<>();
     private boolean loaded;
     private String lastSaved = "";
+    private boolean dirty;
+    private long retryAfter;
+    private ContainerScreen currentScreen;
+    private int screenTicks;
 
     private EnderChestMemory() {
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
@@ -71,8 +75,19 @@ public final class EnderChestMemory {
         this.loaded = true;
         Map<String, LinkedHashMap<String, Integer>> data = SafeJsonFile.load(file(), s -> GSON.fromJson(s, TYPE));
         if (data != null) {
-            this.memory = data;
+            Map<String, LinkedHashMap<String, Integer>> clean = new HashMap<>();
+            for (var world : data.entrySet()) {
+                if (world.getKey() == null || world.getValue() == null) continue;
+                LinkedHashMap<String, Integer> contents = new LinkedHashMap<>();
+                for (var item : world.getValue().entrySet()) {
+                    if (item.getKey() != null && Identifier.tryParse(item.getKey()) != null
+                            && item.getValue() != null && item.getValue() > 0) contents.put(item.getKey(), item.getValue());
+                }
+                clean.put(world.getKey(), contents);
+            }
+            this.memory = clean;
         }
+        this.lastSaved = GSON.toJson(this.memory, TYPE);
     }
 
     private static String worldKey() {
@@ -108,12 +123,30 @@ public final class EnderChestMemory {
                 items.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
             }
         }
-        this.memory.put(key, items);
-        String json = GSON.toJson(this.memory, TYPE);
-        if (!json.equals(this.lastSaved)) {
-            this.lastSaved = json;
-            SafeJsonFile.write(file(), json);
+        if (!items.equals(this.memory.get(key))) {
+            this.memory.put(key, items);
+            this.dirty = true;
         }
+        this.flush();
+    }
+
+    private void flush() {
+        if (!this.dirty || this.retryAfter != 0 && System.nanoTime() - this.retryAfter < 0) return;
+        String json = GSON.toJson(this.memory, TYPE);
+        if (json.equals(this.lastSaved) || SafeJsonFile.write(file(), json)) {
+            this.lastSaved = json;
+            this.dirty = false;
+            this.retryAfter = 0;
+        } else {
+            this.retryAfter = System.nanoTime() + 5_000_000_000L;
+        }
+    }
+
+    void stop() {
+        this.currentScreen = null;
+        this.screenTicks = 0;
+        this.retryAfter = 0;
+        this.flush();
     }
 
     private void appendTooltip(List<Component> lines) {
@@ -133,7 +166,7 @@ public final class EnderChestMemory {
         }
         lines.add(Component.literal(Translations.description("In your ender chest:")).withStyle(ChatFormatting.DARK_PURPLE));
         List<Map.Entry<String, Integer>> sorted = new ArrayList<>(items.entrySet());
-        sorted.sort((a, b) -> b.getValue() - a.getValue());
+        sorted.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
         int shown = 0;
         for (Map.Entry<String, Integer> e : sorted) {
             if (shown >= MAX_LINES) {

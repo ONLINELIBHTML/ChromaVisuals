@@ -80,15 +80,18 @@ public final class CrosshairPreview extends UiElement {
         if(zoom>=1f)zoom=(float)Math.floor(zoom*2f)/2f;
         UiTheme.gradientV(g,zx,top,zx+half,top+areaH,BACKGROUNDS[bg][0],BACKGROUNDS[bg][1]);
         g.enableScissor(zx,top,zx+half,top+areaH);
-        var pose=g.pose();
-        pose.pushMatrix();
         try {
-            pose.translate(zx+half/2f,centerY);
-            pose.scale(zoom,zoom);
-            if(shifted) origin(g,0,0);
-            module.drawAtOrigin(g,0,0,charge);
+            var pose=g.pose();
+            pose.pushMatrix();
+            try {
+                pose.translate(zx+half/2f,centerY);
+                pose.scale(zoom,zoom);
+                if(shifted) origin(g,0,0);
+                module.drawAtOrigin(g,0,0,charge);
+            } finally {
+                pose.popMatrix();
+            }
         } finally {
-            pose.popMatrix();
             g.disableScissor();
         }
         int ly=top+areaH+6;

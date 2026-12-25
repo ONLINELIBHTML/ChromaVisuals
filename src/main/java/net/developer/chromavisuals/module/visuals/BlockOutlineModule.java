@@ -46,6 +46,8 @@ public class BlockOutlineModule extends Module {
     private double shownX,shownY,shownZ;
     private int targetX,targetY,targetZ;
     private long lastNanos, moveUntil, fadeStart;
+    private long retryAt, lastWarning;
+    private boolean warned;
 
     public BlockOutlineModule() {
         super("Block Outline", "Custom outline of the aimed block",
@@ -72,8 +74,24 @@ public class BlockOutlineModule extends Module {
     }
 
     private boolean onOutline(LevelRenderContext context, BlockOutlineRenderState state) {
-        if (!this.isEnabled()) return true;
+        if (!this.isEnabled() || context == null || state == null || state.shape() == null) return true;
+        long now=System.nanoTime();
+        if (retryAt!=0 && now-retryAt<0) return true;
+        try {
+            return drawOutline(context, state);
+        } catch (RuntimeException failure) {
+            // Keep vanilla's outline rather than taking down the full level renderer.
+            retryAt=now+1_000_000_000L;
+            if (!warned || now-lastWarning>=30_000_000_000L) {
+                warned=true;
+                lastWarning=now;
+                System.err.println("[ChromaVisuals] Block Outline failed; retrying in 1 s: " + failure);
+            }
+            return true;
+        }
+    }
 
+    private boolean drawOutline(LevelRenderContext context, BlockOutlineRenderState state) {
         PoseStack poseStack=context.poseStack();
         MultiBufferSource buffers=context.bufferSource();
         if(poseStack==null || !(buffers instanceof MultiBufferSource.BufferSource source) || state.shape().isEmpty()) return true;
@@ -96,8 +114,10 @@ public class BlockOutlineModule extends Module {
         }
         // For exceptional shape complexity, leave the real vanilla outline intact.
         if(geometry==null) return true;
+        if (context.levelState()==null || context.levelState().cameraRenderState==null) return true;
         Vec3 cam=context.levelState().cameraRenderState.pos;
         BlockPos pos=state.pos();
+        if (cam==null || pos==null || !Double.isFinite(cam.x) || !Double.isFinite(cam.y) || !Double.isFinite(cam.z)) return true;
         int nx=pos.getX(),ny=pos.getY(),nz=pos.getZ();
         long now=System.nanoTime(),dt=now-lastNanos;
         boolean changedPos=nx!=targetX||ny!=targetY||nz!=targetZ;

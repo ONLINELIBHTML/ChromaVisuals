@@ -9,8 +9,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.util.HashMap;
-import java.util.Map;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import java.util.Locale;
 import java.util.function.Function;
 
 /**
@@ -33,7 +34,7 @@ import java.util.function.Function;
  */
 public final class SafeJsonFile {
 
-    private static final Map<Path, String> LAST_WRITTEN = new HashMap<>();
+    private static final int MAX_BYTES = 16 * 1024 * 1024;
 
     private SafeJsonFile() {
     }
@@ -46,13 +47,13 @@ public final class SafeJsonFile {
     public static synchronized boolean write(Path path, String content) {
         try {
             byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+            if (bytes.length > MAX_BYTES || !validPayload(path, content)) return false;
 
-            // Ничего не изменилось и файл на месте с тем же размером - диск не трогаем
-            if (content.equals(LAST_WRITTEN.get(path)) && Files.isRegularFile(path) && Files.size(path) == bytes.length) {
-                return true;
-            }
+            // A same-length external edit is not proof of equality. Read once; unchanged content is not written.
+            String previous = readText(path);
+            if (content.equals(previous)) return true;
 
-            Files.createDirectories(path.getParent());
+            Files.createDirectories(path.toAbsolutePath().getParent());
 
             Path tmp = sibling(path, ".tmp");
 
@@ -67,7 +68,7 @@ public final class SafeJsonFile {
                 channel.force(true); // данные должны оказаться на диске до замены файла
             }
 
-            keepBackup(path);
+            keepBackup(path, previous);
 
             try {
                 Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -75,7 +76,6 @@ public final class SafeJsonFile {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
             }
 
-            LAST_WRITTEN.put(path, content);
             return true;
         } catch (IOException | RuntimeException e) {
             System.err.println("[ChromaVisuals] Could not write " + path.getFileName() + ": " + e);
@@ -83,35 +83,38 @@ public final class SafeJsonFile {
         }
     }
 
-    private static void keepBackup(Path path) {
+    private static boolean validPayload(Path path, String text) {
+        if (text == null || text.isBlank() || text.indexOf('\0') >= 0) return false;
+        // LastServerModule also uses this class for a small plain text file.
+        if (!path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".json")) return true;
         try {
-            if (readText(path) == null) {
-                return;
-            }
+            JsonElement root = JsonParser.parseString(text);
+            return root.isJsonObject() || root.isJsonArray();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
 
+    private static void keepBackup(Path path, String previous) {
+        try {
+            if (!validPayload(path, previous)) return; // Never replace a good backup with malformed JSON.
             Path bakTmp = sibling(path, ".bak.tmp");
-            Files.copy(path, bakTmp, StandardCopyOption.REPLACE_EXISTING);
+            // Use the bytes that were actually validated, not a second unsynchronized filesystem read.
+            Files.writeString(bakTmp, previous, StandardCharsets.UTF_8);
             Files.move(bakTmp, sibling(path, ".bak"), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException | RuntimeException ignored) {
-            // Резервная копия - приятное дополнение; её отсутствие не повод отказываться от записи.
+            // Backup failure does not block the primary atomic write.
         }
     }
 
     private static String readText(Path path) {
         try {
-            if (!Files.isRegularFile(path)) {
-                return null;
-            }
-
-            byte[] bytes = Files.readAllBytes(path);
-
-            for (byte b : bytes) {
-                if (b != 0 && !Character.isWhitespace(b)) {
-                    return new String(bytes, StandardCharsets.UTF_8);
-                }
-            }
-
-            return null; // пустой файл или одни нули
+            if (!Files.isRegularFile(path) || Files.size(path) > MAX_BYTES) return null;
+            byte[] bytes;
+            try (var in = Files.newInputStream(path)) { bytes = in.readNBytes(MAX_BYTES + 1); }
+            if (bytes.length > MAX_BYTES) return null;
+            String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+            return text.isBlank() || text.indexOf('\0') >= 0 ? null : text;
         } catch (IOException | RuntimeException e) {
             return null;
         }

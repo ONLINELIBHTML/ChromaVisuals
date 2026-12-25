@@ -233,19 +233,22 @@ public class ColorSetting extends Setting {
 
     @Override
     public void deserialize(String raw) {
-        String[] parts = raw.split(",");
-        if (parts.length != 4 && parts.length != 5) {
-            return;
-        }
-        this.custom = parts.length == 5;
-
+        if (raw == null) return;
+        String[] parts = raw.split(",", -1);
+        if (parts.length != 4 && (parts.length != 5 || !"c".equals(parts[4].trim()))) return;
         try {
-            this.r = clamp(Integer.parseInt(parts[0].trim()));
-            this.g = clamp(Integer.parseInt(parts[1].trim()));
-            this.b = clamp(Integer.parseInt(parts[2].trim()));
-            this.a = clamp(Integer.parseInt(parts[3].trim()));
+            int nr = clamp(Integer.parseInt(parts[0].trim()));
+            int ng = clamp(Integer.parseInt(parts[1].trim()));
+            int nb = clamp(Integer.parseInt(parts[2].trim()));
+            int na = clamp(Integer.parseInt(parts[3].trim()));
+            // Commit all channels and the explicit-custom bit together.
+            this.r = nr;
+            this.g = ng;
+            this.b = nb;
+            this.a = na;
+            this.custom = parts.length == 5;
         } catch (NumberFormatException ignored) {
-            // Оставляем текущее значение при повреждённом конфиге.
+            // Leave the entire previous color unchanged.
         }
     }
 }

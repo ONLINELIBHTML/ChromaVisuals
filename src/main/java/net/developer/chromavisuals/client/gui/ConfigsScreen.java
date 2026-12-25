@@ -162,7 +162,7 @@ public class ConfigsScreen extends MenuScreenBase {
         this.previewName = this.selectedName();
         if (this.previewName != null) {
             try {
-                this.preview = LocalProfiles.read(this.configsDir.resolve(this.previewName));
+                this.preview = LocalProfiles.read(safeProfile(this.configsDir.resolve(this.previewName)));
                 this.summary = LocalProfiles.describe(this.preview);
             } catch (IOException | RuntimeException e) {
                 this.preview = null;
@@ -212,6 +212,10 @@ public class ConfigsScreen extends MenuScreenBase {
         }
         String fileName = name + ".json";
         Path file = this.configsDir.resolve(fileName);
+        if (Files.isSymbolicLink(file)) {
+            this.setStatus(tr("Ссылки на файлы не заменяются", "Linked profiles are not overwritten"), UiTheme.WARNING);
+            return;
+        }
         long now = System.nanoTime();
         if (Files.exists(file) && (!fileName.equals(this.saveArmedName) || now - this.saveArmedAt > 5_000_000_000L)) {
             this.saveArmedName = fileName;
@@ -249,7 +253,7 @@ public class ConfigsScreen extends MenuScreenBase {
         }
         Map<String, Object> fresh;
         try {
-            fresh = LocalProfiles.read(this.configsDir.resolve(name));
+            fresh = LocalProfiles.read(safeProfile(this.configsDir.resolve(name)));
         } catch (IOException | RuntimeException e) {
             this.refreshPreview();
             this.setStatus(tr("Файл недоступен. Настройки не изменены.", "File unreadable. Settings unchanged."), UiTheme.DANGER);
@@ -301,6 +305,14 @@ public class ConfigsScreen extends MenuScreenBase {
         return FabricLoader.getInstance().getConfigDir().resolve("chromavisuals").resolve("configs");
     }
 
+    private static Path safeProfile(Path file) throws IOException {
+        Path root = profilesDir().toRealPath();
+        Path real = file.toRealPath();
+        if (!root.equals(real.getParent()) || !real.getFileName().toString().endsWith(".json"))
+            throw new IOException("Profile outside local directory");
+        return real;
+    }
+
     public static List<String> profileNames() {
         List<String> names = new ArrayList<>();
         Path dir = profilesDir();
@@ -321,7 +333,7 @@ public class ConfigsScreen extends MenuScreenBase {
     /** Hotkeys retain existing behaviour: the saved keybinds are included. */
     public static String loadProfile(Path file) {
         try {
-            return LocalProfiles.applySafely(LocalProfiles.read(file), false).error();
+            return LocalProfiles.applySafely(LocalProfiles.read(safeProfile(file)), false).error();
         } catch (IOException | RuntimeException e) {
             return "Could not load the profile";
         }

@@ -201,16 +201,18 @@ public class InventoryThemeModule extends Module {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
-        boolean image = false;
-        if (mc.screen instanceof ContainerScreenAccessor acc && m.useImage.get()) {
-            int px = acc.chromavisuals$leftPos();
-            int py = acc.chromavisuals$topPos();
-            int pw = Math.max(1, acc.chromavisuals$imageWidth());
-            int ph = Math.max(1, acc.chromavisuals$imageHeight());
-            // Only paint the photo inside its window; GUI sub-icons/tabs must remain opaque.
-            image = w > 0 && h > 0 && x >= px && y >= py
-                    && (long)x + w <= (long)px + pw && (long)y + h <= (long)py + ph && m.ensureImage();
-            if (image) {
+        if (!(mc.screen instanceof ContainerScreenAccessor acc)) return false;
+        int px = acc.chromavisuals$leftPos();
+        int py = acc.chromavisuals$topPos();
+        int pw = Math.max(1, acc.chromavisuals$imageWidth());
+        int ph = Math.max(1, acc.chromavisuals$imageHeight());
+        // The main window (including split chest halves) is wide. Small progress arrows,
+        // slot widgets and tabs use the same texture id but must not repaint the photograph.
+        boolean background = w >= Math.max(1, pw * 3 / 4) && h >= 20 && x >= px && y >= py
+                && (long)x + w <= (long)px + pw && (long)y + h <= (long)py + ph;
+        if (!background) return false;
+        boolean image = m.useImage.get() && m.ensureImage();
+        if (image) {
             // часть фото под всё окно (по пропорциям окна), сдвинутая по Focus и приближённая Zoom
             float aspect = pw / (float) ph;
             float cw = Math.min(m.imgW, m.imgH * aspect);
@@ -230,7 +232,6 @@ public class InventoryThemeModule extends Module {
                 int bw = Math.max(1, Math.min(Math.round(m.imgW - bu), Math.round(w * sx)));
                 int bh = Math.max(1, Math.min(Math.round(m.imgH - bv), Math.round(h * sy)));
                 g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE_ID, x, y, bu, bv, w, h, bw, bh, m.imgW, m.imgH, 0xFFFFFFFF);
-            }
         } else if (m.syncSelection()) {
             m.releaseStaleTexture();
         }

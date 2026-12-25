@@ -16,16 +16,26 @@ public class KeybindSetting extends Setting {
 
     public KeybindSetting(String name, int defaultKey) {
         super(name, "Key that toggles the feature");
-        this.defaultKey = defaultKey;
-        this.key = defaultKey;
+        this.defaultKey = isSupported(defaultKey) ? defaultKey : NONE;
+        this.key = this.defaultKey;
     }
 
     public int key() {
         return this.key;
     }
 
+    /** GLFW defined keys plus the mod's existing eight synthetic mouse-button codes. */
+    public static boolean isSupported(int key) {
+        return key == NONE || key >= 1000 && key <= 1007
+                || key == 32 || key == 39 || key >= 44 && key <= 57
+                || key == 59 || key == 61 || key >= 65 && key <= 93 || key == 96
+                || key == 161 || key == 162 || key >= 256 && key <= 269
+                || key >= 280 && key <= 284 || key >= 290 && key <= 314
+                || key >= 320 && key <= 336 || key >= 340 && key <= 348;
+    }
+
     public void setKey(int key) {
-        this.key = key;
+        if (isSupported(key)) this.key = key;
     }
 
     public void clear() {
@@ -48,7 +58,7 @@ public class KeybindSetting extends Setting {
     @Override
     public void deserialize(String raw) {
         try {
-            this.key = Integer.parseInt(raw);
+            this.setKey(Integer.parseInt(raw));
         } catch (NumberFormatException ignored) {
             // Оставляем текущее значение.
         }
