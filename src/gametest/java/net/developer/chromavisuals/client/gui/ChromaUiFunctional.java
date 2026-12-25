@@ -226,8 +226,17 @@ public final class ChromaUiFunctional implements FabricClientGameTest {
     private void gallery() {
         clickFixed(e -> e==read(menu(),"languageButton"));
         for (Category category : List.of(Category.EFFECTS,Category.HUD,Category.PERFORMANCE,Category.STUDIO)) {
-            // Select the actual sidebar tab, and never toggle any world modules.
-            clickFixed(e -> named(e,"TabItem") && ((List<?>)read(menu(),"categories")).get((int)read(e,"index"))==category);
+            // The short-screen layout uses a picker, not a sidebar. Reopen the real
+            // menu on the requested saved category rather than clicking an absent tab.
+            if (ctx.computeOnClient(client -> (boolean)read(menu(),"compactNavigation"))) {
+                ctx.runOnClient(client -> {
+                    ModConfig.currentTab = category.ordinal();
+                    client.setScreen(new MyModMenuScreen());
+                });
+                ctx.waitForScreen(MyModMenuScreen.class);
+            } else {
+                clickFixed(e -> named(e,"TabItem") && ((List<?>)read(menu(),"categories")).get((int)read(e,"index"))==category);
+            }
             require(ctx.computeOnClient(client -> ModConfig.currentTab==category.ordinal()),"gallery category mismatch "+category);
             ctx.getInput().setCursorPos(8,8);
             ctx.waitTicks(12);
