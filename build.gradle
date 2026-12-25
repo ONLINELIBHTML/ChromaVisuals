@@ -49,7 +49,9 @@ sourceSets {
     }
 }
 
-['effects.ProfileChecks', 'visuals.PaletteChecks', 'visuals.StudioChecks', 'effects.ParticleChecks'].each { suite ->
+['effects.ProfileChecks', 'visuals.PaletteChecks', 'visuals.StudioChecks', 'effects.ParticleChecks',
+ 'visuals.RuneHaloChecks', 'effects.TrailChecks', 'hud.HudClarityChecks',
+ 'effects.NumberSettingChecks'].each { suite ->
     def verify = tasks.register(suite.tokenize('.').last(), JavaExec) {
         dependsOn checksClasses
         classpath = sourceSets.checks.runtimeClasspath

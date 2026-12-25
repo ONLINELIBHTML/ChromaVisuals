@@ -1,31 +1,31 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.13-preview.1** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.13-rc.1** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**Preview** — тестовая сборка, не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
+**RC.1** — release candidate для тестирования, не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
 не нужны подписка, лицензионный ключ или отдельная учётная запись ChromaVisuals.
 
 ## Быстрый старт / Quick start
 
 **RU**
 1. Запустите Minecraft Java Edition 26.1.2 с Fabric Loader 0.19.5+ и Java 25.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.13-preview.1.jar` (не `-sources.jar`) в папку `mods`
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.13-rc.1.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
 3. Войдите в одиночный мир и нажмите **J**. На слабом ПК выберите Performance → Optimization → Laptop 4 GB;
-   если этого мало, попробуйте Potato. Откройте Studio, чтобы настроить эффекты.
+   если этого мало, попробуйте Potato. Откройте Studio, выберите Drift, Aurora или Nova, сравните A/B и примените B.
 
 **EN**
-This is a free preview, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
+This is a free release candidate, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
 1. Use Minecraft Java Edition 26.1.2, Fabric Loader 0.19.5+ and Java 25.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.13-preview.1.jar` (not the sources JAR) to your instance's
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.13-rc.1.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
 3. Enter a single-player world and press **J**. Try Performance → Optimization → Laptop 4 GB (or Potato)
-   on low-end systems, and open Studio to customize effects.
+   on low-end systems, then open Studio, choose Drift, Aurora or Nova, compare A/B and Apply B.
 
 ## Требования
 - Fabric Loader 0.19.5+, Fabric API
@@ -35,7 +35,10 @@ This is a free preview, not a stable release. No subscription, license key or se
 ## Сборка
 ```
 ./gradlew build
+python3 -B -m unittest discover -s scripts -p 'test_verify_release_jar.py'
+python3 -B scripts/verify_release_jar.py
 ```
+Требуется JDK 25 и Python 3.11+. CI проверяет точное имя, метаданные, классы и целостность runtime JAR перед выгрузкой артефакта.
 
 ## Управление
 - **J** - меню мода (закрывается той же клавишей)
@@ -75,27 +78,47 @@ RGB 119, 0, 238. Для HUD включите Glass, синхронизацию �
 
 Нажмите J и выберите первую вкладку Studio. Drift оставляет лёгкую ленту и волну при прыжке.
 Aurora добавляет переливы вокруг персонажа и двойные дуги. Nova включает кристаллы и звёздную пыль.
-Пять палитр и шесть переключателей работают сразу. Auto выбирает цвет по домену сервера.
+Выбор одного из трёх пресетов создаёт эскиз B, не меняя активные настройки. Сравните **A: сейчас** и **B: пресет**;
+**Применить B** записывает выбранную сцену, **Сбросить B** оставляет активную без изменений.
+Пять палитр и шесть переключателей работают сразу вне режима сравнения. Auto выбирает цвет по домену сервера.
+Кнопка «Эскизы: без движения» делает предпросмотр статичным. Это схематичный предпросмотр, а не отрисовка мира.
 Кнопка «Включить 4 ГБ» включает профиль Laptop отдельно от пресета. «Отменить» возвращает
 предыдущую правку Studio, доступно до 12 шагов в текущем запуске игры.
 
 В карточках модулей показываются три основные настройки. Нажмите «Все настройки» для полного списка.
 Поиск всегда открывает подробный вид. Для обычных частиц отключите Glow Effects.
 
-## Проверка preview / Preview test checklist
+## Что нового в RC.1 / What's new
 
-В этой ветке исправляется диагностика сбойных слоёв рендера, исключается копирование кадра ради невидимых солнечных
-лучей, а Effects → Aura → Shape: Wings → Aura Finish: Silk получает новую призменную геометрию крыльев.
-Автотесты не заменяют проверку на видеокарте. Следующие сценарии пока не означают подтверждённую совместимость:
+| Функция / Feature | Путь в меню / Menu path |
+|---|---|
+| Призматические крылья Silk / Prism silk wings | Effects → Aura → Shape: Wings → Aura Finish: Silk |
+| Магический круг / Layered rune halo | Visuals → Neon Studio → Jump Halo, Halo Style: Runes |
+| Плавный призматический шлейф / Holographic prism trail | Effects → Trails → Style: Prism (или/or Electric) |
+| Сравнение эскизов без смены настроек / A/B preset sketches | Studio → Drift, Aurora или/or Nova → A: current / B: preset → Apply B |
+| Статичные эскизы / Reduced preview motion | Studio → Sketches: still |
+| Dynamic Island: читаемые подписи и значки, спокойная анимация / distinct source glyphs | HUD → Dynamic Island → Layout: Signal, Reduce Motion |
+| Контрастный хотбар без смещения маркера / Fixed slot marker | HUD → Custom Hotbar → Preset: Focus Rail |
 
-- Одиночный мир: переключите первое / третье лицо, пройдитесь и повернитесь с Silk Wings; затем сравните Particles и Jewels.
-- В старом конфиге beta.12 проверьте меню, HUD и выбор Aura; переключите пресет Laptop 4 GB и обратно.
-- Сравните обычную игру, Sodium и Sodium + Iris (с совместимыми версиями); при активном пакете шейдеров Iris
-  постобработка ChromaVisuals должна уступать ему.
-- На слабом ПК выпустите фейерверк, проверьте прыжки, фризы и FPS с / без Optimization в одной и той же сцене.
-- При ошибке приложите версию игры/мода, GPU, список модов, шаги воспроизведения и фрагмент `logs/latest.log`.
+Silk, Runes и Prism меняют геометрию в зависимости от уровня детализации. Старые режимы сохранены;
+повреждённые NaN-значения числовых настроек не должны ломать геометрию; подписка не требуется. Это новые реализации, а не подтверждённое измерениями преимущество перед другими модами.
+На слабых ПК начните с Drift и Laptop 4 GB.
 
-Test the Wings/Silk visual in first- and third-person, old beta.12 configs, the Laptop 4 GB preset and fireworks in
-single-player. Repeat with compatible Sodium/Iris builds. Compare the same scene with Optimization on and off.
-For issues, include your game/mod versions, GPU, other mods, reproduction steps and relevant `logs/latest.log` lines.
-These are manual acceptance scenarios, not claims of verified GPU performance.
+## Приёмка RC / Release candidate checks
+
+Матрица зависимостей, сценарии и протокол FPS: [RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md).
+Сборка, автотесты и проверка JAR не заменяют проверку Minecraft на реальном GPU.
+Minecraft 1.21.x, Bedrock, Forge/NeoForge не заявлены совместимыми.
+
+- В отдельной копии одиночного мира проверьте Wings/Silk в первом и третьем лице; сравните Particles и Jewels.
+- Проверьте Runes при повторных прыжках и смене мира, Prism/Electric при движении, неподвижности и телепорте.
+- В Studio сравните A/B, сбросьте B без изменений, затем примените B и отмените; проверьте сохранение после перезапуска.
+- В Dynamic Island проверьте уведомления и ширину на разных GUI Scale; сравните Focus Rail при смене слотов.
+- Загрузите копию старого конфига beta.12, проверьте HUD и восстановление параметров при снятии Optimization.
+- Сравните Fabric API, Sodium и Sodium + Iris; при активном shader pack своя постобработка ChromaVisuals уступает ему.
+- На слабом ПК проверяйте фейерверки, смену мира и FPS/P99 по одному протоколу. Реальные замеры ещё необходимы.
+
+Validate Wings, Runes, Prism/Electric, Studio A/B and undo, Dynamic Island and Focus Rail, migration of beta.12
+configs, compatible optional mods and frame times in the same route using the checklist. No in-game or
+hardware performance guarantee is implied by the automated tests. This branch is a tester candidate,
+not a published stable release or public download hub.

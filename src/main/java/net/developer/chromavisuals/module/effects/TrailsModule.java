@@ -21,11 +21,14 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -35,8 +38,8 @@ import java.util.UUID;
 public class TrailsModule extends Module {
 
     private final ModeSetting style = register(new ModeSetting(
-            "Style", "Ribbon: a smooth glowing band behind you. Particles: the old particle trail",
-            new String[]{"Ribbon", "Particles", "Twin Flow", "Electric", "Liquid"}, 2));
+            "Style", "Ribbon: glowing band; Electric: energy filaments; Prism: a holographic braid",
+            new String[]{"Ribbon", "Particles", "Twin Flow", "Electric", "Liquid", "Prism"}, 2));
     private final ModeSetting colors = register(new ModeSetting(
             "Colors", "Color of the trail",
             new String[]{"Rainbow", "Accent Color", "Custom", "Gradient", "Studio"}, 4));
@@ -58,35 +61,66 @@ public class TrailsModule extends Module {
     private final BooleanSetting others = register(new BooleanSetting(
             "Other Players", "Also draw trails behind other players", false));
 
-    /** Точка ленты: место и время появления. */
-    private record Point(double x, double y, double z, long at) {
+    private static final class Ribbon {
+        final TrailHistory history = new TrailHistory();
+        final TrailHistory.Point[] points = new TrailHistory.Point[TrailHistory.MAX_POINTS];
+        final PrismTrailMesh mesh = new PrismTrailMesh();
+        int count;
     }
 
-    private final Map<UUID, ArrayDeque<Point>> ribbons = new HashMap<>();
+    private final Map<UUID, Ribbon> ribbons = new HashMap<>();
     private final Map<UUID, Vec3> lastPositions = new HashMap<>();
     private final Random random = new Random();
     private int ticks;
-    private final java.util.List<ArrayDeque<Point>> visible = new java.util.ArrayList<>();
+    private final List<Ribbon> visible = new ArrayList<>();
+    private final Set<UUID> retained = new HashSet<>();
     private int lastStyle = -1;
-    private int dimension;
+    private ClientLevel historyLevel;
+    private Player historyPlayer;
 
 
     public TrailsModule() {
         super("Trails", "Glowing ribbon behind you", Category.EFFECTS, false);
         WorldDraw.add(this::renderRibbons);
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, mc) -> clearHistory());
+                (handler, mc) -> resetSession());
     }
 
     @Override
     protected void onDisable() {
+        resetSession();
+    }
+
+    private void resetSession() {
         clearHistory();
+        historyLevel = null;
+        historyPlayer = null;
+        lastStyle = -1;
     }
 
     private void clearHistory() {
         this.lastPositions.clear();
         this.ribbons.clear();
         this.visible.clear();
+        this.retained.clear();
+    }
+
+    private void syncHistory(ClientLevel level, Player local) {
+        if (historyLevel != level || historyPlayer != local || lastStyle != style.index()) {
+            clearHistory();
+            historyLevel = level;
+            historyPlayer = local;
+            lastStyle = style.index();
+        }
+    }
+
+    private boolean eligible(Player player, Player local, int radius) {
+        return player != null && !player.isSpectator() && !player.isInvisibleTo(local)
+                && (player == local || player.distanceToSqr(local) <= radius * radius);
+    }
+
+    private boolean prismStyle() {
+        return style.index() == 3 || style.index() == 5;
     }
 
     // ---------------------------------------------------------------- лента
@@ -97,68 +131,137 @@ public class TrailsModule extends Module {
             case 2 -> this.color1.argb();
             case 4 -> NeonStudioModule.spectrum(t);
             case 3 -> UiTheme.lerpColor(this.color1.argb(), this.color2.argb(), t);
-            default -> 0xFF000000 | Mth.hsvToRgb(((now % 4000L) / 4000f + t * 0.6f) % 1f, 0.8f, 1f);
+            default -> 0xFF000000 | Mth.hsvToRgb((Math.floorMod(now, 4000) / 4000f + t * 0.6f) % 1f, 0.8f, 1f);
         };
     }
 
     private void renderRibbons(WorldDraw.Frame f) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (!this.isEnabled() || this.style.index() == 1 || mc.options.hideGui || level == null || mc.player == null) {
+        if (!this.isEnabled()) return;
+        syncHistory(level, mc.player);
+        if (this.style.index() == 1 || level == null || mc.player == null) return;
+        if (mc.options.hideGui) {
+            clearHistory();
             return;
         }
+
         long now = System.nanoTime() / 1_000_000L;
         long life = Math.round(this.length.get() * 1000);
-        visible.clear();
         int tier = NeonStudioModule.detailLevel();
-        int limit = 32 << tier;
-        double spacing = 0.12 / (tier + 1);
-        ribbons.entrySet().removeIf(e -> e.getValue().isEmpty() || now - e.getValue().peekLast().at > life);
-        for (Player player : others.get() ? level.players() : java.util.List.<Player>of(mc.player)) {
-            if (player.isSpectator() || player.isInvisibleTo(mc.player) || player.distanceToSqr(mc.player) > 48*48) continue;
-            if (player != mc.player && visible.size() >= (3 << tier)) continue;
-            ArrayDeque<Point> points = ribbons.computeIfAbsent(player.getUUID(), k -> new ArrayDeque<>());
-            while (!points.isEmpty() && now - points.peekFirst().at > life) points.removeFirst();
-            Vec3 pos = player.getPosition(f.partial);
-            Point last = points.peekLast();
-            double d2 = last == null ? 0 : pos.distanceToSqr(last.x, last.y, last.z);
-            if (d2 > 36) points.clear();
-            if (points.isEmpty() || d2 >= spacing*spacing) points.addLast(new Point(pos.x, pos.y, pos.z, now));
-            while (points.size() > limit) points.removeFirst();
-            if (points.size() >= 2) visible.add(points);
+        int radius = 24 + 12 * tier;
+        boolean prism = prismStyle();
+        visible.clear();
+        retained.clear();
+
+        // Local player always gets the first (larger) budget, regardless of level iteration order.
+        if (eligible(mc.player, mc.player, radius)) collect(mc.player, true, f, tier, now, life, prism);
+        if (others.get()) {
+            int slots = TrailHistory.otherSlots(tier);
+            for (Player player : level.players()) {
+                if (slots <= 0) break;
+                if (player == mc.player || !eligible(player, mc.player, radius)) continue;
+                collect(player, false, f, tier, now, life, prism);
+                slots--;
+            }
         }
+        // No stale entries for departed, invisible or over-budget players.
+        ribbons.keySet().retainAll(retained);
         if (visible.isEmpty()) return;
-        // сначала все обычные полосы, потом всё свечение: буферы разных типов нельзя чередовать
+
+        // Prepare once above; emit all ordinary quads, then the additive halo. Don't mix RenderTypes mid-layer.
         for (int pass = 0; pass < 2; pass++) {
             VertexConsumer vc = pass == 0 ? f.quads() : f.glow();
-            for (ArrayDeque<Point> points : visible) {
-                this.drawRibbon(f, vc, pass, points, now, life);
+            for (Ribbon ribbon : visible) {
+                if (prism) drawPrism(f, vc, pass, ribbon.mesh, tier);
+                else drawRibbon(f, vc, pass, ribbon, now, life);
             }
         }
     }
 
+    private void collect(Player player, boolean local, WorldDraw.Frame f, int tier, long now, long life, boolean prism) {
+        UUID id = player.getUUID();
+        retained.add(id);
+        Ribbon ribbon = ribbons.computeIfAbsent(id, k -> new Ribbon());
+        Vec3 pos = player.getPosition(f.partial);
+        ribbon.history.sample(pos.x, pos.y, pos.z, now, life, TrailHistory.pointLimit(tier, local), 0.12 / (tier + 1));
+        int previousCount = ribbon.count;
+        ribbon.count = ribbon.history.snapshot(ribbon.points);
+        if (previousCount > ribbon.count) Arrays.fill(ribbon.points, ribbon.count, previousCount, null);
+        if (ribbon.count < 2) return;
+        if (prism) {
+            float bright = Math.min(1f, this.brightness.get() * (1f + 0.3f * net.developer.chromavisuals.client.ChromaEngine.beat()));
+            PrismTrailMesh mesh = ribbon.mesh;
+            mesh.prepare(ribbon.points, ribbon.count, now, life, f.cam.x, f.cam.y, f.cam.z,
+                    this.width.get(), this.height.get(), bright, style.index() == 5);
+            for (int i = 0; i < mesh.size; i++) {
+                float t = i / (float)(mesh.size - 1);
+                mesh.colors[i] = colorAt(1f - t, now);
+                mesh.accents[i] = colorAt(t, now);
+            }
+        }
+        visible.add(ribbon);
+    }
+
+    private void drawPrism(WorldDraw.Frame frame, VertexConsumer vc, int pass, PrismTrailMesh m, int tier) {
+        PoseStack.Pose pose = frame.pose;
+        boolean prism = style.index() == 5;
+        for (int i = 1; i < m.size; i++) {
+            int p = i - 1, c = i;
+            if (pass == 0) {
+                int c0 = UiTheme.lerpColor(m.colors[p], 0xFFFFFFFF, prism ? 0.24f : 0.66f);
+                int c1 = UiTheme.lerpColor(m.colors[c], 0xFFFFFFFF, prism ? 0.24f : 0.66f);
+                strip(vc, pose, m, p, c, 0, m.core, c0, c1, 0.94f);
+                if (tier > 0) {
+                    strip(vc, pose, m, p, c, -1, m.strand, m.accents[p], m.accents[c], 0.88f);
+                    strip(vc, pose, m, p, c, 1, m.strand, m.colors[p], m.colors[c], 0.88f);
+                }
+            } else {
+                // Bright center with a genuine per-vertex fade to the transparent outside edges.
+                for (int side = -1; side <= 1; side += 2) {
+                    vertex(vc, pose, m.x[p], m.y[p], m.z[p], m.colors[p], m.alpha[p] * 0.36f);
+                    vertex(vc, pose, m.x[c], m.y[c], m.z[c], m.colors[c], m.alpha[c] * 0.36f);
+                    edge(vc, pose, m, c, 0, side*m.glow[c], m.accents[c], 0f);
+                    edge(vc, pose, m, p, 0, side*m.glow[p], m.accents[p], 0f);
+                }
+            }
+        }
+    }
+
+    private static void strip(VertexConsumer vc, PoseStack.Pose pose, PrismTrailMesh m, int p, int c,
+                              int side, float[] half, int from, int to, float intensity) {
+        edge(vc, pose, m, p, side, -half[p], from, m.alpha[p]*intensity);
+        edge(vc, pose, m, c, side, -half[c], to, m.alpha[c]*intensity);
+        edge(vc, pose, m, c, side, half[c], to, m.alpha[c]*intensity);
+        edge(vc, pose, m, p, side, half[p], from, m.alpha[p]*intensity);
+    }
+
+    private static void edge(VertexConsumer vc, PoseStack.Pose pose, PrismTrailMesh m, int i,
+                             int side, float offset, int color, float alpha) {
+        vertex(vc, pose, m.x[i] + side*m.ax[i] + offset*m.ux[i],
+                m.y[i] + side*m.ay[i] + offset*m.uy[i], m.z[i] + side*m.az[i] + offset*m.uz[i],
+                color, alpha);
+    }
+
     private float wave(long at,int side,long now) {
         return switch (style.index()) {
-            case 3 -> (float)Math.sin(at*15.9361)*0.88f+side*0.23f;
             case 4 -> (float)Math.sin(at*0.007-now*0.004)+side*(0.55f+0.23f*(float)Math.sin(at*0.015));
             default -> (float)Math.sin(at*0.011)*side;
         };
     }
 
-    private void drawRibbon(WorldDraw.Frame f, VertexConsumer vc, int pass, ArrayDeque<Point> points, long now, long life) {
-        if (points.size() < 2) {
+    private void drawRibbon(WorldDraw.Frame f, VertexConsumer vc, int pass, Ribbon ribbon, long now, long life) {
+        TrailHistory.Point[] points = ribbon.points;
+        if (ribbon.count < 2) {
             return;
         }
         PoseStack.Pose pose = f.pose;
         float h = this.width.get();
         float lift = this.height.get();
         float bright = Math.min(1f,this.brightness.get()*(1f+0.3f*net.developer.chromavisuals.client.ChromaEngine.beat()));
-        int n = points.size();
-        Iterator<Point> it = points.iterator();
-        Point prev = it.next();
-        int i = 1;
-        while (it.hasNext()) {
-            Point p = it.next();
+        int n = ribbon.count;
+        for (int i = 1; i < n; i++) {
+            TrailHistory.Point prev = points[i - 1], p = points[i];
             float t0 = (i - 1) / (float) (n - 1);
             float t1 = i / (float) (n - 1);
             // старые точки (хвост) прозрачнее; плюс общее затухание по возрасту
@@ -174,8 +277,8 @@ public class TrailsModule extends Module {
             float z1 = (float) (p.z() - f.cam.z);
             if (style.index() >= 2) {
                 for (int side = -1; side <= 1; side += 2) {
-                    float wave0 = wave(prev.at,side,now);
-                    float wave1 = wave(p.at,side,now);
+                    float wave0 = wave(prev.at(),side,now);
+                    float wave1 = wave(p.at(),side,now);
                     float cy0 = y0 + h*(0.38f + wave0*0.19f), cy1 = y1 + h*(0.38f + wave1*0.19f);
                     float width = pass == 0 ? 0.035f : 0.15f;
                     float intensity = pass == 0 ? 0.95f : 0.24f;
@@ -186,8 +289,6 @@ public class TrailsModule extends Module {
                     vertex(vc,pose,x1,cy1+width*t1,z1,right,a1*intensity);
                     vertex(vc,pose,x0,cy0+width*t0,z0,left,a0*intensity);
                 }
-                prev = p;
-                i++;
                 continue;
             }
             if (pass == 1) {
@@ -196,8 +297,6 @@ public class TrailsModule extends Module {
                 vertex(vc, pose, x1, y1, z1, c1, a1 * 0.6f);
                 vertex(vc, pose, x1, y1 + h * 0.8f, z1, c1, 0f);
                 vertex(vc, pose, x0, y0 + h * 0.8f, z0, c0, 0f);
-                prev = p;
-                i++;
                 continue;
             }
             // тело ленты: низ плотный, к верху плавно гаснет (обычная прозрачность, видно и на снегу)
@@ -216,8 +315,6 @@ public class TrailsModule extends Module {
             vertex(vc, pose, x1, y1 - 0.025f, z1, c1, a1);
             vertex(vc, pose, x1, y1 + 0.035f, z1, c1, a1);
             vertex(vc, pose, x0, y0 + 0.035f, z0, c0, a0);
-            prev = p;
-            i++;
         }
     }
 
@@ -244,49 +341,40 @@ public class TrailsModule extends Module {
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-
-        if (dimension != System.identityHashCode(level) || lastStyle != style.index()) {
-            clearHistory();
-            dimension = System.identityHashCode(level);
-            lastStyle = style.index();
-        }
-        if (level == null || mc.player == null || this.style.index() != 1) {
-            return;
-        }
-
+        syncHistory(level, mc.player);
+        if (level == null || mc.player == null || this.style.index() != 1) return;
         this.ticks++;
-        int tier=NeonStudioModule.detailLevel();
-        int radius=24+12*tier;
-        int slots=3<<tier;
-        if (ticks%20==0) lastPositions.keySet().removeIf(id -> {
-            for (Player player:level.players()) if (player.getUUID().equals(id))
-                return (player!=mc.player && !others.get()) || player.distanceToSqr(mc.player)>radius*radius;
-            return true;
-        });
+        int tier = NeonStudioModule.detailLevel();
+        int radius = 24 + 12*tier;
         int count = Math.max(1, Math.round(this.density.get()));
         double lift = this.height.get();
-
-        for (Player player : others.get() ? level.players() : java.util.List.<Player>of(mc.player)) {
-            if (player != mc.player && (!others.get() || player.distanceToSqr(mc.player)>radius*radius || slots--<=0)) {
-                continue;
-            }
-
-            Vec3 now = player.position();
-            Vec3 last = this.lastPositions.put(player.getUUID(), now);
-
-            // Шлейф только у движущихся: стоящий на месте игрок следов не оставляет
-            if (last == null || last.distanceToSqr(now) > 36 || last.distanceToSqr(now) < 0.0004 || player.isSpectator() || player.isInvisibleTo(mc.player)) {
-                continue;
-            }
-
-            for (int i = 0; i < count; i++) {
-                double t = i / (double) count; // равномерно по пройденному отрезку
-                double x = last.x + (now.x - last.x) * t + (this.random.nextDouble() - 0.5) * 0.25;
-                double y = last.y + (now.y - last.y) * t + lift + (this.random.nextDouble() - 0.5) * 0.1;
-                double z = last.z + (now.z - last.z) * t + (this.random.nextDouble() - 0.5) * 0.25;
-                ModParticles.spawn(this.particle(), x, y, z, 0.0, 0.005, 0.0);
+        retained.clear();
+        if (eligible(mc.player, mc.player, radius)) emitParticles(mc.player, count, lift);
+        if (others.get()) {
+            int slots = TrailHistory.otherSlots(tier);
+            for (Player player : level.players()) {
+                if (slots <= 0) break;
+                if (player == mc.player || !eligible(player, mc.player, radius)) continue;
+                emitParticles(player, count, lift);
+                slots--;
             }
         }
+        lastPositions.keySet().retainAll(retained);
+    }
 
+    private void emitParticles(Player player, int count, double lift) {
+        Vec3 now = player.position();
+        UUID id = player.getUUID();
+        if (!Double.isFinite(now.x) || !Double.isFinite(now.y) || !Double.isFinite(now.z)) return;
+        retained.add(id);
+        Vec3 last = this.lastPositions.put(id, now);
+        if (last == null || last.distanceToSqr(now) > 36 || last.distanceToSqr(now) < 0.0004) return;
+        for (int i = 0; i < count; i++) {
+            double t = i / (double) count;
+            double x = last.x + (now.x - last.x) * t + (this.random.nextDouble() - 0.5) * 0.25;
+            double y = last.y + (now.y - last.y) * t + lift + (this.random.nextDouble() - 0.5) * 0.1;
+            double z = last.z + (now.z - last.z) * t + (this.random.nextDouble() - 0.5) * 0.25;
+            ModParticles.spawn(this.particle(), x, y, z, 0.0, 0.005, 0.0);
+        }
     }
 }

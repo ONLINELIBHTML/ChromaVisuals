@@ -23,7 +23,7 @@ public class NumberSetting extends Setting {
         this.max = max;
         this.step = step;
         this.suffix = suffix == null ? "" : suffix;
-        this.value = clamp(defaultValue);
+        this.value = clamp(Float.isFinite(defaultValue) ? defaultValue : min);
         this.listener = listener;
     }
 
@@ -36,6 +36,8 @@ public class NumberSetting extends Setting {
     }
 
     public void set(float value) {
+        // Non-finite values must never reach render uniforms, geometry or sliders.
+        if (!Float.isFinite(value)) return;
         this.value = clamp(value);
 
         if (this.listener != null) {
@@ -66,8 +68,10 @@ public class NumberSetting extends Setting {
 
     @Override
     public void deserialize(String raw) {
+        if (raw == null) return;
         try {
-            this.value = clamp(Float.parseFloat(raw));
+            float parsed = Float.parseFloat(raw);
+            if (Float.isFinite(parsed)) this.value = clamp(parsed);
         } catch (NumberFormatException ignored) {
             // Оставляем текущее значение, если конфиг повреждён.
         }

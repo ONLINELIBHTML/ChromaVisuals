@@ -23,6 +23,10 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
+      - name: test runtime JAR verifier
+        run: python3 -B -m unittest discover -s scripts -p 'test_verify_release_jar.py'
+      - name: verify runtime JAR
+        run: python3 -B scripts/verify_release_jar.py
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
