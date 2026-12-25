@@ -1,0 +1,11 @@
+// Optional QA-only Fabric Loom client-game-test source set.
+// CI applies this script to its disposable build.gradle, never to the release build.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-hud-functional"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
