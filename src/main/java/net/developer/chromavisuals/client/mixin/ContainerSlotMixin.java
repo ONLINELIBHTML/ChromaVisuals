@@ -26,6 +26,7 @@ public abstract class ContainerSlotMixin {
 
     @Inject(method = "extractSlot", at = @At("TAIL"))
     private void chromavisuals$search(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+        RaritySlotsModule.drawMarker(graphics, slot);
         InventorySearchModule.drawOverlay(graphics, slot);
     }
 }

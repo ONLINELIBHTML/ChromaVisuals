@@ -15,7 +15,9 @@ public class SwingSpeedMixin {
     @Inject(method = "getCurrentSwingDuration", at = @At("RETURN"), cancellable = true, require = 0)
     private void chromavisuals$swing(CallbackInfoReturnable<Integer> cir) {
         CustomHandModule module = CustomHandModule.INSTANCE;
-        if (module != null && module.isEnabled() && (Object) this == Minecraft.getInstance().player) {
+        LivingEntity entity = (LivingEntity)(Object)this;
+        if (module != null && module.isEnabled() && entity == Minecraft.getInstance().player
+                && module.appliesToHand(entity.swingingArm)) {
             cir.setReturnValue(Math.max(1, Math.round(cir.getReturnValue() * module.swingDurationFactor())));
         }
     }

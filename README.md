@@ -1,20 +1,20 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.15-preview.1** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.16-preview.1** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**Beta.15 Preview.1** — предварительная сборка, не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
+**Beta.16 Preview.1** — предварительная сборка, не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
 не нужны подписка, лицензионный ключ или отдельная учётная запись ChromaVisuals.
 
 ## Быстрый старт / Quick start
 
 **RU**
 1. Запустите Minecraft Java Edition 26.1.2 с Fabric Loader 0.19.5+ и Java 25.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.15-preview.1.jar` (не `-sources.jar`) в папку `mods`
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.16-preview.1.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
 3. Войдите в одиночный мир и нажмите **J**. На слабом ПК выберите Performance → Optimization → Laptop 4 GB;
    если этого мало, попробуйте Potato. Откройте Studio, выберите Drift, Aurora или Nova, сравните A/B и примените B.
@@ -22,7 +22,7 @@
 **EN**
 This is a free preview, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
 1. Use Minecraft Java Edition 26.1.2, Fabric Loader 0.19.5+ and Java 25.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.15-preview.1.jar` (not the sources JAR) to your instance's
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.16-preview.1.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
 3. Enter a single-player world and press **J**. Try Performance → Optimization → Laptop 4 GB (or Potato)
    on low-end systems, then open Studio, choose Drift, Aurora or Nova, compare A/B and Apply B.
@@ -88,7 +88,34 @@ Aurora добавляет переливы вокруг персонажа и д
 В карточках модулей показываются три основные настройки. Нажмите «Все настройки» для полного списка.
 Поиск всегда открывает подробный вид. Для обычных частиц отключите Glow Effects.
 
-## Что нового в beta.15 Preview.1 / What's new
+## Что нового в beta.16 Preview.1 / What's new
+
+| Функция / Feature | Путь в меню / Menu path |
+|---|---|
+| Точные контуры и заполнение сложных блоков / Exterior block-shape contours | Visuals → Block Outline → Fill, Smooth Move, Contrast Outline |
+| Визуализация действительного звукового сигнала / Actual audio-spectrum visualization | Media → Music Visualizer → Audio Source: Auto / Local Chroma / System Output (Windows) |
+| Асинхронная загрузка локальных фонов инвентаря и узнаваемые знаки редкости / Safe local inventory backgrounds and rarity markers | Visuals → Inventory Theme; Utility → Rarity Slots → Rarity Marker |
+| Более мягкие экранные эффекты и режимы снижения движения / Smoother screen cosmetics and motion options | Visuals → Hurt Flash / Lightning Flash / Film Grain / Scanlines / Speed Lines / Rain on Screen / Lens Flare / Cinematic Bars / Vignette |
+| Плавные анимации рук, мягкое свечение и корректная сила шейдера / Refined hand animations and glow | Visuals → Custom Hand (Apply To Offhand, No Cooldown Dip, Block Hit); Hand Shader |
+| Единая геометрия и живой предпросмотр прицела / Shared crosshair geometry and live preview | Visuals → Custom Crosshair → Size, Offset X/Y, Outline |
+
+Для рук соблюдается настройка второй руки, плавность смены предмета и возврат после Block Hit. Hand Shader учитывает Strength; свечение имеет ограничения детализации и частоты обновления текстуры. F3+T перечитывает ресурс.
+
+Для экранных эффектов обновлены затухание и бюджеты детализации; Calm Motion, Static Grain и Center Glow доступны как локальные опции. Новые полноэкранные проходы не добавлены.
+
+Локальные изображения фона ограничены размером и разрешением, декодируются в рабочем потоке, а текстура загружается в потоке отрисовки. Rarity Marker отличает редкость формой и количеством черточек, не только цветом.
+
+Music Visualizer использует доступный реальный сигнал выбранного источника, а не искусственное колебание. Системный источник доступен только при наличии поддерживаемого захвата в Windows. При исчезновении сигнала эффект плавно затихает; 12/24/48 полос в зависимости от детализации.
+
+Block Outline заполняет внешние участки составной формы вместо общего ограничивающего куба;
+геометрия кэшируется, переход ограничен по времени, особо сложные формы остаются ванильными.
+Custom Crosshair масштабируется настройкой Size (6 = прежний размер) и отображает смещение
+в игровом режиме и в предпросмотре; нулевые длины не оставляют ложных линий.
+
+Block Outline uses cached outer geometry and falls back to vanilla drawing for exceptional shape
+complexity. Crosshair and preview share size, offsets, active spread and contrast. All changes are cosmetic.
+
+## Из ранее интегрированной beta.15 / Previous beta.15 changes
 
 | Функция / Feature | Путь в меню / Menu path |
 |---|---|
