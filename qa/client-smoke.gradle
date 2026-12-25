@@ -1,0 +1,32 @@
+// Optional QA-only Fabric Loom client-game-test source set.
+// CI applies this script to its disposable build.gradle, never to the release build.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-smoke"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
+
+// Install our own tiny shader fixture after Fabric's deleteGameTestRunDir dependency.
+// This runs only in the disposable CI active-pack profile, never in a normal build.
+if (System.getenv("CV_COMPAT_PROFILE") == "iris-active") {
+    tasks.matching { it.name == "runClientGameTest" }.configureEach {
+        doFirst {
+            def runDir = project.layout.buildDirectory.dir("run/clientGameTest").get().asFile
+            def cfg = new File(runDir, "config/iris.properties")
+            def pack = new File(runDir, "shaderpacks/CV_QA_Tint/shaders")
+            if (cfg.exists() || pack.exists()) throw new GradleException("Expected a fresh client test directory")
+            if (!cfg.parentFile.mkdirs() && !cfg.parentFile.isDirectory()) throw new GradleException("Cannot create test config dir")
+            if (!pack.mkdirs()) throw new GradleException("Cannot create test shader pack dir")
+            project.copy {
+                from(project.file("qa/iris-fixture/shaders"))
+                into(pack)
+            }
+            cfg.setText("enableShaders=true\nshaderPack=CV_QA_Tint\n", "UTF-8")
+            println("CV_COMPAT_FIXTURE own minimalist GLSL final pass installed: " + pack)
+        }
+    }
+}
