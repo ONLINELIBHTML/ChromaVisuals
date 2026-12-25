@@ -1,6 +1,6 @@
 # ChromaVisuals — release-кандидат / release candidate
 
-Этот чек-лист относится к Minecraft Java Edition **26.1.2** и кандидату beta.16 RC.2.
+Этот чек-лист относится к Minecraft Java Edition **26.1.2** и кандидату beta.16 RC.3.
 Он описывает критерии выпуска, **а не подтверждённые результаты тестов в игре**.
 A build that passes the package checks is not yet a GPU-tested release.
 

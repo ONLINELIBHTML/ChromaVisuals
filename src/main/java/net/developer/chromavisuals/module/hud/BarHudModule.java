@@ -126,9 +126,15 @@ public abstract class BarHudModule extends Module implements HudDraggable {
         }
 
         Font font = client.font;
-        int px = Math.round(this.x.get());
-        int py = Math.round(this.y.get());
-        int w = Math.round(this.width.get());
+        String label = this.label(client);
+        BarHudGeometry.Plan layout = this.geometry(font, label);
+        int ih = islandHeight(font);
+        if (!layout.visible() || this.hudHeight() == 0) return;
+        // Draw around the same clamped origin as ModuleManager's scaling transform and the HUD editor.
+        // Keep persisted X/Y and Width untouched when resolution or scale changes.
+        int px = HudViewport.clampPosition(this.hudX(), graphics.guiWidth(), layout.totalWidth(), this.hudScale()) + this.leftInset(font);
+        int py = HudViewport.clampPosition(this.hudY(), graphics.guiHeight(), ih, this.hudScale()) + ih / 2 - BAR_H / 2;
+        int w = layout.barWidth();
         int cy = py + BAR_H / 2; // общая средняя линия иконки, полоски и островка
 
         float frac = Math.max(0f, Math.min(1f, this.fraction(client)));
@@ -139,7 +145,6 @@ public abstract class BarHudModule extends Module implements HudDraggable {
         this.lastNanos = now;
         this.shown = Float.isNaN(this.shown) ? frac : this.shown + (frac - this.shown) * Math.min(1f, dt * 10f);
 
-        int ih = islandHeight(font);
         int iy = cy - ih / 2;
 
         // Иконка слева от полоски - в таком же тёмном островке, как значение
@@ -161,14 +166,23 @@ public abstract class BarHudModule extends Module implements HudDraggable {
         }
 
         // Значение в тёмном островке (как у CPS)
-        String label = this.label(client);
-        if (label != null) {
+        if (layout.showLabel() && label != null) {
             int iw = ModFont.width(font, label) + ISLAND_PAD_X * 2;
             int ix = px + w + LABEL_GAP;
             HudStyle.island(graphics, ix, iy, iw, ih, 1f);
             HudStyle.text(graphics, font, label, ix + ISLAND_PAD_X, iy + (ih - font.lineHeight) / 2 + 1,
                     UiTheme.lerpColor(this.color.argb(), 0xFFFFFFFF, 0.6f), 1f);
         }
+    }
+
+    private int leftInset(Font font) {
+        return this.iconName() == null ? 1 : ICON_GAP + iconBox(font);
+    }
+
+    private BarHudGeometry.Plan geometry(Font font, String label) {
+        int logicalWidth = HudViewport.logical(Minecraft.getInstance().getWindow().getGuiScaledWidth(), this.hudScale());
+        int labelSpace = label == null ? 0 : LABEL_GAP + ModFont.width(font, label) + ISLAND_PAD_X * 2;
+        return BarHudGeometry.plan(logicalWidth, Math.round(this.width.get()), this.leftInset(font), labelSpace);
     }
 
     // ---- HudDraggable ----
@@ -180,7 +194,7 @@ public abstract class BarHudModule extends Module implements HudDraggable {
 
     @Override
     public int hudX() {
-        return Math.round(this.x.get()) - ICON_GAP - iconBox(Minecraft.getInstance().font);
+        return Math.round(this.x.get()) - this.leftInset(Minecraft.getInstance().font);
     }
 
     @Override
@@ -190,29 +204,32 @@ public abstract class BarHudModule extends Module implements HudDraggable {
     }
 
     @Override
+    public int hudDrawX() {
+        return HudViewport.clampPosition(this.hudX(), Minecraft.getInstance().getWindow().getGuiScaledWidth(), this.hudWidth(), this.hudScale());
+    }
+
+    @Override
+    public int hudDrawY() {
+        return HudViewport.clampPosition(this.hudY(), Minecraft.getInstance().getWindow().getGuiScaledHeight(), this.hudHeight(), this.hudScale());
+    }
+
+    @Override
     public int hudWidth() {
         Minecraft mc = Minecraft.getInstance();
-        int w = iconBox(mc.font) + ICON_GAP + Math.round(this.width.get());
-
-        if (mc.player != null) {
-            String label = this.label(mc);
-            if (label != null) {
-                w += LABEL_GAP + ModFont.width(mc.font, label) + ISLAND_PAD_X * 2;
-            }
-        }
-
-        return w;
+        return this.geometry(mc.font, mc.player == null ? null : this.label(mc)).totalWidth();
     }
 
     @Override
     public int hudHeight() {
-        return islandHeight(Minecraft.getInstance().font);
+        Minecraft mc = Minecraft.getInstance();
+        int height = islandHeight(mc.font);
+        return height <= HudViewport.logical(mc.getWindow().getGuiScaledHeight(), this.hudScale()) ? height : 0;
     }
 
     @Override
     public void setHudPosition(int newX, int newY) {
         Font font = Minecraft.getInstance().font;
-        this.x.set(newX + ICON_GAP + iconBox(font));
+        this.x.set(newX + this.leftInset(font));
         this.y.set(newY - BAR_H / 2 + islandHeight(font) / 2);
     }
 }

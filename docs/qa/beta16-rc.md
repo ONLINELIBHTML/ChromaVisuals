@@ -1,4 +1,4 @@
-# Beta.16 RC.2 integrated QA / Объединение QA
+# Beta.16 RC.3 integrated QA / Объединение QA
 
 This release-candidate branch is not the stable release. The exact base is cd131923d8caa492646c46642a42ef34cb3f5edd.
 The six QA component histories are preserved in merge parents:
@@ -40,6 +40,40 @@ thread risks in the hand shader and world-render buffer cleanup. RC.2 carries
 the production fixes and requires the
 same build gates plus a fresh actual-client smoke on its exact source snapshot.
 The synthetic/headless gates alone cannot establish this result.
+
+## RC.2 → RC.3: independent functional regressions
+
+RC.2 `4377f89d4b4b57e5f36273a4db50673466c3fd12` passed
+[build and package validation](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51825005263)
+and [the actual local client smoke](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51825043020).
+Follow-up tests intentionally exercised data and rendering transitions rather than
+only toggling modules. The [actual Assist functional run](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51826332092) passed 16 stages, including
+real local packets and delayed heartbeats, dimension transfer, long item names,
+HUD viewport, and death/rejoin. It also observed two stale panel handles after
+disconnect, prompting the additional session cleanup.
+
+Five focused production fixes are merged in RC.3. Their source parents are:
+
+- Assist HUD: `c2a8666e300acded42ab142bdff04d801f0ed8df`
+- Calculator: `e6054566f912dcd6c1619a64a20f6adc8a0be914`
+- Status HUD bars: `02790254520320d8dc875aa8fe6920cc8d7ae17b`
+- Sodium compatibility: `718ca623a5d5e460e893b7373b4b23048f4274c6`
+- Studio localization: `72e2832da5e61ec883bc57895c1134c792967bc3`
+
+Independent test-only descendants
+exercise the final production snapshot and are not packaged in the runtime JAR.
+
+| Area | Functional defect fixed |
+|---|---|
+| Assist HUD | Release stale data and owned world/player/session references on disconnect, ignoring late prior-connection events |
+| Calculator | Exponentiation precedence including signed powers |
+| Status HUD bars | Keep the drawn rectangle and editor hit bounds within the viewport without changing saved coordinates |
+| Sodium compatibility | Ignore late world callbacks for an already retired renderer session |
+| Studio localization | Keep expanded RU/EN strings within narrow control bounds |
+
+Actual test runs are valid only for their exact code snapshot. Remaining cases
+requiring a real second multiplayer client, arbitrary hardware, OS integrations,
+or public-server rules cannot be inferred from these local runs.
 
 ## Residual risks / Остаточные риски
 

@@ -128,6 +128,10 @@ public final class WorldDraw {
         lifecycleRegistered = true;
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, mc) -> mc.execute(() -> releaseDisconnected(handler)));
+        // Sodium can stop issuing world callbacks immediately when the level is
+        // unloaded. Retire on a normal client tick as well, even at the title screen.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                client -> observeSession(client));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
                 client -> {
                     RenderSystem.assertOnRenderThread();
@@ -137,6 +141,7 @@ public final class WorldDraw {
     }
 
     private static MultiBufferSource.BufferSource source() {
+        if (!SESSION.active()) throw new IllegalStateException("No live world draw session");
         if (ownedSource == null) {
             allocator = new ByteBufferBuilder(64 * 1024, 32L * 1024 * 1024);
             ownedSource = MultiBufferSource.immediate(allocator);
@@ -160,9 +165,13 @@ public final class WorldDraw {
         }
     }
 
-    private static void observeSession(Minecraft mc) {
+    private static boolean observeSession(Minecraft mc) {
         RenderSystem.assertOnRenderThread();
-        if (SESSION.observe(mc.getConnection(), mc.level)) resetSession();
+        // A renderer may present a final old-world callback after the network
+        // disconnect. Reject it rather than reopening its retired allocator.
+        boolean retire = SESSION.observeConnected(mc.getConnection(), mc.player == null ? null : mc.level);
+        if (retire || (!SESSION.active() && allocator != null)) resetSession();
+        return SESSION.active();
     }
 
     private static void releaseDisconnected(Object handler) {
@@ -188,8 +197,7 @@ public final class WorldDraw {
             skyRegistered = true;
             LevelRenderEvents.START_MAIN.register(context -> {
                 Minecraft mc = Minecraft.getInstance();
-                observeSession(mc);
-                if (mc.level == null || mc.player == null) {
+                if (!observeSession(mc)) {
                     return;
                 }
                 PoseStack stack = new PoseStack();
@@ -216,8 +224,7 @@ public final class WorldDraw {
 
     private static void onRender(LevelRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
-        observeSession(mc);
-        if (mc.level == null || mc.player == null || LAYERS.isEmpty()) {
+        if (!observeSession(mc) || LAYERS.isEmpty()) {
             return;
         }
 

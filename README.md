@@ -1,20 +1,20 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.16-rc.2** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.16-rc.3** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**Beta.16 RC.2** — кандидат на выпуск после объединения исправлений QA; не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
+**Beta.16 RC.3** — кандидат на выпуск после объединения исправлений QA; не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
 не нужны подписка, лицензионный ключ или отдельная учётная запись ChromaVisuals.
 
 ## Быстрый старт / Quick start
 
 **RU**
 1. Запустите Minecraft Java Edition 26.1.2 с Fabric Loader 0.19.5+ и Java 25.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.16-rc.2.jar` (не `-sources.jar`) в папку `mods`
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.16-rc.3.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
 3. Войдите в одиночный мир и нажмите **J**. На слабом ПК выберите Performance → Optimization → Laptop 4 GB;
    если этого мало, попробуйте Potato. Откройте Studio, выберите Drift, Aurora или Nova, сравните A/B и примените B.
@@ -22,7 +22,7 @@
 **EN**
 This is a free release candidate, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
 1. Use Minecraft Java Edition 26.1.2, Fabric Loader 0.19.5+ and Java 25.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.16-rc.2.jar` (not the sources JAR) to your instance's
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.16-rc.3.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
 3. Enter a single-player world and press **J**. Try Performance → Optimization → Laptop 4 GB (or Potato)
    on low-end systems, then open Studio, choose Drift, Aurora or Nova, compare A/B and Apply B.
@@ -89,7 +89,19 @@ Aurora добавляет переливы вокруг персонажа и д
 В карточках модулей показываются три основные настройки. Нажмите «Все настройки» для полного списка.
 Поиск всегда открывает подробный вид. Для обычных частиц отключите Glow Effects.
 
-## Beta.16 RC.2: проверка работоспособности / QA
+## Beta.16 RC.3: проверка работоспособности / QA
+
+Дополнительные функциональные запуски после RC.2 выявили ещё пять узких проблем.
+В RC.3 исправлены хранение состояния информационных панелей после отключения,
+приоритет математических операций калькулятора, положение HUD-полос на краях экрана,
+очистка рендера при позднем вызове Sodium, а также вмещение локализованных подписей 
+в Studio на узком экране. Настройки игрока, оформление и доступность мода бесплатно сохранены.
+
+Further functional testing after RC.2 found five focused issues. RC.3 fixes
+Assist HUD session retirement, calculator power precedence, viewport bounds for
+status bars, late Sodium world-render callbacks, and compact localized Studio labels.
+It remains a free release candidate; the exact build and live validation evidence
+is recorded separately.
 
 В первом запуске настоящего клиента RC.1 обнаружился сбой при выходе из мира:
 ресурсы WorldFx освобождались вне потока отрисовки. RC.2 исправляет этот жизненный

@@ -111,7 +111,8 @@ public final class RenderCoreChecks {
         call(RENDER+"WorldDraw","discardSource","com/mojang/blaze3d/vertex/ByteBufferBuilder.close()");
         call(RENDER+"WorldDraw","discardSource","com/mojang/blaze3d/systems/RenderSystem.assertOnRenderThread()");
         call(RENDER+"WorldDraw","releaseDisconnected",RENDER+"RenderSessionOwner.disconnect(");
-        call(RENDER+"WorldDraw","observeSession",RENDER+"RenderSessionOwner.observe(");
+        call(RENDER+"WorldDraw","observeSession",RENDER+"RenderSessionOwner.observeConnected(");
+        call(RENDER+"WorldDraw","source",RENDER+"RenderSessionOwner.active(");
         String handShader="net/developer/chromavisuals/module/visuals/HandShaderModule";
         call(handShader,"restore","com/mojang/blaze3d/systems/RenderSystem.assertOnRenderThread()");
         call(handShader,"releaseDisconnected",RENDER+"RenderSessionOwner.disconnect(");
@@ -166,6 +167,27 @@ public final class RenderCoreChecks {
         assert !session.disconnect(connectionA);
         session.clear();
         assert !session.observe(null,null);
+
+        // Sodium can render the disconnected world one last time, then cease rendering.
+        // A stale callback may not recreate the disposed allocator; a real new owner may.
+        RenderSessionOwner strict=new RenderSessionOwner();
+        assert !strict.observeConnected(null,worldA) && !strict.active();
+        assert !strict.observeConnected(connectionA,null) && !strict.active();
+        assert !strict.observeConnected(connectionA,worldA) && strict.active();
+        assert strict.disconnect(connectionA) && !strict.active();
+        assert !strict.observeConnected(connectionA,worldA) && !strict.active();
+        assert !strict.observeConnected(connectionB,worldB) && strict.active();
+        assert !strict.disconnect(connectionA) && strict.active();
+        assert strict.observeConnected(connectionB,dimensionB) && strict.active();
+        assert strict.observeConnected(null,dimensionB) && !strict.active(); // no connection: no ownership
+        assert !strict.disconnect(connectionB); // can arrive after the title-screen tick
+        assert !strict.observeConnected(connectionB,dimensionB) && !strict.active();
+        assert !strict.disconnect(connectionA); // delayed old event does not forget B
+        assert !strict.observeConnected(connectionB,dimensionB) && !strict.active();
+        Object connectionC=new Object();
+        assert !strict.observeConnected(connectionC,worldA) && strict.active();
+        assert strict.observeConnected(connectionC,null) && !strict.active(); // no player/level
+        strict.clear();
 
         int[] attempts={0},reports={0};
         boolean[] broken={true};

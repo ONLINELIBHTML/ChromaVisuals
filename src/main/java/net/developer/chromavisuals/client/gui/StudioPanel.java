@@ -1,6 +1,8 @@
 package net.developer.chromavisuals.client.gui;
 
 import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.Translations;
+import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.Module;
@@ -282,8 +284,23 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
 
     public void box(int a,int b,int w,int h,int r,int c) { UiTheme.rrect(g,x+a,y+b,w,h,r,c); }
     public void line(float a,float b,float u,float v,float weight,int c) { UiTheme.line(g,x+a,y+b,x+u,y+v,weight,c); }
+    /** Studio labels need the same localized text and bold font for fitting as for drawing. */
+    static String fitBold(Font font, String label, int width) {
+        String localized = Translations.uiDraw(label);
+        if (width <= 0 || localized.isEmpty()) return "";
+        if (ModFont.widthBold(font, localized) <= width) return localized;
+        String ellipsis = "…";
+        if (ModFont.widthBold(font, ellipsis) > width) return "";
+        for (int end = localized.length(); end > 0;) {
+            end = localized.offsetByCodePoints(end, -1);
+            String fitted = localized.substring(0, end) + ellipsis;
+            if (ModFont.widthBold(font, fitted) <= width) return fitted;
+        }
+        return ellipsis;
+    }
+
     public void text(String s,int a,int b,int width,int color,boolean bold) {
-        if (bold) UiTheme.textBold(g,font,UiTheme.fit(font,s,width),x+a,y+b,color);
+        if (bold) UiTheme.textBold(g,font,fitBold(font,s,width),x+a,y+b,color);
         else UiTheme.textFit(g,font,s,x+a,y+b,width,color);
     }
 }

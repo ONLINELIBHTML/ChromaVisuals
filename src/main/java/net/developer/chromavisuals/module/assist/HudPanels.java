@@ -36,14 +36,39 @@ public final class HudPanels {
 
     private static final Map<String, Panel> PANELS = new LinkedHashMap<>();
     private static int standaloneCounter;
-    private static Object world, player;
+    private static Object connection, world, player;
     private static final Logger LOG=LoggerFactory.getLogger("ChromaVisuals/HudPanels");
     private static final Set<AssistModule> failed=Collections.newSetFromMap(new IdentityHashMap<>());
     private static final Set<String> drawFailed=new java.util.HashSet<>();
     private static final List<String> scratch=new ArrayList<>();
     private static final List<String> translated=new ArrayList<>();
 
+    static {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, client) -> client.execute(() -> releaseDisconnected(handler)));
+        // The title screen never invokes the world HUD. Also handle unloaded worlds even
+        // when a disconnect callback was delayed or the HUD was hidden on the last frame.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if ((connection != null || world != null || player != null)
+                    && (client.getConnection() == null || client.level == null || client.player == null)) {
+                releaseSession();
+            }
+        });
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
+                client -> releaseSession());
+    }
+
     private HudPanels() {
+    }
+
+    // Runs on the client thread. A late IO event must not retire a newer world's rows.
+    private static void releaseDisconnected(Object handler) {
+        if (handler != null && connection == handler) releaseSession();
+    }
+
+    private static void releaseSession() {
+        clearSession();
+        connection = world = player = null;
     }
 
     public static final class Panel implements HudDraggable {
@@ -222,6 +247,7 @@ public final class HudPanels {
 
     private static void clearSession() {
         failed.clear();drawFailed.clear();
+        scratch.clear();translated.clear();
         for(Panel panel:PANELS.values()) {
             panel.active=false; panel.visibleRows=0;
             panel.lines.clear();panel.colors.clear();panel.owners.clear();
@@ -232,11 +258,15 @@ public final class HudPanels {
 
     public static void render(GuiGraphicsExtractor graphics) {
         Minecraft client=Minecraft.getInstance();
-        if(world!=client.level||player!=client.player) {
-            clearSession();
-            world=client.level;player=client.player;
+        if(client.getConnection()==null||client.level==null||client.player==null) {
+            releaseSession();
+            return;
         }
-        if(client.level==null||client.player==null||client.options.hideGui||!ModConfig.hudEnabled) {
+        if(connection!=client.getConnection()||world!=client.level||player!=client.player) {
+            releaseSession();
+            connection=client.getConnection();world=client.level;player=client.player;
+        }
+        if(client.options.hideGui||!ModConfig.hudEnabled) {
             clearSession();
             return;
         }

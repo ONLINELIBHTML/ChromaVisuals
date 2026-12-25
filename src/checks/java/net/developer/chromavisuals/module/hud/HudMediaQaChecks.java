@@ -42,5 +42,6 @@ public final class HudMediaQaChecks {
         near(PlaybackMath.followPeak(.4f,0),.24,"silence decay");
         near(PlaybackMath.followPeak(Float.NaN,-1),0,"invalid peak and history");
         System.out.println("HudMediaQaChecks: "+checks+" checks passed");
+        BarHudGeometryChecks.main(args);
     }
 }
