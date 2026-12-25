@@ -1,5 +1,7 @@
 package net.developer.chromavisuals.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.developer.chromavisuals.module.visuals.OverlayTweaksModule;
 import net.minecraft.client.Minecraft;
@@ -8,48 +10,40 @@ import net.minecraft.client.renderer.ScreenEffectRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ScreenEffectRenderer.class)
 public abstract class ScreenEffectMixin {
 
-    @Inject(method = "renderFire", at = @At("HEAD"), cancellable = true)
-    private static void chromavisuals$fireHead(PoseStack poseStack, MultiBufferSource bufferSource, TextureAtlasSprite sprite, CallbackInfo ci) {
-        if (OverlayTweaksModule.hideFire()) {
-            ci.cancel();
-            return;
-        }
-        poseStack.pushPose();
-        poseStack.translate(0f, -OverlayTweaksModule.fireOffset(), 0f);
-    }
-
-    @Inject(method = "renderFire", at = @At("TAIL"))
-    private static void chromavisuals$fireTail(PoseStack poseStack, MultiBufferSource bufferSource, TextureAtlasSprite sprite, CallbackInfo ci) {
-        poseStack.popPose();
-    }
-
-    @Inject(method = "renderWater", at = @At("HEAD"), cancellable = true)
-    private static void chromavisuals$water(Minecraft minecraft, PoseStack poseStack, MultiBufferSource bufferSource, CallbackInfo ci) {
-        if (OverlayTweaksModule.hideWater()) {
-            ci.cancel();
+    @WrapMethod(method = "renderFire")
+    private static void chromavisuals$fire(PoseStack pose, MultiBufferSource buffers, TextureAtlasSprite sprite, Operation<Void> original) {
+        if (OverlayTweaksModule.hideFire()) return;
+        float offset=OverlayTweaksModule.fireOffset();
+        if (offset==0f) { original.call(pose,buffers,sprite); return; }
+        pose.pushPose();
+        try {
+            pose.translate(0f,-offset,0f);
+            original.call(pose,buffers,sprite);
+        } finally {
+            pose.popPose();
         }
     }
 
-    @Inject(method = "renderItemActivationAnimation", at = @At("HEAD"), cancellable = true)
-    private void chromavisuals$totemHead(PoseStack poseStack, float partialTicks, SubmitNodeCollector collector, CallbackInfo ci) {
-        float s = OverlayTweaksModule.totemScale();
-        if (s <= 0.01f) {
-            ci.cancel();
-            return;
-        }
-        poseStack.pushPose();
-        poseStack.scale(s, s, 1f);
+    @WrapMethod(method = "renderWater")
+    private static void chromavisuals$water(Minecraft minecraft, PoseStack pose, MultiBufferSource buffers, Operation<Void> original) {
+        if (!OverlayTweaksModule.hideWater()) original.call(minecraft,pose,buffers);
     }
 
-    @Inject(method = "renderItemActivationAnimation", at = @At("TAIL"))
-    private void chromavisuals$totemTail(PoseStack poseStack, float partialTicks, SubmitNodeCollector collector, CallbackInfo ci) {
-        poseStack.popPose();
+    @WrapMethod(method = "renderItemActivationAnimation")
+    private void chromavisuals$totem(PoseStack pose, float partialTicks, SubmitNodeCollector collector, Operation<Void> original) {
+        float scale=OverlayTweaksModule.totemScale();
+        if (scale<=0.01f) return;
+        if (scale==1f) { original.call(pose,partialTicks,collector); return; }
+        pose.pushPose();
+        try {
+            pose.scale(scale,scale,1f);
+            original.call(pose,partialTicks,collector);
+        } finally {
+            pose.popPose();
+        }
     }
 }

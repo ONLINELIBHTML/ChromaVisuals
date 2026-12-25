@@ -51,7 +51,7 @@ sourceSets {
 
 ['effects.ProfileChecks', 'visuals.PaletteChecks', 'visuals.StudioChecks', 'effects.ParticleChecks',
  'visuals.RuneHaloChecks', 'effects.TrailChecks', 'hud.HudClarityChecks',
- 'effects.NumberSettingChecks'].each { suite ->
+ 'effects.NumberSettingChecks', 'assist.AssistChecks', 'visuals.InventoryPhotoChecks', 'hud.HudMediaQaChecks'].each { suite ->
     def verify = tasks.register(suite.tokenize('.').last(), JavaExec) {
         dependsOn checksClasses
         classpath = sourceSets.checks.runtimeClasspath
@@ -71,3 +71,12 @@ def layerGuardChecks = tasks.register('layerGuardChecks', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 check.dependsOn layerGuardChecks
+
+def configGuiChecks = tasks.register('configGuiChecks', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'net.developer.chromavisuals.client.gui.ConfigGuiChecks'
+    enableAssertions = true
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+check.dependsOn configGuiChecks

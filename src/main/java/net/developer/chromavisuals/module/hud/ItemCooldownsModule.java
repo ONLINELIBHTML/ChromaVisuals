@@ -49,7 +49,8 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
      */
     private final java.util.Map<Identifier, ItemStack> remembered = new java.util.LinkedHashMap<>();
     /** Когда группа ушла на перезарядку (для подсчёта секунд). */
-    private final java.util.Map<Identifier, Long> started = new java.util.HashMap<>();
+    private final java.util.Map<Identifier,CooldownClock> clocks=new java.util.HashMap<>();
+    private Object owner,world;
 
     private int shown = 1;
 
@@ -62,7 +63,7 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
     @Override
     protected void onDisable() {
         this.remembered.clear();
-        this.started.clear();
+        clocks.clear();owner=world=null;shown=1;
     }
 
     private static boolean tracked(ItemStack s) {
@@ -81,9 +82,10 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
-        if (p == null || mc.options.hideGui || !ModConfig.hudEnabled) {
-            return;
+        if(owner!=p||world!=mc.level) {
+            onDisable();owner=p;world=mc.level;
         }
+        if(p==null||world==null||mc.options.hideGui||!ModConfig.hudEnabled)return;
         float partial = deltaTracker.getGameTimeDeltaPartialTick(false);
         var cooldowns = p.getCooldowns();
         Set<Identifier> inInventory = new HashSet<>();
@@ -94,19 +96,22 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
             }
             Identifier group = cooldowns.getCooldownGroup(s);
             inInventory.add(group);
-            this.remembered.put(group, s.copyWithCount(1));
+            ItemStack prior=remembered.get(group);
+            if(prior==null || prior.getItem()!=s.getItem()) remembered.put(group,s.copyWithCount(1));
         }
 
         List<ItemStack> items = new ArrayList<>();
         List<Identifier> ids = new ArrayList<>();
-        long now = System.currentTimeMillis();
+        double tick=(double)p.tickCount+partial;
+        java.util.Map<Identifier,Double> estimates=new java.util.HashMap<>();
         for (var it = this.remembered.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
             boolean cooling = cooldowns.isOnCooldown(e.getValue());
             if (cooling) {
-                this.started.putIfAbsent(e.getKey(), now);
+                float f=cooldowns.getCooldownPercent(e.getValue(),partial);
+                estimates.put(e.getKey(),clocks.computeIfAbsent(e.getKey(),ignored->new CooldownClock()).sample(tick,f));
             } else {
-                this.started.remove(e.getKey());
+                clocks.remove(e.getKey());
             }
             boolean show = cooling || this.showReady.get() && inInventory.contains(e.getKey());
             if (!cooling && !inInventory.contains(e.getKey())) {
@@ -119,15 +124,15 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
             }
         }
 
-        this.shown = Math.max(1, items.size());
-        if (items.isEmpty()) {
-            return;
-        }
+        int rows=HudViewport.rows(g.guiHeight(),hudScale(),4,20,items.size());
+        shown=Math.max(1,rows);
+        if(rows==0)return;
         int px = this.hudX();
         int py = this.hudY();
         int w = this.hudWidth();
-        HudStyle.panel(g, px, py, w, items.size() * 20 + 4, 1f);
-        for (int i = 0; i < items.size(); i++) {
+        if(HudViewport.logical(g.guiWidth(),hudScale())<w)return;
+        HudStyle.panel(g,px,py,w,rows*20+4,1f);
+        for(int i=0;i<rows;i++) {
             ItemStack s = items.get(i);
             int ry = py + 2 + i * 20;
             g.item(s, px + 3, ry + 1);
@@ -141,7 +146,7 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
                 }
                 continue;
             }
-            float left = cooldowns.getCooldownPercent(s, partial);
+            float left=CooldownClock.unit(cooldowns.getCooldownPercent(s,partial));
             UiTheme.fill(g, barX, ry + 8, barX + barW, ry + 11, 0x60FFFFFF);
             int end = barX + Math.round(barW*left);
             if (end > barX) {
@@ -149,16 +154,11 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
                 UiTheme.rrect(g,end-2,ry+7,4,5,2,0xDFFFFFFF);
             }
             if (this.seconds.get()) {
-                long t0 = this.started.getOrDefault(ids.get(i), now);
-                float elapsed = (now - t0) / 1000f;
-                String text;
-                if (elapsed > 0.15f && left < 0.999f) {
-                    float remain = elapsed * left / Math.max(0.001f, 1f - left);
-                    text = String.format(java.util.Locale.ROOT, "%.1fs", remain);
-                } else {
-                    text = "...";
-                }
-                net.developer.chromavisuals.client.ModFont.draw(g, mc.font, text, barX + barW + 3, ry + 5, this.textColor.argb(), true);
+                double remain=estimates.getOrDefault(ids.get(i),-1d);
+                String text=remain>=0?String.format(java.util.Locale.ROOT,"%.1fs",remain):"...";
+                net.developer.chromavisuals.client.ModFont.draw(g,mc.font,
+                        net.developer.chromavisuals.client.ModFont.head(mc.font,text,21),
+                        barX+barW+3,ry+5,textColor.argb(),true);
             }
         }
     }
@@ -171,14 +171,14 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
     @Override
     public int hudX() {
         int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        return Math.max(0, Math.min(Math.round(this.x.get()), sw - this.hudWidth()));
+        return HudViewport.clampPosition(Math.round(x.get()),sw,hudWidth(),hudScale());
     }
 
     @Override
     public int hudY() {
         // на маленьком экране сохранённая позиция могла оказаться за нижним краем
         int sh = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        return Math.max(0, Math.min(Math.round(this.y.get()), sh - this.hudHeight()));
+        return HudViewport.clampPosition(Math.round(y.get()),sh,hudHeight(),hudScale());
     }
 
     @Override

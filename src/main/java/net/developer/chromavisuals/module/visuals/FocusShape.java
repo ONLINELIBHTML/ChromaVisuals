@@ -31,7 +31,12 @@ final class FocusShape {
 
     /** Return null for unusually fragmented shapes so the caller keeps vanilla drawing. */
     static FocusShape create(List<AABB> boxes) {
-        if (boxes.isEmpty() || boxes.size()>MAX_PARTS) return null;
+        if (boxes==null || boxes.isEmpty() || boxes.size()>MAX_PARTS) return null;
+        for (AABB b : boxes) {
+            if (b==null || !Double.isFinite(b.minX) || !Double.isFinite(b.minY) || !Double.isFinite(b.minZ)
+                    || !Double.isFinite(b.maxX) || !Double.isFinite(b.maxY) || !Double.isFinite(b.maxZ)
+                    || b.maxX-b.minX<=EPS || b.maxY-b.minY<=EPS || b.maxZ-b.minZ<=EPS) return null;
+        }
         List<Face> faces=new ArrayList<>();
         for (AABB box:boxes) {
             for(int axis=0;axis<3;axis++) for(int sign=-1;sign<=1;sign+=2) {

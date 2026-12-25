@@ -63,6 +63,7 @@ public final class InfoPack2Modules {
     /** Нагрузка на процессор: игра и весь компьютер. */
     public static final class CpuUsageModule extends AssistModule {
         private long lastSample;
+        private boolean sampled;
         private String cached;
 
         public CpuUsageModule() {
@@ -71,14 +72,15 @@ public final class InfoPack2Modules {
 
         @Override
         public String line() {
-            long now = System.currentTimeMillis();
-            if (now - this.lastSample > 1000 || this.cached == null) {
+            long now = System.nanoTime();
+            if (!this.sampled || now - this.lastSample >= 1_000_000_000L) {
+                this.sampled = true;
                 this.lastSample = now;
                 OperatingSystemMXBean os = ManagementFactory.getOperatingSystemMXBean();
                 if (os instanceof com.sun.management.OperatingSystemMXBean bean) {
                     double game = bean.getProcessCpuLoad();
                     double all = bean.getCpuLoad();
-                    this.cached = game < 0 ? null : String.format(Locale.ROOT, "CPU: %d%% (PC %d%%)", Math.round(game * 100), Math.round(Math.max(0, all) * 100));
+                    this.cached = AssistReadings.cpuReading(game, all);
                 }
             }
             return this.cached;
@@ -119,6 +121,8 @@ public final class InfoPack2Modules {
     /** Сколько блоков вы прошли, проплыли и пролетели. */
     public static final class OdometerModule extends AssistModule {
         private Vec3 last;
+        private java.lang.ref.WeakReference<LocalPlayer> previousPlayer = new java.lang.ref.WeakReference<>(null);
+        private String previousDimension;
         private double walked;
         private double flown;
         private double swum;
@@ -141,6 +145,12 @@ public final class InfoPack2Modules {
             if (p == null) {
                 this.last = null;
                 return;
+            }
+            String dimension = p.level().dimension().identifier().toString();
+            if (this.previousPlayer.get() != p || !dimension.equals(this.previousDimension)) {
+                this.last = null;
+                this.previousPlayer = new java.lang.ref.WeakReference<>(p);
+                this.previousDimension = dimension;
             }
             Vec3 pos = p.position();
             if (this.last != null) {
@@ -248,7 +258,7 @@ public final class InfoPack2Modules {
     /** Куда будет повёрнут блок, который вы ставите. */
     public static final class PlacementFacingModule extends AssistModule {
         public PlacementFacingModule() {
-            super("Placement Facing", "Which way a placed block will face", Category.BUILD, false);
+            super("Placement Facing", "Clicked block face and your facing direction", Category.BUILD, false);
         }
 
         @Override
@@ -260,8 +270,8 @@ public final class InfoPack2Modules {
                 return null;
             }
             String side = hit.getDirection().getName();
-            String facing = p.getDirection().getOpposite().getName();
-            return "Place on " + side + ", faces " + facing;
+            String facing = p.getDirection().getName();
+            return "Place on " + side + ", looking " + facing;
         }
     }
 }

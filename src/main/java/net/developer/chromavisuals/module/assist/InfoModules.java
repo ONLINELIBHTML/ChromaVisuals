@@ -67,7 +67,7 @@ public final class InfoModules {
             Runtime rt = Runtime.getRuntime();
             long used = (rt.totalMemory() - rt.freeMemory()) >> 20;
             long max = rt.maxMemory() >> 20;
-            return "Memory: " + used + "/" + max + " MB";
+            return "Memory: " + used + "/" + max + " MiB";
         }
     }
 
@@ -178,7 +178,7 @@ public final class InfoModules {
             if (stack.isDamageableItem()) {
                 int max = stack.getMaxDamage();
                 int left = max - stack.getDamageValue();
-                text += String.format(Locale.ROOT, " | durability %d/%d (%d%%)", left, max, max > 0 ? left * 100 / max : 0);
+                text += String.format(Locale.ROOT, " | durability %d/%d (%d%%)", left, max, AssistReadings.durabilityPercent(left, max));
             }
 
             return text;

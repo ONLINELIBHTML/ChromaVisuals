@@ -97,6 +97,9 @@ final class LocalProfiles {
 
     /** Ignore unknown fields for forward/backward compatibility, but reject bad types of known ones. */
     private static void validate(Map<String, Object> data) {
+        if (data.containsKey("modConfig") && !(data.get("modConfig") instanceof Map<?, ?>)
+                || data.containsKey("modules") && !(data.get("modules") instanceof Map<?, ?>))
+            throw new IllegalArgumentException("Invalid profile structure");
         Map<?, ?> g = map(data.get("modConfig"));
         for (var e : globals().entrySet()) {
             Object v = g.get(e.getKey());
@@ -108,15 +111,44 @@ final class LocalProfiles {
         }
         Map<?, ?> modules = map(data.get("modules"));
         for (Module module : ModuleManager.all()) {
-            Map<?, ?> e = map(modules.get(module.name()));
+            Object rawModule = modules.get(module.name());
+            if (rawModule != null && !(rawModule instanceof Map<?, ?>))
+                throw new IllegalArgumentException("Invalid module entry");
+            Map<?, ?> e = map(rawModule);
             Object on = e.get("enabled");
             if (on != null && !(on instanceof Boolean)) throw new IllegalArgumentException("Invalid module state");
             for (Setting setting : module.settings()) {
                 Object raw = e.get(setting.name());
-                if (raw != null && !(raw instanceof String)) throw new IllegalArgumentException("Invalid module setting");
+                if (raw != null && (!(raw instanceof String text) || !validSerialized(setting, text)))
+                    throw new IllegalArgumentException("Invalid module setting: " + setting.name());
             }
             Object key = e.get("__key");
-            if (key != null && !(key instanceof String)) throw new IllegalArgumentException("Invalid module key");
+            if (key != null && (!(key instanceof String text) || !validSerialized(module.keybind(), text)))
+                throw new IllegalArgumentException("Invalid module key");
+        }
+    }
+
+    /** Import preview must not silently claim to apply malformed serialized values. */
+    static boolean validSerialized(Setting setting, String raw) {
+        try {
+            if (setting instanceof net.developer.chromavisuals.api.module.BooleanSetting)
+                return "true".equalsIgnoreCase(raw) || "false".equalsIgnoreCase(raw);
+            if (setting instanceof KeybindSetting) return KeybindSetting.isSupported(Integer.parseInt(raw));
+            if (setting instanceof net.developer.chromavisuals.api.module.NumberSetting)
+                return Float.isFinite(Float.parseFloat(raw));
+            if (setting instanceof net.developer.chromavisuals.api.module.ProfileChoiceSetting) return true; // named, not numeric
+            if (setting instanceof net.developer.chromavisuals.api.module.ModeSetting mode) {
+                int index = Integer.parseInt(raw);
+                return index >= 0 && index < mode.modes().length;
+            }
+            if (setting instanceof net.developer.chromavisuals.api.module.ColorSetting) {
+                String[] channels = raw.split(",", -1);
+                if (channels.length != 4 && (channels.length != 5 || !"c".equals(channels[4].trim()))) return false;
+                for (int i=0; i<4; i++) Integer.parseInt(channels[i].trim());
+            }
+            return true;
+        } catch (RuntimeException invalid) {
+            return false;
         }
     }
 
@@ -213,6 +245,7 @@ final class LocalProfiles {
         }
         try {
             apply(data, keepKeys);
+            StudioPanel.invalidateHistory();
             ChromaVisualsClient.saveAll();
             return new ApplyResult(before, null);
         } catch (RuntimeException failure) {

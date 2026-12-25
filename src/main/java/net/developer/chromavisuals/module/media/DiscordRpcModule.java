@@ -67,7 +67,7 @@ public class DiscordRpcModule extends Module {
 
     private volatile String pending;
     private volatile boolean running;
-    private Thread worker;
+    private volatile Thread worker;
     private long sessionStart;
     private String sessionKey = "";
     private int ticks;
@@ -96,10 +96,9 @@ public class DiscordRpcModule extends Module {
 
     @Override
     protected void onDisable() {
-        this.running = false;
-        if (this.worker != null) {
-            this.worker.interrupt();
-        }
+        this.running=false;
+        Thread t=worker;worker=null;
+        if(t!=null)t.interrupt();
         this.setMedia(false);
     }
 
@@ -266,13 +265,14 @@ public class DiscordRpcModule extends Module {
         long lastSend = 0;
         String lastError = null;
 
-        while (this.running) {
+        while(running&&worker==Thread.currentThread()){
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException e) {
                 break;
             }
-            String id = this.effectiveId();
+            if(!running||worker!=Thread.currentThread())break;
+            String id=this.effectiveId();
             if (!id.matches("\\d{15,22}")) {
                 if (ipc != null) {
                     ipc.close();
@@ -290,7 +290,8 @@ public class DiscordRpcModule extends Module {
                     continue;
                 }
                 try {
-                    ipc = DiscordIpc.connect(id);
+                    ipc=DiscordIpc.connect(id);
+                    if(!running||worker!=Thread.currentThread())break;
                     usedId = id;
                     sent = null;
                     lastError = null;
@@ -328,7 +329,7 @@ public class DiscordRpcModule extends Module {
 
         if (ipc != null) {
             try {
-                ipc.setActivity(null);
+                if(worker==null||worker==Thread.currentThread())ipc.setActivity(null);
             } catch (Exception ignored) {
                 // Discord уже закрыт
             }

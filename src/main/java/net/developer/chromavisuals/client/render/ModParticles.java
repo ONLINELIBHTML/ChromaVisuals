@@ -24,12 +24,14 @@ public final class ModParticles {
 
     public static void spawn(ParticleOptions options, double x, double y, double z, double xd, double yd, double zd) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.particleEngine == null) {
+        if (mc.level == null || mc.particleEngine == null || options==null || !Double.isFinite(x+y+z+xd+yd+zd)) {
             return;
         }
         if (!net.developer.chromavisuals.module.effects.OptimizationModule.allowModParticle()) return;
-        if (GlowFx.convert(options, x, y, z, xd, yd, zd)) {
-            return;
+        try {
+            if (GlowFx.convert(options, x, y, z, xd, yd, zd)) return;
+        } catch (RuntimeException ignored) {
+            // A custom particle unsupported by the glow conversion keeps its vanilla rendering.
         }
         depth++;
         try {

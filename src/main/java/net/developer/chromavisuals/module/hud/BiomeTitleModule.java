@@ -25,6 +25,7 @@ public class BiomeTitleModule extends Module {
     private long shownAt;
     private int stableTicks;
     private String candidate;
+    private Object world, owner;
 
     public BiomeTitleModule() {
         super("Biome Title", "Biome name when you enter it", Category.HUD, false);
@@ -32,20 +33,21 @@ public class BiomeTitleModule extends Module {
 
     @Override
     protected void onEnable() {
-        this.current = null;
+        clear();
     }
+
+    @Override
+    protected void onDisable(){clear();}
+    private void clear(){current=shown=candidate=null;stableTicks=0;world=owner=null;shownAt=0;}
 
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) {
-            return;
-        }
+        if(mc.level==null||mc.player==null){clear();return;}
+        if(world!=mc.level||owner!=mc.player){clear();world=mc.level;owner=mc.player;}
         ResourceKey<Biome> key = mc.level.getBiome(mc.player.blockPosition()).unwrapKey().orElse(null);
         String name = key == null ? null : pretty(key.identifier().getPath());
-        if (name == null) {
-            return;
-        }
+        if(name==null){candidate=null;stableTicks=0;return;}
         if (this.current == null) {
             this.current = name; // при входе в мир не показываем
             return;
@@ -56,13 +58,14 @@ public class BiomeTitleModule extends Module {
                 if (++this.stableTicks >= 20) {
                     this.current = name;
                     this.shown = name;
-                    this.shownAt = System.currentTimeMillis();
+                    this.shownAt = System.nanoTime();
+                    candidate=null;stableTicks=0;
                 }
             } else {
                 this.candidate = name;
-                this.stableTicks = 0;
+                this.stableTicks = 1;
             }
-        }
+        } else {candidate=null;stableTicks=0;}
     }
 
     private static String pretty(String path) {
@@ -78,10 +81,10 @@ public class BiomeTitleModule extends Module {
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (this.shown == null || mc.options.hideGui || !ModConfig.hudEnabled) {
+        if (this.shown == null || world!=mc.level || owner!=mc.player || mc.options.hideGui || !ModConfig.hudEnabled) {
             return;
         }
-        float t = (System.currentTimeMillis() - this.shownAt) / (this.duration.get() * 1000f);
+        float t = (System.nanoTime() - this.shownAt) / (this.duration.get() * 1e9f);
         if (t >= 1f) {
             this.shown = null;
             return;
@@ -89,12 +92,12 @@ public class BiomeTitleModule extends Module {
         float alpha = t < 0.15f ? t / 0.15f : t > 0.7f ? (1f - t) / 0.3f : 1f;
         int cx = mc.getWindow().getGuiScaledWidth() / 2;
         int cy = mc.getWindow().getGuiScaledHeight() / 4;
-        float s = this.size.get();
+        int w = ModFont.widthBold(mc.font,this.shown);
+        float s=Math.min(this.size.get(),Math.max(1,g.guiWidth()-12)/(float)Math.max(1,w));
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(cx, cy);
         pose.scale(s, s);
-        int w = ModFont.widthBold(mc.font, this.shown);
         ModFont.drawBold(g, mc.font, this.shown, -w / 2 + 1, 1, UiTheme.withAlpha(0xFF000000, alpha * 0.6f), false);
         ModFont.drawBold(g, mc.font, this.shown, -w / 2, 0, UiTheme.withAlpha(0xFFF4F5FA, alpha), false);
         int lw = Math.round(w * 0.6f * Math.min(1f, t / 0.2f));

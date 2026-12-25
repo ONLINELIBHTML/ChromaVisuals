@@ -7,6 +7,8 @@ import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -18,77 +20,82 @@ import java.util.Set;
  */
 public final class KeybindManager {
 
-    private static final Set<Module> HELD = new HashSet<>();
+    private static final Map<Module, Integer> HELD = new HashMap<>();
     /** Клавиши, нажатые с прошлого тика (даже если уже отпущены). */
     private static final Set<Integer> PRESSED = new HashSet<>();
 
     public static void pressed(int key) {
-        PRESSED.add(key);
+        if (KeybindSetting.isSupported(key) && key != KeybindSetting.NONE) PRESSED.add(key);
     }
 
     private KeybindManager() {
     }
 
-    public static void tick() {
-        Minecraft mc = Minecraft.getInstance();
-
-        // Пока открыт любой GUI (в т.ч. меню и ввод в поиск) keybind'ы не срабатывают.
-        if (mc.screen != null) {
-            // клавиша задействования считается отпущенной, если открылся GUI
-            for (Module held : HELD) {
-                if (held.hasActivationKey()) {
-                    held.onActivationKey(false);
-                }
-            }
-
+    /** Release activation modes on disconnect, GUI entry or loss of focus. */
+    public static void clear() {
+        if (!HELD.isEmpty()) {
+            var heldKeys = java.util.List.copyOf(HELD.keySet());
             HELD.clear();
-            PRESSED.clear();
-            return;
-        }
-
-        long handle = mc.getWindow().handle();
-
-        for (Module module : ModuleManager.all()) {
-            KeybindSetting keybind = module.keybind();
-
-            if (!keybind.isBound()) {
-                continue;
-            }
-
-            boolean tapped = PRESSED.contains(keybind.key());
-            boolean down = tapped || isDown(mc, handle, keybind.key());
-
-            if (module.hasActivationKey()) {
-                // выключенная в меню функция на клавишу не реагирует
-                if (!module.isEnabled()) {
-                    if (HELD.remove(module)) {
-                        module.onActivationKey(false);
-                    }
-                    continue;
+            for (Module held : heldKeys) {
+                try {
+                    if (held.hasActivationKey()) held.onActivationKey(false);
+                } catch (RuntimeException e) {
+                    System.err.println("[ChromaVisuals] Could not release activation key: " + held.name() + ": " + e);
                 }
-                if (down && HELD.add(module)) {
-                    module.onActivationKey(true);
-                } else if (!down && HELD.remove(module)) {
-                    module.onActivationKey(false);
-                }
-                continue;
-            }
-
-            if (down && !HELD.contains(module)) {
-                HELD.add(module);
-                module.toggle();
-            } else if (!down) {
-                HELD.remove(module);
-            }
-            if (tapped && !isDown(mc, handle, keybind.key())) {
-                HELD.remove(module); // короткое нажатие уже отпущено: следующее снова сработает
             }
         }
         PRESSED.clear();
     }
 
+    public static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null || !mc.isWindowActive()) {
+            clear();
+            return;
+        }
+        long handle = mc.getWindow().handle();
+
+        for (Module module : ModuleManager.all()) {
+            KeybindSetting keybind = module.keybind();
+            int key = keybind.key();
+            Integer heldKey = HELD.get(module);
+            // The user can clear/rebind a held activation key from a profile or GUI.
+            if (heldKey != null && heldKey != key) {
+                HELD.remove(module);
+                if (module.hasActivationKey()) module.onActivationKey(false);
+                heldKey = null;
+            }
+            if (!keybind.isBound() || !KeybindSetting.isSupported(key)) continue;
+
+            boolean tapped = PRESSED.contains(key);
+            boolean down = tapped || isDown(mc, handle, key);
+
+            if (module.hasActivationKey()) {
+                if (!module.isEnabled()) {
+                    if (HELD.remove(module) != null) module.onActivationKey(false);
+                    continue;
+                }
+                if (down && heldKey == null) {
+                    HELD.put(module, key);
+                    module.onActivationKey(true);
+                } else if (!down && HELD.remove(module) != null) {
+                    module.onActivationKey(false);
+                }
+                continue;
+            }
+            if (down && heldKey == null) {
+                HELD.put(module, key);
+                module.toggle();
+            } else if (!down) {
+                HELD.remove(module);
+            }
+            if (tapped && !isDown(mc, handle, key)) HELD.remove(module);
+        }
+        PRESSED.clear();
+    }
+
     private static boolean isDown(Minecraft mc, long handle, int keyCode) {
-        if (keyCode < 0) {
+        if (keyCode < 0 || !KeybindSetting.isSupported(keyCode)) {
             return false;
         }
 

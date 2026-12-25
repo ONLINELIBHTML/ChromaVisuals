@@ -258,7 +258,7 @@ public final class GlowFx {
     /** The integral of exponential tick friction, measured in seconds.
      * Identical total travel for 30 or 144 FPS at the same elapsed time. */
     private static float travel(float decay, float dt) {
-        return decay > 0.0001f ? (float)(-Math.expm1(-decay*dt)/decay) : dt;
+        return GlowMotion.travel(decay,dt);
     }
 
     private static float smooth(float t) {
@@ -296,14 +296,14 @@ public final class GlowFx {
             if (dt>0f) {
                 float decay=DECAY[i];
                 float move=decay==DEFAULT_DECAY && before==previous ? commonTravel : travel(decay,dt);
-                float retention=Math.max(0f,1f-decay*move);
+                float retention=GlowMotion.retention(decay,move);
                 X[i]+=VX[i]*move;
                 Z[i]+=VZ[i]*move;
                 VX[i]*=retention;
                 VZ[i]*=retention;
                 // Gravity keeps the original acceleration, integrated analytically rather than Euler stepping.
                 if (GRAV[i]!=0f) {
-                    Y[i]+=VY[i]*dt-2f*GRAV[i]*dt*dt;
+                    Y[i]+=GlowMotion.verticalTravel(VY[i],GRAV[i],dt);
                     VY[i]-=4f*GRAV[i]*dt;
                 } else {
                     Y[i]+=VY[i]*move;
@@ -438,11 +438,12 @@ public final class GlowFx {
     /** Квадрат, повёрнутый к камере и на угол angle вокруг оси взгляда. */
     public static void square(VertexConsumer vc, PoseStack.Pose pose, float cx, float cy, float cz, float half, float angle,
                               int rgb, float alpha, float rx, float ry, float rz, float ux, float uy, float uz) {
+        if (!Float.isFinite(cx+cy+cz+half+angle+alpha) || half<=0 || alpha<=0) return;
         float c = Mth.cos(angle) * half;
         float sn = Mth.sin(angle) * half;
         float ax = rx * c + ux * sn, ay = ry * c + uy * sn, az = rz * c + uz * sn;
         float bx = -rx * sn + ux * c, by = -ry * sn + uy * c, bz = -rz * sn + uz * c;
-        int col = (Math.max(0, Math.min(255, Math.round(alpha * 255))) << 24) | (rgb & 0xFFFFFF);
+        int col = GlowMotion.alphaColor(rgb,alpha);
         vc.addVertex(pose, cx - ax - bx, cy - ay - by, cz - az - bz).setColor(col);
         vc.addVertex(pose, cx + ax - bx, cy + ay - by, cz + az - bz).setColor(col);
         vc.addVertex(pose, cx + ax + bx, cy + ay + by, cz + az + bz).setColor(col);
@@ -452,11 +453,13 @@ public final class GlowFx {
     /** Рамка квадрата из четырёх полос. */
     public static void frame(VertexConsumer vc, PoseStack.Pose pose, float cx, float cy, float cz, float half, float th, float angle,
                              int rgb, float alpha, float rx, float ry, float rz, float ux, float uy, float uz) {
+        if (!Float.isFinite(cx+cy+cz+half+th+angle+alpha) || half<=0 || th<=0 || alpha<=0) return;
+        th=Math.min(half,th);
         float c = Mth.cos(angle);
         float sn = Mth.sin(angle);
         float ax = rx * c + ux * sn, ay = ry * c + uy * sn, az = rz * c + uz * sn;
         float bx = -rx * sn + ux * c, by = -ry * sn + uy * c, bz = -rz * sn + uz * c;
-        int col = (Math.max(0, Math.min(255, Math.round(alpha * 255))) << 24) | (rgb & 0xFFFFFF);
+        int col = GlowMotion.alphaColor(rgb,alpha);
         for (int side = 0; side < 4; side++) {
             float x0 = side == 3 ? half-th : -half;
             float x1 = side == 2 ? -half+th : half;
@@ -483,7 +486,7 @@ public final class GlowFx {
     }
 
     private static int alphaColor(int rgb,float alpha) {
-        return (Math.max(0,Math.min(255,Math.round(alpha*255f)))<<24)|(rgb&0xFFFFFF);
+        return GlowMotion.alphaColor(rgb,alpha);
     }
 
     /** Continuous gradient from a bright center to transparent perimeter, not stacked hard-edged squares. */
@@ -511,6 +514,7 @@ public final class GlowFx {
     public static void flare(VertexConsumer v, PoseStack.Pose pose, float x, float y, float z,
                              float s, float angle, int rgb, float alpha, float rx, float ry, float rz,
                              float ux, float uy, float uz, boolean streak, int tier) {
+        if (!Float.isFinite(x+y+z+s+angle+alpha) || s<=0 || alpha<=0) return;
         flareShape(v,pose,x,y,z,s,angle,rgb,alpha,rx,ry,rz,ux,uy,uz,streak,tier,1f);
     }
 

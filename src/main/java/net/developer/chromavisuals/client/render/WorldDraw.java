@@ -1,5 +1,6 @@
 package net.developer.chromavisuals.client.render;
 
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -36,7 +37,7 @@ public final class WorldDraw {
         public Vec3 cam;
         public float partial;
 
-        // При смене RenderType общий буфер Minecraft может завершить предыдущий пакет.
+        // При смене RenderType собственный буфер может завершить предыдущий пакет.
         private VertexConsumer active;
         private VertexConsumer lines;
         private VertexConsumer quads;
@@ -66,24 +67,19 @@ public final class WorldDraw {
             return this.glow;
         }
 
-        void finish() {
-            try {
-                end(RenderTypes.debugQuads(), this.quads);
-                if (this.glow != null) end(glowType(), this.glow);
-                end(RenderTypes.linesTranslucent(), this.lines);
-            } finally {
-                // Never carry a cached consumer or render context over into the next pass.
-                active = lines = quads = glow = null;
-                buffers = null;
-                pose = null;
-                cam = null;
-            }
+        void clearConsumers() {
+            active = lines = quads = glow = null;
         }
 
-        private void end(RenderType type, VertexConsumer used) {
-            if (used != null) {
-                this.buffers.endBatch(type);
-            }
+        void finish() {
+            if (buffers != null) buffers.endBatch();
+        }
+
+        void clearFrame() {
+            clearConsumers();
+            buffers = null;
+            pose = null;
+            cam = null;
         }
     }
 
@@ -118,11 +114,59 @@ public final class WorldDraw {
     private static boolean registered;
     private static boolean skyRegistered;
 
+    // Independent allocator: a failed mod layer must not leave the game's shared BufferSource
+    // holding an incomplete vertex or an unfinished RenderType batch.
+    private static ByteBufferBuilder allocator;
+    private static MultiBufferSource.BufferSource ownedSource;
+    private static long batchRetry, batchWarning;
+    private static boolean lifecycleRegistered;
+
+    private static void lifecycle() {
+        if (lifecycleRegistered) return;
+        lifecycleRegistered = true;
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, mc) -> resetSession());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
+                client -> resetSession());
+    }
+
+    private static MultiBufferSource.BufferSource source() {
+        if (ownedSource == null) {
+            allocator = new ByteBufferBuilder(64 * 1024, 32L * 1024 * 1024);
+            ownedSource = MultiBufferSource.immediate(allocator);
+        }
+        return ownedSource;
+    }
+
+    private static void discardSource() {
+        FRAME.clearConsumers();
+        FRAME.buffers = null;
+        ownedSource = null;
+        if (allocator != null) {
+            ByteBufferBuilder abandoned = allocator;
+            allocator = null;
+            try {
+                abandoned.close();
+            } catch (RuntimeException e) {
+                LOG.warn("Could not discard the ChromaVisuals vertex buffer",e);
+            }
+        }
+    }
+
+    private static void resetSession() {
+        discardSource();
+        FRAME.clearFrame();
+        batchRetry = batchWarning = 0;
+        for (var layer : LAYERS) layer.reset();
+        for (var layer : SKY_LAYERS) layer.reset();
+    }
+
     /**
      * Слой "неба": рисуется в начале кадра, до ландшафта, поэтому всё, что ближе, его закрывает.
      * Рисуйте на расстоянии 40-90 блоков - дальше уже начинается туман.
      */
     public static void addSky(Layer layer) {
+        lifecycle();
         if (!skyRegistered) {
             skyRegistered = true;
             LevelRenderEvents.START_MAIN.register(context -> {
@@ -132,7 +176,6 @@ public final class WorldDraw {
                 }
                 PoseStack stack = new PoseStack();
                 FRAME.pose = stack.last();
-                FRAME.buffers = mc.renderBuffers().bufferSource();
                 FRAME.cam = context.levelState().cameraRenderState.pos;
                 FRAME.partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
                 renderLayers(SKY_LAYERS);
@@ -145,6 +188,7 @@ public final class WorldDraw {
     }
 
     public static void add(Layer layer) {
+        lifecycle();
         if (!registered) {
             registered = true;
             LevelRenderEvents.END_MAIN.register(WorldDraw::onRender);
@@ -160,12 +204,11 @@ public final class WorldDraw {
 
         PoseStack poseStack = context.poseStack();
         MultiBufferSource buffers = context.bufferSource();
-        if (poseStack == null || !(buffers instanceof MultiBufferSource.BufferSource source)) {
+        if (poseStack == null || !(buffers instanceof MultiBufferSource.BufferSource)) {
             return;
         }
 
         FRAME.pose = poseStack.last();
-        FRAME.buffers = source;
         FRAME.cam = context.levelState().cameraRenderState.pos;
         FRAME.partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 
@@ -180,10 +223,31 @@ public final class WorldDraw {
 
     private static void renderLayers(List<LayerGuard<Frame>> layers) {
         long now = System.nanoTime();
-        for (int i = 0; i < layers.size(); i++) {
-            layers.get(i).render(FRAME, now);
+        if (batchRetry != 0 && now - batchRetry < 0) {
+            FRAME.clearFrame();
+            return;
         }
-        FRAME.finish();
+        try {
+            FRAME.buffers = source();
+            for (int i = 0; i < layers.size(); i++) {
+                if (!layers.get(i).render(FRAME, now)) {
+                    // Never flush a partial quad. Discard the unfinished mod batch and let the
+                    // next independent layer begin on a fresh buffer.
+                    discardSource();
+                    FRAME.buffers = source();
+                }
+            }
+            FRAME.finish();
+        } catch (RuntimeException failure) {
+            discardSource();
+            batchRetry = now + 1_000_000_000L;
+            if (batchWarning == 0 || now - batchWarning >= 30_000_000_000L) {
+                batchWarning = now;
+                LOG.warn("ChromaVisuals render batch failed; retry in 1s", failure);
+            }
+        } finally {
+            FRAME.clearFrame();
+        }
     }
 
     // =========================================================== примитивы
@@ -193,8 +257,10 @@ public final class WorldDraw {
     /** Отрезок между двумя точками (координаты относительно камеры). */
     public static void line(VertexConsumer vc, PoseStack.Pose pose, float x1, float y1, float z1,
                             float x2, float y2, float z2, int argb, float width) {
+        if (!Float.isFinite(x1+y1+z1+x2+y2+z2+width) || width <= 0) return;
         NORMAL.set(x2 - x1, y2 - y1, z2 - z1);
-        if (NORMAL.lengthSquared() < 1e-8f) {
+        float length = NORMAL.lengthSquared();
+        if (!Float.isFinite(length) || length < 1e-8f) {
             return;
         }
         NORMAL.normalize();
@@ -236,6 +302,7 @@ public final class WorldDraw {
     public static void quad(VertexConsumer vc, PoseStack.Pose pose,
                             float ax, float ay, float az, float bx, float by, float bz,
                             float cx, float cy, float cz, float dx, float dy, float dz, int argb) {
+        if (!Float.isFinite(ax+ay+az+bx+by+bz+cx+cy+cz+dx+dy+dz)) return;
         vc.addVertex(pose, ax, ay, az).setColor(argb);
         vc.addVertex(pose, bx, by, bz).setColor(argb);
         vc.addVertex(pose, cx, cy, cz).setColor(argb);

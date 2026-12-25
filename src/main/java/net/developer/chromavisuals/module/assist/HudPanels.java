@@ -16,6 +16,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import net.developer.chromavisuals.module.hud.HudViewport;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Панели информационного HUD. Каждая информационная функция выбирает, где показываться:
@@ -30,6 +36,12 @@ public final class HudPanels {
 
     private static final Map<String, Panel> PANELS = new LinkedHashMap<>();
     private static int standaloneCounter;
+    private static Object world, player;
+    private static final Logger LOG=LoggerFactory.getLogger("ChromaVisuals/HudPanels");
+    private static final Set<AssistModule> failed=Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final Set<String> drawFailed=new java.util.HashSet<>();
+    private static final List<String> scratch=new ArrayList<>();
+    private static final List<String> translated=new ArrayList<>();
 
     private HudPanels() {
     }
@@ -46,6 +58,7 @@ public final class HudPanels {
         int width;
         int height;
         boolean active;
+        int visibleRows;
         final int defaultX;
         final int defaultY;
 
@@ -94,13 +107,13 @@ public final class HudPanels {
         @Override
         public int hudDrawX() {
             int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-            return Math.max(0, Math.min(Math.max(0, screenW - Math.round(this.width * this.hudScale())), this.hudX()));
+            return HudViewport.clampPosition(hudX(),screenW,width,hudScale());
         }
 
         @Override
         public int hudDrawY() {
             int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-            return Math.max(0, Math.min(Math.max(0, screenH - Math.round(this.height * this.hudScale())), this.hudY()));
+            return HudViewport.clampPosition(hudY(),screenH,height,hudScale());
         }
     }
 
@@ -166,14 +179,11 @@ public final class HudPanels {
         if (!(element instanceof Panel panel) || panel.shownOwners.isEmpty()) {
             return null;
         }
-        if (!panel.id.startsWith("group:")) {
-            return panel.shownOwners.get(0);
-        }
-        int lineH = HudStyle.style() == HudStyle.GLASS ? LINE_H + 1 : LINE_H;
-        float local = (mouseY - panel.hudDrawY()) / Math.max(0.1f, panel.hudScale()) - HudStyle.padY();
-        int index = (int) Math.floor(local / lineH);
-        index = Math.max(0, Math.min(panel.shownOwners.size() - 1, index));
-        return panel.shownOwners.get(index);
+        float scale=HudViewport.scale(panel.hudScale());
+        if(mouseX<panel.hudDrawX()||mouseX>=panel.hudDrawX()+panel.width*scale)return null;
+        int lineH=HudStyle.style()==HudStyle.GLASS?LINE_H+1:LINE_H;
+        int index=HudViewport.rowAt((mouseY-panel.hudDrawY())/scale,HudStyle.padY(),lineH,panel.visibleRows);
+        return index>=0 && index<panel.shownOwners.size()?panel.shownOwners.get(index):null;
     }
 
     /** Экранный прямоугольник строки функции в панели: {y, h} или null. */
@@ -183,8 +193,8 @@ public final class HudPanels {
         }
         int lineH = HudStyle.style() == HudStyle.GLASS ? LINE_H + 1 : LINE_H;
         int first = panel.shownOwners.indexOf(owner);
-        int last = panel.shownOwners.lastIndexOf(owner);
-        if (first < 0) {
+        int last = Math.min(panel.visibleRows-1,panel.shownOwners.lastIndexOf(owner));
+        if (first < 0 || first>last) {
             return null;
         }
         float scale = panel.hudScale();
@@ -210,13 +220,24 @@ public final class HudPanels {
                 ? line.indexOf(AssistModule.ICON_END) : -1;
     }
 
-    public static void render(GuiGraphicsExtractor graphics) {
-        Minecraft client = Minecraft.getInstance();
+    private static void clearSession() {
+        failed.clear();drawFailed.clear();
+        for(Panel panel:PANELS.values()) {
+            panel.active=false; panel.visibleRows=0;
+            panel.lines.clear();panel.colors.clear();panel.owners.clear();
+            panel.shownLines.clear();panel.shownColors.clear();panel.shownOwners.clear();
+            panel.width=panel.height=0;
+        }
+    }
 
-        if (client.player == null || client.options.hideGui || !ModConfig.hudEnabled) {
-            for (Panel panel : PANELS.values()) {
-                panel.active = false;
-            }
+    public static void render(GuiGraphicsExtractor graphics) {
+        Minecraft client=Minecraft.getInstance();
+        if(world!=client.level||player!=client.player) {
+            clearSession();
+            world=client.level;player=client.player;
+        }
+        if(client.level==null||client.player==null||client.options.hideGui||!ModConfig.hudEnabled) {
+            clearSession();
             return;
         }
 
@@ -226,34 +247,33 @@ public final class HudPanels {
             panel.owners.clear();
         }
 
-        // Собираем строки включённых функций в их панели
-        List<String> scratch = new ArrayList<>();
-
-        for (Module module : ModuleManager.all()) {
-            if (!module.isEnabled() || !(module instanceof AssistModule assist)) {
-                continue;
-            }
-
-            scratch.clear();
-            assist.collectLines(scratch);
-            net.developer.chromavisuals.module.overview.StreamerModeModule.filter(module, scratch);
-
-            if (scratch.isEmpty()) {
-                continue;
-            }
-
-            Panel panel = panelFor(assist);
-            int color = assist.color();
-
-            for (String line : scratch) {
-                panel.lines.add(net.developer.chromavisuals.Translations.hudLine(line));
-                panel.colors.add(color);
-                panel.owners.add(assist);
+        // One broken data source must not suppress unrelated HUD modules, and don't publish partial rows.
+        for(Module module:ModuleManager.all()) {
+            if(!module.isEnabled()||!(module instanceof AssistModule assist))continue;
+            scratch.clear();translated.clear();
+            try {
+                assist.collectLines(scratch);
+                net.developer.chromavisuals.module.overview.StreamerModeModule.filter(module,scratch);
+                int color=assist.color();
+                for(String line:scratch) {
+                    if(line!=null&&!line.isBlank())translated.add(net.developer.chromavisuals.Translations.hudLine(line));
+                }
+                if(!translated.isEmpty()) {
+                    Panel panel=panelFor(assist);
+                    for(String line:translated) {
+                        if(line==null||line.isEmpty())continue;
+                        panel.lines.add(line);panel.colors.add(color);panel.owners.add(assist);
+                    }
+                }
+                failed.remove(assist);
+            } catch(RuntimeException ex) {
+                if(failed.add(assist))LOG.warn("HUD data provider failed: "+assist.name(),ex);
             }
         }
 
         Font font = client.font;
         int screenW = client.getWindow().getGuiScaledWidth();
+        int screenH = client.getWindow().getGuiScaledHeight();
         int padX = HudStyle.padX();
         int padY = HudStyle.padY();
         int lineH = HudStyle.style() == HudStyle.GLASS ? LINE_H + 1 : LINE_H;
@@ -272,64 +292,73 @@ public final class HudPanels {
 
             float appear = HudStyle.appear("panel:" + panel.id, panel.active);
 
-            if (appear <= 0.01f || panel.shownLines.isEmpty()) {
+            if(appear<=0.01f||panel.shownLines.isEmpty()) {
+                panel.visibleRows=0;
                 continue;
             }
-
-            int width = 0;
-            for (String line : panel.shownLines) {
-                int cut = iconEnd(line);
-                width = Math.max(width, cut < 0 ? ModFont.width(font, line) : ModFont.width(font, line.substring(cut + 1)) + 11);
+            float scale=HudViewport.scale(panel.hudScale());
+            int availableW=HudViewport.logical(screenW,scale);
+            int rows=HudViewport.rows(screenH,scale,padY*2,lineH,panel.shownLines.size());
+            if(availableW<padX*2+15||rows==0) {panel.active=false;panel.visibleRows=0;continue;}
+            int hidden=panel.shownLines.size()-rows;
+            // Reserve one row for an overflow notice when at least two rows fit.
+            int contentRows=hidden>0&&rows>1?rows-1:rows;
+            panel.visibleRows=contentRows;
+            hidden=panel.shownLines.size()-contentRows;
+            boolean overflow=hidden>0&&rows>contentRows;
+            String notice=overflow?"+"+hidden+(ModConfig.descriptionsRussian?" строк":" more"):"";
+            int width=overflow?ModFont.width(font,notice):0;
+            for(int i=0;i<contentRows;i++) {
+                String line=panel.shownLines.get(i);
+                int cut=iconEnd(line);
+                width=Math.max(width,cut<0?ModFont.width(font,line):ModFont.width(font,line.substring(cut+1))+11);
             }
-
-            // Ширина меняется плавно (цифры "прыгают" - панель нет)
-            int target = width + padX * 2 + 2;
-            panel.width = panel.width <= 0 ? target : Math.max(target, panel.width - 1);
-            panel.height = panel.shownLines.size() * lineH + padY * 2 - 1;
-
-            // Панель не должна уехать за экран (например, после смены разрешения)
-            float scale = panel.hudScale();
-            int x = panel.hudDrawX();
-            int y = panel.hudDrawY();
-            var pose = graphics.pose();
+            int target=Math.min(availableW,width+padX*2+4);
+            panel.width=Math.min(availableW,panel.width<=0?target:Math.max(target,panel.width-1));
+            panel.height=(contentRows+(overflow?1:0))*lineH+padY*2-1;
+            int x=panel.hudDrawX(),y=panel.hudDrawY();
+            var pose=graphics.pose();
             pose.pushMatrix();
-            pose.translate(x, y);
-            pose.scale(scale, scale);
-            pose.translate(-x, -y);
-
-            // Появление: лёгкий сдвиг и прозрачность
-            int slide = Math.round((1f - appear) * 4f);
-            boolean rightSide = x + panel.width / 2 > screenW / 2;
-            x += rightSide ? slide : -slide;
-
-            HudStyle.panel(graphics, x, y, panel.width, panel.height, appear);
-
-            int textX = x + padX + (HudStyle.style() == HudStyle.GLASS && !rightSide ? 2 : 0);
-            int ty = y + padY + 1;
-            for (int i = 0; i < panel.shownLines.size(); i++) {
-                String line = panel.shownLines.get(i);
-                int cut = iconEnd(line);
-                if (cut >= 0) {
-                    net.minecraft.resources.Identifier sprite = net.minecraft.resources.Identifier.tryParse(line.substring(1, cut));
-                    if (sprite != null && line.charAt(0) == AssistModule.ITEM) {
-                        // иконка предмета, уменьшенная до высоты строки
-                        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(sprite);
-                        pose.pushMatrix();
-                        pose.translate(textX - 0.5f, ty - 1.5f);
-                        pose.scale(0.625f, 0.625f);
-                        graphics.item(new net.minecraft.world.item.ItemStack(item), 0, 0);
-                        pose.popMatrix();
-                    } else if (sprite != null) {
-                        graphics.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprite, textX, ty - 1, 9, 9,
-                                net.developer.chromavisuals.client.gui.components.UiTheme.withAlpha(0xFFFFFFFF, appear));
+            try {
+                pose.translate(x,y);pose.scale(scale,scale);pose.translate(-x,-y);
+                HudStyle.panel(graphics,x,y,panel.width,panel.height,appear);
+                boolean rightSide=x+panel.width*scale/2>screenW/2f;
+                int textX=x+padX+(HudStyle.style()==HudStyle.GLASS&&!rightSide?2:0);
+                int maxText=Math.max(0,x+panel.width-padX-textX);
+                int ty=y+padY+1;
+                for(int i=0;i<contentRows;i++) {
+                    String line=panel.shownLines.get(i);
+                    int cut=iconEnd(line), inset=0;
+                    if(cut>=0) {
+                        net.minecraft.resources.Identifier sprite=net.minecraft.resources.Identifier.tryParse(line.substring(1,cut));
+                        if(sprite!=null&&maxText>=11) {
+                            if(line.charAt(0)==AssistModule.ITEM) {
+                                var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(sprite);
+                                if(item!=null) {
+                                    pose.pushMatrix();
+                                    try {
+                                        pose.translate(textX-0.5f,ty-1.5f);pose.scale(0.625f,0.625f);
+                                        graphics.item(new net.minecraft.world.item.ItemStack(item),0,0);
+                                    } finally {pose.popMatrix();}
+                                }
+                            } else {
+                                graphics.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,sprite,textX,ty-1,9,9,
+                                        UiTheme.withAlpha(0xFFFFFFFF,appear));
+                            }
+                            inset=11;
+                        }
+                        line=line.substring(cut+1);
                     }
-                    HudStyle.labeledLine(graphics, font, line.substring(cut + 1), textX + 11, ty, panel.shownColors.get(i), appear);
-                } else {
-                    HudStyle.labeledLine(graphics, font, line, textX, ty, panel.shownColors.get(i), appear);
+                    HudStyle.labeledLine(graphics,font,ModFont.head(font,line,maxText-inset),textX+inset,ty,panel.shownColors.get(i),appear);
+                    ty+=lineH;
                 }
-                ty += lineH;
-            }
-            pose.popMatrix();
+                if(overflow)HudStyle.text(graphics,font,ModFont.head(font,notice,maxText),textX,ty,HudStyle.LABEL,appear);
+                drawFailed.remove(panel.id);
+            } catch(RuntimeException ex) {
+                // Restore the pose even if a custom item renderer fails; continue with other panels.
+                if(drawFailed.add(panel.id))LOG.warn("HUD panel draw failed: "+panel.id,ex);
+            } finally {pose.popMatrix();}
+
         }
     }
 }

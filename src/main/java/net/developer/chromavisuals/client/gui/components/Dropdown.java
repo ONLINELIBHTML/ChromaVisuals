@@ -33,6 +33,7 @@ public final class Dropdown {
     private int y;
     private final int w;
     private final int h;
+    private final int visibleRows;
     private final boolean upward;
     private int scroll;
     private int highlight;
@@ -44,7 +45,7 @@ public final class Dropdown {
         this.options = options;
         this.selected = selected;
         this.onPick = onPick;
-        this.highlight = Math.max(0, selected);
+        this.highlight = Math.max(0, Math.min(options.length - 1, selected));
 
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
@@ -57,12 +58,14 @@ public final class Dropdown {
         }
 
         this.w = Math.min(screenW - 8, Math.max(anchorW, widest + 34));
-        int visible = Math.min(MAX_VISIBLE, options.length);
+        int visible = Math.min(Math.min(MAX_VISIBLE, options.length),
+                Math.max(1, (screenH - 8 - PAD * 2) / ITEM_H));
+        this.visibleRows = visible;
         this.h = visible * ITEM_H + PAD * 2;
 
         int below = anchorY + anchorH + 3;
         this.upward = below + this.h > screenH - 4 && anchorY - 3 - this.h >= 4;
-        this.y = this.upward ? anchorY - 3 - this.h : Math.min(below, screenH - 4 - this.h);
+        this.y = this.upward ? anchorY - 3 - this.h : Math.max(4, Math.min(below, screenH - 4 - this.h));
         this.x = Math.max(4, Math.min(anchorX + anchorW - this.w, screenW - 4 - this.w));
 
         // Выбранный пункт сразу виден
@@ -103,16 +106,12 @@ public final class Dropdown {
         d.anim = Math.min(1f, d.anim + dt * 9f);
         float e = 1f - (1f - d.anim) * (1f - d.anim);
 
-        int visible = Math.min(MAX_VISIBLE, d.options.length);
+        int visible = d.visibleRows;
         int shownH = Math.max(ITEM_H, Math.round(d.h * (0.6f + 0.4f * e)));
         int top = d.upward ? d.y + d.h - shownH : d.y;
 
-        if (contains(mouseX, mouseY)) {
-            int idx = d.scroll + (mouseY - d.y - PAD) / ITEM_H;
-            if (idx >= 0 && idx < d.options.length) {
-                d.highlight = idx;
-            }
-        }
+        int hit = d.hitRow(mouseX, mouseY);
+        if (hit >= 0) d.highlight = hit;
 
         g.nextStratum();
         float oldFade = UiTheme.fade;
@@ -177,10 +176,8 @@ public final class Dropdown {
         }
 
         if (contains(mx, my)) {
-            int idx = d.scroll + (int) ((my - d.y - PAD) / ITEM_H);
-            if (button == 0 && idx >= 0 && idx < d.options.length) {
-                d.pick(idx);
-            }
+            int idx = d.hitRow(mx, my);
+            if (button == 0 && idx >= 0) d.pick(idx);
             return true;
         }
 
@@ -199,7 +196,7 @@ public final class Dropdown {
             return false;
         }
 
-        int visible = Math.min(MAX_VISIBLE, d.options.length);
+        int visible = d.visibleRows;
         d.scroll = Math.max(0, Math.min(d.options.length - visible, d.scroll - (int) Math.signum(amount)));
         return true;
     }
@@ -210,7 +207,7 @@ public final class Dropdown {
             return false;
         }
 
-        int visible = Math.min(MAX_VISIBLE, d.options.length);
+        int visible = d.visibleRows;
 
         switch (key) {
             case GLFW.GLFW_KEY_ESCAPE -> close();
@@ -228,6 +225,19 @@ public final class Dropdown {
             d.scroll = d.highlight - visible + 1;
         }
         return true;
+    }
+
+    /** Padding, scrollbars and rows still hidden by the opening animation are not options. */
+    private int hitRow(double mx, double my) {
+        if (mx < this.x + PAD || mx >= this.x + this.w - PAD
+                || my < this.y + PAD || my >= this.y + PAD + this.visibleRows * ITEM_H) return -1;
+        float e = 1f - (1f - this.anim) * (1f - this.anim);
+        int shown = Math.max(ITEM_H, Math.round(this.h * (0.6f + 0.4f * e)));
+        int top = this.upward ? this.y + this.h - shown : this.y;
+        if (my < top + 1 || my >= top + shown - 1) return -1;
+        int row = (int)((my - this.y - PAD) / ITEM_H);
+        int index = this.scroll + row;
+        return index >= 0 && index < this.options.length ? index : -1;
     }
 
     private void pick(int index) {

@@ -9,7 +9,8 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,12 +21,12 @@ public abstract class HandShaderMixin {
     @Unique private int[] chromavisuals$changedFoil=new int[8];
     @Unique private long chromavisuals$lastWarning;
 
-    @Redirect(method = "renderItem", at = @At(value = "INVOKE",
+    @WrapOperation(method = "renderItem", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"),
             require = 0)
-    private void chromavisuals$shine(ItemStackRenderState state, PoseStack pose, SubmitNodeCollector collector, int light, int overlay, int outline) {
+    private void chromavisuals$shine(ItemStackRenderState state, PoseStack pose, SubmitNodeCollector collector, int light, int overlay, int outline, Operation<Void> original) {
         if (!HandShaderModule.active()) {
-            state.submit(pose,collector,light,overlay,outline);
+            original.call(state,pose,collector,light,overlay,outline);
             return;
         }
         HandShaderModule.updateGlint();
@@ -57,7 +58,7 @@ public abstract class HandShaderMixin {
                 }
             }
             // Solid and Shine both submit the original model exactly once. Solid intensity comes from the texture.
-            state.submit(pose,collector,light,overlay,outline);
+            original.call(state,pose,collector,light,overlay,outline);
         } finally {
             for (int i=0;i<changed;i++) layers[chromavisuals$changedFoil[i]].setFoilType(ItemStackRenderState.FoilType.NONE);
         }

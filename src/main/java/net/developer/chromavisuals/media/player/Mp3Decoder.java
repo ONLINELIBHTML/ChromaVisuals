@@ -34,30 +34,31 @@ final class Mp3Decoder implements AudioDecoder {
     Mp3Decoder(Path file) throws Exception {
         this.file = file;
         this.remote = null;
-        this.open(new BufferedInputStream(Files.newInputStream(file), 64 * 1024));
-        long size = Files.size(file);
-        Header h = this.peek();
-        this.duration = h == null ? 0 : Math.round(h.total_ms((int) Math.min(Integer.MAX_VALUE, size)));
-        this.decodeFirst(h);
+        try{
+            open(new BufferedInputStream(Files.newInputStream(file),64*1024));
+            long size=Files.size(file);Header h=peek();
+            duration=h==null?0:Math.round(h.total_ms((int)Math.min(Integer.MAX_VALUE,size)));
+            decodeFirst(h);
+        }catch(Exception ex){close();throw ex;}
     }
 
     Mp3Decoder(InputStream stream) throws Exception {
         this.file = null;
         this.remote = null;
-        this.open(new BufferedInputStream(stream, 32 * 1024));
-        this.decodeFirst(this.peek());
+        try{open(new BufferedInputStream(stream,32*1024));decodeFirst(peek());}
+        catch(Exception ex){close();throw ex;}
     }
 
     Mp3Decoder(RangeOpener remote, long durationMs) throws Exception {
         this.file = null;
         this.remote = remote;
-        long[] len = {-1};
-        this.open(new BufferedInputStream(remote.open(0, len), 64 * 1024));
-        this.remoteLength = len[0];
-        Header h = this.peek();
-        this.duration = durationMs > 0 ? durationMs
-                : h != null && len[0] > 0 ? Math.round(h.total_ms((int) Math.min(Integer.MAX_VALUE, len[0]))) : 0;
-        this.decodeFirst(h);
+        try{
+            long[] len={-1};
+            open(new BufferedInputStream(remote.open(0,len),64*1024));
+            remoteLength=len[0];Header h=peek();
+            duration=durationMs>0?durationMs:h!=null&&len[0]>0?Math.round(h.total_ms((int)Math.min(Integer.MAX_VALUE,len[0]))):0;
+            decodeFirst(h);
+        }catch(Exception ex){close();throw ex;}
     }
 
     private void open(InputStream stream) {
@@ -159,11 +160,11 @@ final class Mp3Decoder implements AudioDecoder {
     @Override
     public void close() {
         try {
-            this.bits.close();
+            if(bits!=null){bits.close();bits=null;}
         } catch (Exception ignored) {
         }
         try {
-            this.in.close();
+            if(in!=null){in.close();in=null;}
         } catch (IOException ignored) {
         }
     }

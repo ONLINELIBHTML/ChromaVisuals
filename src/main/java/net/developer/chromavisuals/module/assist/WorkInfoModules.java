@@ -202,10 +202,11 @@ public final class WorkInfoModules {
     /** Сколько вы стоите без дела. */
     public static final class AfkTimerModule extends AssistModule {
         private final NumberSetting after = register(new NumberSetting("Show After", "Seconds without moving before the timer shows up", 5, 120, 5, 15, "s"));
-        private Vec3 lastPos = Vec3.ZERO;
+        private Vec3 lastPos;
+        private java.lang.ref.WeakReference<LocalPlayer> previousPlayer = new java.lang.ref.WeakReference<>(null);
         private float lastYaw;
         private float lastPitch;
-        private long lastActive = System.currentTimeMillis();
+        private long lastActive = System.nanoTime();
 
         public AfkTimerModule() {
             super("AFK Timer", "How long you have been standing still", false);
@@ -218,10 +219,14 @@ public final class WorkInfoModules {
                 return;
             }
             Vec3 pos = p.position();
-            if (pos.distanceToSqr(this.lastPos) > 0.0004 || Math.abs(p.getYRot() - this.lastYaw) > 0.5f
+            if (this.previousPlayer.get() != p) {
+                this.previousPlayer = new java.lang.ref.WeakReference<>(p);
+                this.lastPos = null;
+            }
+            if (this.lastPos == null || pos.distanceToSqr(this.lastPos) > 0.0004 || Math.abs(p.getYRot() - this.lastYaw) > 0.5f
                     || Math.abs(p.getXRot() - this.lastPitch) > 0.5f || p.swinging || p.isUsingItem()
                     || Minecraft.getInstance().screen != null) {
-                this.lastActive = System.currentTimeMillis();
+                this.lastActive = System.nanoTime();
             }
             this.lastPos = pos;
             this.lastYaw = p.getYRot();
@@ -229,8 +234,15 @@ public final class WorkInfoModules {
         }
 
         @Override
+        protected void onEnable() {
+            this.lastPos = null;
+            this.lastActive = System.nanoTime();
+        }
+
+        @Override
         public String line() {
-            long idle = (System.currentTimeMillis() - this.lastActive) / 1000;
+            if (this.lastPos == null) return null;
+            long idle = (System.nanoTime() - this.lastActive) / 1_000_000_000L;
             if (idle < this.after.get()) {
                 return null;
             }
@@ -298,6 +310,11 @@ public final class WorkInfoModules {
     public static final class RangefinderModule extends AssistModule {
         private String cached;
         private int age;
+        private java.lang.ref.WeakReference<LocalPlayer> sampledPlayer = new java.lang.ref.WeakReference<>(null);
+        private String sampledDimension;
+
+        @Override
+        protected void onEnable() { this.age = 0; }
 
         public RangefinderModule() {
             super("Rangefinder", "Distance to the aimed block", false);
@@ -309,6 +326,12 @@ public final class WorkInfoModules {
             LocalPlayer p = mc.player;
             if (p == null || mc.level == null) {
                 return null;
+            }
+            String dimension = mc.level.dimension().identifier().toString();
+            if (this.sampledPlayer.get() != p || !dimension.equals(this.sampledDimension)) {
+                this.age = 0;
+                this.sampledPlayer = new java.lang.ref.WeakReference<>(p);
+                this.sampledDimension = dimension;
             }
             if (this.age-- > 0) {
                 return this.cached;

@@ -56,14 +56,14 @@ public final class HudPackModules {
         public int hudX() {
             int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
             int v = Math.round(this.x.get());
-            return v < 0 ? this.defaultX(sw) : Math.min(v, Math.max(0, sw - this.hudWidth()));
+            return HudViewport.clampPosition(v<0?defaultX(sw):v,sw,hudWidth(),hudScale());
         }
 
         @Override
         public int hudY() {
             int sh = Minecraft.getInstance().getWindow().getGuiScaledHeight();
             int v = Math.round(this.y.get());
-            return v < 0 ? this.defaultY(sh) : Math.min(v, Math.max(0, sh - this.hudHeight()));
+            return HudViewport.clampPosition(v<0?defaultY(sh):v,sh,hudHeight(),hudScale());
         }
 
         @Override
@@ -83,6 +83,7 @@ public final class HudPackModules {
         private final NumberSetting bars = register(new NumberSetting("Bars", "Number of bars", 8, 48, 1, 24, ""));
         private final BooleanSetting rainbow = register(new BooleanSetting("Rainbow", "Color bars by frequency", true));
         private float[] smooth = new float[0];
+        private long sampled;
 
         public SpectrumHudModule() {
             super("Spectrum HUD", "Small music equalizer (Windows)");
@@ -96,6 +97,7 @@ public final class HudPackModules {
         @Override
         protected void onDisable() {
             AudioMeter.release();
+            java.util.Arrays.fill(smooth,0f);sampled=0;
         }
 
         @Override
@@ -131,11 +133,18 @@ public final class HudPackModules {
             int py = this.hudY();
             HudStyle.panel(g, px, py, this.hudWidth(), this.hudHeight(), 1f);
             boolean spec = AudioMeter.spectrumAvailable();
-            float peak = AudioMeter.peak();
+            boolean local=net.developer.chromavisuals.media.player.MusicPlayer.isPlaying()
+                    && net.developer.chromavisuals.media.player.MusicPlayer.current()!=null;
+            float peak=local?net.developer.chromavisuals.media.player.MusicPlayer.level():AudioMeter.peak();
+            if(local)spec=false; // local decoder exposes amplitude, not frequency bands
+            long now=System.nanoTime();
+            float dt=sampled==0?0.016f:Math.max(0,Math.min(0.25f,(now-sampled)/1e9f));
+            sampled=now;
             for (int i = 0; i < n; i++) {
                 float x = n == 1 ? 0 : i / (float) (n - 1);
-                float v = spec ? AudioMeter.band(x) : peak * (0.6f + 0.4f * Mth.sin(i * 1.7f + System.currentTimeMillis() / 180f));
-                this.smooth[i] = v > this.smooth[i] ? v : this.smooth[i] * 0.88f + v * 0.12f;
+                float v=CooldownClock.unit(spec?AudioMeter.band(x):peak);
+                float k=(float)-Math.expm1(-dt/(v>smooth[i]?0.07:0.25));
+                smooth[i]+=(v-smooth[i])*k;
                 int h = Math.max(1, Math.round(this.smooth[i] * 26));
                 int color = this.rainbow.get() ? 0xFF000000 | Mth.hsvToRgb(0.62f - x * 0.62f, 0.7f, 1f) : UiTheme.hudAccent();
                 int bx = px + 4 + i * 4;

@@ -57,6 +57,7 @@ public class DamageDirectionModule extends Module {
 
     private final List<Hit> hits = new ArrayList<>();
     private float lastHealth = -1;
+    private Object world, owner;
 
     public DamageDirectionModule() {
         super("Damage Direction", "Shows where a hit came from", Category.HUD, false);
@@ -65,7 +66,7 @@ public class DamageDirectionModule extends Module {
 
     @Override
     protected void onDisable() {
-        this.hits.clear();
+        synchronized(hits){hits.clear();lastHealth=-1;world=owner=null;}
     }
 
     /** Вызывается миксином для любого существа; нас интересует только свой игрок. */
@@ -83,11 +84,12 @@ public class DamageDirectionModule extends Module {
         if (pos.distanceToSqr(me) < 0.04) {
             return;
         }
-        float hp = mc.player.getHealth();
-        float lost = m.lastHealth > 0 ? Math.max(0, m.lastHealth - hp) : 2f;
         Entity attacker = source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
         synchronized (m.hits) {
-            m.hits.add(new Hit(pos, attacker, System.currentTimeMillis(), Math.min(1f, 0.35f + lost / 8f)));
+            if(m.world!=mc.level || m.owner!=mc.player){m.hits.clear();m.world=mc.level;m.owner=mc.player;m.lastHealth=-1;}
+            float hp=mc.player.getHealth();
+            float lost=m.lastHealth>0?Math.max(0,m.lastHealth-hp):2f;
+            m.hits.add(new Hit(pos,attacker,System.nanoTime()/1_000_000L,Math.min(1f,0.35f+lost/8f)));
             if (m.hits.size() > 12) {
                 m.hits.remove(0);
             }
@@ -97,11 +99,12 @@ public class DamageDirectionModule extends Module {
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
-        this.lastHealth = mc.player != null ? mc.player.getHealth() : -1;
-        if (!this.followAttacker.get()) {
-            return;
-        }
-        synchronized (this.hits) {
+        synchronized (hits) {
+            if(world!=mc.level||owner!=mc.player){hits.clear();world=mc.level;owner=mc.player;}
+            lastHealth=mc.player!=null?mc.player.getHealth():-1;
+            long now=System.nanoTime()/1_000_000L;
+            hits.removeIf(h->now-h.born>=duration.get()*1000f);
+            if(!followAttacker.get())return;
             for (Hit h : this.hits) {
                 if (h.attacker != null && h.attacker.isAlive() && h.attacker.level() == (mc.level)) {
                     h.pos = h.attacker.position().add(0, h.attacker.getBbHeight() / 2, 0);
@@ -120,7 +123,7 @@ public class DamageDirectionModule extends Module {
         if (!camera.isInitialized()) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = System.nanoTime()/1_000_000L;
         float life = this.duration.get() * 1000f;
         float cx = mc.getWindow().getGuiScaledWidth() / 2f;
         float cy = mc.getWindow().getGuiScaledHeight() / 2f;
@@ -128,15 +131,17 @@ public class DamageDirectionModule extends Module {
         float yaw = camera.yRot();
 
         synchronized (this.hits) {
+            if(world!=mc.level||owner!=mc.player){hits.clear();return;}
             for (Iterator<Hit> it = this.hits.iterator(); it.hasNext(); ) {
                 Hit h = it.next();
                 float t = (now - h.born) / life;
-                if (t >= 1f) {
+                if (t < 0f || t >= 1f) {
                     it.remove();
                     continue;
                 }
                 double dx = h.pos.x - eye.x;
                 double dz = h.pos.z - eye.z;
+                if(dx*dx+dz*dz<0.0001)continue;
                 float yawTo = (float) Math.toDegrees(Math.atan2(-dx, dz));
                 float rel = (float) Math.toRadians(yawTo - yaw);
                 // появление и затухание

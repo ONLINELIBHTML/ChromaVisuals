@@ -56,35 +56,62 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
         return net.developer.chromavisuals.module.visuals.NeonPalette.slot(data==null?null:data.ip);
     }
 
+    private static int[] modeCounts() {
+        int[] out = new int[MODES.length];
+        for (int i = 0; i < MODES.length; i++) out[i] = mode(MODES[i]).modes().length;
+        return out;
+    }
+
     static String code() {
+        initModules();
         int bits=0;
-        for (int i=0;i<6;i++) if (on(i)) bits |= 1<<i;
+        for (int i=0;i<6;i++) {
+            // Preserve the real saved Neon flags even when the parent module is disabled.
+            boolean enabled = i==1 || i==3 ? ((BooleanSetting)settings.get(NEON+"/"+TOGGLES[i])).get() : on(i);
+            if (enabled) bits |= 1<<i;
+        }
         if (modules.get("Motion Art").isEnabled()) bits |= 64;
         if (modules.get("Dynamic Island").isEnabled()) bits |= 128;
-        StringBuilder out=new StringBuilder(String.format("CV1-%02x%x",bits,ModConfig.menuTheme));
-        for (String key : MODES) out.append(mode(key).index());
-        return out.append(modules.get(NEON).isEnabled()?1:0).toString();
+        int[] modes = new int[MODES.length];
+        for (int i=0;i<MODES.length;i++) modes[i]=mode(MODES[i]).index();
+        return StudioSceneCode.encode(bits, ModConfig.menuTheme, modes, modules.get(NEON).isEnabled(),
+                UiTheme.THEMES.length, modeCounts());
     }
 
     static boolean apply(String code) {
-        if (!valid(code)) return false;
-        int bits=Integer.parseInt(code.substring(4,6),16);
+        initModules();
+        StudioSceneCode.Scene scene = StudioSceneCode.decode(code, UiTheme.THEMES.length, modeCounts());
+        if (scene == null) return false;
+        int bits=scene.bits();
         Edit edit=new Edit();
-        int previous=ModConfig.menuTheme;
-        edit.undo.push(()->ModConfig.menuTheme=previous);
-        ModConfig.menuTheme=Character.digit(code.charAt(6),16);
-        for (int i=0;i<6;i++) edit.toggle(i,(bits & (1<<i))!=0);
-        edit.enable("Motion Art",(bits&64)!=0);
-        edit.enable("Dynamic Island",(bits&128)!=0);
-        for (int i=0;i<MODES.length;i++) edit.set(MODES[i],code.charAt(7+i)-'0');
-        edit.enable(NEON,code.endsWith("1"));
-        edit.finish(-1);
-        ModuleManager.syncGroups();
-        return true;
+        try {
+            int previous=ModConfig.menuTheme;
+            if (previous != scene.theme()) {
+                edit.undo.push(()->ModConfig.menuTheme=previous);
+                ModConfig.menuTheme=scene.theme();
+            }
+            for (int i=0;i<6;i++) {
+                boolean enabled=(bits & (1<<i))!=0;
+                // Applying a scene with Neon disabled must not start Neon temporarily.
+                if (i==1 || i==3) edit.flag(NEON+"/"+TOGGLES[i], enabled);
+                else edit.enable(TOGGLES[i], enabled);
+            }
+            edit.enable("Motion Art",(bits&64)!=0);
+            edit.enable("Dynamic Island",(bits&128)!=0);
+            for (int i=0;i<MODES.length;i++) edit.set(MODES[i],scene.modes()[i]);
+            edit.enable(NEON,scene.neon());
+            ModuleManager.syncGroups();
+            edit.finish(-1);
+            return true;
+        } catch (RuntimeException e) {
+            edit.restore();
+            ModuleManager.syncGroups();
+            return false;
+        }
     }
 
     private static boolean valid(String code) {
-        return code!=null && code.matches("CV1-[0-9a-fA-F]{2}[0-9a-cA-C][0-4][0-4][0-6][0-4][0-2][0-4][0-3][0-2][01]");
+        return StudioSceneCode.decode(code, UiTheme.THEMES.length, modeCounts()) != null;
     }
 
     public static void connection(boolean joined) {
@@ -93,11 +120,19 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
             apply(ModConfig.sceneBackup);
             ModConfig.sceneBackup=null;
         }
-        if (joined && ModConfig.autoProfile && valid(ModConfig.sceneCodes[slot()])) {
-            ModConfig.sceneBackup=code();
-            apply(ModConfig.sceneCodes[slot()]);
+        int slot=slot();
+        if (joined && ModConfig.autoProfile && ModConfig.sceneCodes!=null && slot>=0 && slot<ModConfig.sceneCodes.length
+                && valid(ModConfig.sceneCodes[slot])) {
+            String backup=code();
+            if (backup!=null && apply(ModConfig.sceneCodes[slot])) ModConfig.sceneBackup=backup;
         }
         history.clear();
+        look=-1;
+    }
+
+    static void invalidateHistory() {
+        history.clear();
+        look=-1;
     }
 
     private static ModeSetting mode(String key) { return (ModeSetting)settings.get(key); }
@@ -161,12 +196,20 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
 
         }
 
+        void restore() {
+            for (Runnable step : undo) {
+                try { step.run(); } catch (RuntimeException e) {
+                    System.err.println("[ChromaVisuals] Studio rollback step failed: " + e);
+                }
+            }
+        }
+
         void finish(int selected) {
             int previous=look;
             if (undo.isEmpty() && previous==selected) return;
             look=selected;
             history.push(() -> {
-                undo.forEach(Runnable::run);
+                restore();
                 look=previous;
             });
             if (history.size()>12) history.removeLast();
@@ -182,9 +225,14 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
         if (id==19) {
             comparison.apply(selected -> {
                 Edit edit=new Edit();
-                edit.preset(selected);
-                edit.finish(selected);
-                ModuleManager.syncGroups();
+                try {
+                    edit.preset(selected);
+                    ModuleManager.syncGroups();
+                    edit.finish(selected);
+                } catch (RuntimeException e) {
+                    edit.restore();
+                    ModuleManager.syncGroups();
+                }
             });
             return true;
         }

@@ -75,6 +75,7 @@ public final class ModuleConfigStore {
                 System.err.println("[ChromaVisuals] Could not restore settings of " + module.name() + ": " + e);
             }
         }
+        ModuleManager.syncGroups();
     }
 
     private static void applyEntry(Module module, Map<String, Map<String, String>> data) {
@@ -92,12 +93,8 @@ public final class ModuleConfigStore {
             return;
         }
 
+        // Restore settings before enabling: onEnable must see the configured mode/limits.
         String enabledRaw = entry.get("enabled");
-        // у группы переключатель вычисляется по её частям
-        if (enabledRaw != null && !(module instanceof net.developer.chromavisuals.api.module.ModuleGroup)) {
-            module.setEnabled(Boolean.parseBoolean(enabledRaw));
-        }
-
         for (Setting setting : module.settings()) {
             String raw = entry.get(setting.name());
 
@@ -115,6 +112,11 @@ public final class ModuleConfigStore {
 
         if (keybind != null && keyRaw != null) {
             keybind.deserialize(keyRaw);
+        }
+        // Group switches mirror their parts; malformed booleans must not disable a valid module.
+        if (!(module instanceof net.developer.chromavisuals.api.module.ModuleGroup)) {
+            if ("true".equalsIgnoreCase(enabledRaw)) module.setEnabled(true);
+            else if ("false".equalsIgnoreCase(enabledRaw)) module.setEnabled(false);
         }
     }
 

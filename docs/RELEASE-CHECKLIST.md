@@ -1,6 +1,6 @@
 # ChromaVisuals — release-кандидат / release candidate
 
-Этот чек-лист относится к Minecraft Java Edition **26.1.2** и ветке beta.13.
+Этот чек-лист относится к Minecraft Java Edition **26.1.2** и кандидату beta.16 RC.1.
 Он описывает критерии выпуска, **а не подтверждённые результаты тестов в игре**.
 A build that passes the package checks is not yet a GPU-tested release.
 
@@ -60,6 +60,7 @@ A build that passes the package checks is not yet a GPU-tested release.
 For CI and local developers (Python **3.11+**, JDK 25):
 
     ./gradlew build
+    python3 -B scripts/qa/assist_fixture.py
     python3 -B -m unittest discover -s scripts -p 'test_verify_release_jar.py'
     python3 -B scripts/verify_release_jar.py
 

@@ -17,9 +17,14 @@ final class OggDecoder implements AudioDecoder {
     private final int rate;
     private final int channels;
     private final long duration;
+    private boolean closed;
+    private static final int LIMIT=64*1024*1024;
 
     OggDecoder(Path file) throws Exception {
-        byte[] bytes = Files.readAllBytes(file);
+        if(Files.size(file)>LIMIT)throw new IOException("OGG exceeds the 64 MiB decoder limit");
+        byte[] bytes;
+        try(var in=Files.newInputStream(file)){bytes=in.readNBytes(LIMIT+1);}
+        if(bytes.length>LIMIT)throw new IOException("OGG exceeds the 64 MiB decoder limit");
         this.data = MemoryUtil.memAlloc(bytes.length);
         this.data.put(bytes).flip();
         int[] error = new int[1];
@@ -28,12 +33,12 @@ final class OggDecoder implements AudioDecoder {
             MemoryUtil.memFree(this.data);
             throw new IOException("Not an OGG Vorbis file (error " + error[0] + ")");
         }
-        try (STBVorbisInfo info = STBVorbisInfo.malloc()) {
-            STBVorbis.stb_vorbis_get_info(this.handle, info);
-            this.rate = info.sample_rate();
-            this.channels = info.channels();
-        }
-        this.duration = Math.round(STBVorbis.stb_vorbis_stream_length_in_seconds(this.handle) * 1000.0);
+        try {
+            try(STBVorbisInfo info=STBVorbisInfo.malloc()){
+                STBVorbis.stb_vorbis_get_info(handle,info);rate=info.sample_rate();channels=info.channels();
+            }
+            duration=Math.round(STBVorbis.stb_vorbis_stream_length_in_seconds(handle)*1000.0);
+        }catch(RuntimeException|LinkageError ex){STBVorbis.stb_vorbis_close(handle);MemoryUtil.memFree(data);throw ex;}
     }
 
     @Override
@@ -64,7 +69,6 @@ final class OggDecoder implements AudioDecoder {
 
     @Override
     public void close() {
-        STBVorbis.stb_vorbis_close(this.handle);
-        MemoryUtil.memFree(this.data);
+        if(!closed){closed=true;STBVorbis.stb_vorbis_close(handle);MemoryUtil.memFree(data);}
     }
 }

@@ -19,6 +19,7 @@ public class SpawnDistanceModule extends AssistModule {
         }
 
         var respawn = level.getLevelData().getRespawnData();
+        if (!level.dimension().equals(respawn.dimension())) return "To spawn: other dimension";
         BlockPos spawn = respawn.pos();
 
         double dist = Math.sqrt(player.distanceToSqr(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5));

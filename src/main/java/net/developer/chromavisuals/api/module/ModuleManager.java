@@ -7,6 +7,8 @@ import net.developer.chromavisuals.client.ChromaEngine;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Locale;
 
 /**
@@ -16,6 +18,35 @@ import java.util.Locale;
 public final class ModuleManager {
 
     private static final List<Module> MODULES = new ArrayList<>();
+    private static final long RETRY_NANOS = 1_000_000_000L, LOG_NANOS = 30_000_000_000L;
+    private static final Map<Module, Fault> HUD_FAULTS = new IdentityHashMap<>();
+    private static final Map<Module, Fault> TICK_FAULTS = new IdentityHashMap<>();
+    private static final class Fault {
+        long retryAt;
+        long lastWarn;
+        boolean warned;
+    }
+
+    private static boolean paused(Map<Module, Fault> faults, Module module, long now) {
+        Fault state = faults.get(module);
+        return state != null && state.retryAt != 0 && now - state.retryAt < 0;
+    }
+
+    private static void recovered(Map<Module, Fault> faults, Module module) {
+        Fault state = faults.get(module);
+        if (state != null) state.retryAt = 0;
+    }
+
+    private static void failed(Map<Module, Fault> faults, Module module, long now, String pass, RuntimeException failure) {
+        Fault state = faults.computeIfAbsent(module, ignored -> new Fault());
+        state.retryAt = now + RETRY_NANOS;
+        if (!state.warned || now - state.lastWarn >= LOG_NANOS) {
+            state.warned = true;
+            state.lastWarn = now;
+            System.err.println("[ChromaVisuals] " + pass + " failed in " + module.name() + "; retry in 1 s");
+            failure.printStackTrace(System.err);
+        }
+    }
 
     private ModuleManager() {
     }
@@ -129,36 +160,47 @@ public final class ModuleManager {
 
     public static void tickAll() {
         syncGroups();
+        long now = System.nanoTime();
         for (Module module : MODULES) {
-            if (module.isEnabled()) {
-                long start = ChromaEngine.meter.running() ? System.nanoTime() : 0;
+            if (!module.isEnabled() || paused(TICK_FAULTS, module, now)) continue;
+            long start = ChromaEngine.meter.running() ? System.nanoTime() : 0;
+            try {
                 module.onTick();
-                ChromaEngine.record(module,start);
+                recovered(TICK_FAULTS, module);
+            } catch (RuntimeException failure) {
+                failed(TICK_FAULTS, module, now, "Tick", failure);
+            } finally {
+                ChromaEngine.record(module, start);
             }
         }
     }
 
     public static void renderHudAll(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+        long now = System.nanoTime();
         for (Module module : MODULES) {
-            if (module.isEnabled()) {
-                // свой слой на каждую функцию: так игра быстрее раскладывает элементы HUD
+            if (!module.isEnabled() || paused(HUD_FAULTS, module, now)) continue;
+            try {
                 graphics.nextStratum();
                 float scale = module instanceof HudDraggable d ? d.hudScale() : 1f;
-                if (scale != 1f) {
-                    // масштаб из режима редактирования HUD: увеличиваем от левого верхнего угла элемента
-                    HudDraggable d = (HudDraggable) module;
-                    int hx = d.hudX();
-                    int hy = d.hudY();
+                if (Float.isFinite(scale) && scale > 0f && scale != 1f && module instanceof HudDraggable d) {
+                    // The editor's frame follows the actual edge-clamped draw position.
+                    int hx = d.hudDrawX(), hy = d.hudDrawY();
                     var pose = graphics.pose();
                     pose.pushMatrix();
-                    pose.translate(hx, hy);
-                    pose.scale(scale, scale);
-                    pose.translate(-hx, -hy);
-                    module.renderHud(graphics, deltaTracker);
-                    pose.popMatrix();
+                    try {
+                        pose.translate(hx, hy);
+                        pose.scale(scale, scale);
+                        pose.translate(-hx, -hy);
+                        module.renderHud(graphics, deltaTracker);
+                    } finally {
+                        pose.popMatrix();
+                    }
                 } else {
                     module.renderHud(graphics, deltaTracker);
                 }
+                recovered(HUD_FAULTS, module);
+            } catch (RuntimeException failure) {
+                failed(HUD_FAULTS, module, now, "HUD", failure);
             }
         }
     }
@@ -166,7 +208,13 @@ public final class ModuleManager {
     /** Вызывается при закрытии клиента: модули возвращают изменённые настройки игры. */
     public static void shutdownAll() {
         for (Module module : MODULES) {
-            module.onClientStopping();
+            try {
+                module.onClientStopping();
+            } catch (RuntimeException failure) {
+                System.err.println("[ChromaVisuals] Shutdown cleanup failed in " + module.name() + ": " + failure);
+            }
         }
+        HUD_FAULTS.clear();
+        TICK_FAULTS.clear();
     }
 }

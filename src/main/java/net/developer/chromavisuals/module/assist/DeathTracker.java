@@ -1,84 +1,46 @@
 package net.developer.chromavisuals.module.assist;
 
+import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.module.qol.NotepadModule;
+import net.developer.chromavisuals.notepad.Notepad;
 import net.developer.chromavisuals.waypoint.WaypointManager;
 import net.minecraft.client.Minecraft;
 
-/**
- * Клиентское отслеживание смерти: позиция игрока после респавна сбрасывается
- * пакетом сервера раньше, чем удобно перехватывать миксином без риска
- * несовместимости с 26.1.2, поэтому используем простой и надёжный способ -
- * следим за HP на каждый тик и фиксируем последнюю известную позицию
- * ДО того, как она обнулится респавном.
- */
+/** Read the position of the actual dead player before respawn, once per death. */
 public final class DeathTracker {
+    private static final DeathMemory MEMORY = new DeathMemory();
 
-    private static float lastHealth = 20.0f;
-    private static double lastX, lastY, lastZ;
-    private static String lastDimension = "";
-
-    private static Double deathX, deathY, deathZ;
-    private static String deathDimension;
-
-    private DeathTracker() {
-    }
+    private DeathTracker() {}
 
     public static void tick() {
-        var player = Minecraft.getInstance().player;
-        var level = Minecraft.getInstance().level;
-
-        if (player == null || level == null) {
-            return;
-        }
-
-        float health = player.getHealth();
-        boolean justDied = lastHealth > 0f && health <= 0f;
-
-        if (justDied) {
-            deathX = lastX;
-            deathY = lastY;
-            deathZ = lastZ;
-            deathDimension = lastDimension;
-
-            // запись в историю смертей блокнота
-            if (net.developer.chromavisuals.module.qol.NotepadModule.logsDeaths()) {
-                String cause = "";
-                try {
-                    cause = player.getCombatTracker().getDeathMessage().getString();
-                } catch (Exception ignored) {
-                    // на клиенте трекер урона бывает неполным
-                }
-                net.developer.chromavisuals.notepad.Notepad.logDeath(lastX, lastY, lastZ, lastDimension, cause, player.experienceLevel);
+        Minecraft mc = Minecraft.getInstance();
+        var player = mc.player;
+        var level = mc.level;
+        if (player == null || level == null) return;
+        var point = MEMORY.observe(mc.getConnection(), level.dimension().identifier().toString(),
+                player.getHealth(), player.getX(), player.getY(), player.getZ());
+        if (point == null) return;
+        if (NotepadModule.logsDeaths()) {
+            String cause = "";
+            try {
+                cause = player.getCombatTracker().getDeathMessage().getString();
+            } catch (Exception ignored) {
+                // A client's combat tracker may not have the cause.
             }
-
-            if (net.developer.chromavisuals.ModConfig.autoDeathWaypoint) {
-                WaypointManager.setDeathWaypoint(lastX, lastY, lastZ, lastDimension);
-            }
+            Notepad.logDeath(point.x(), point.y(), point.z(), point.dimension(), cause, player.experienceLevel);
         }
-
-        lastHealth = health;
-        lastX = player.getX();
-        lastY = player.getY();
-        lastZ = player.getZ();
-        lastDimension = level.dimension().identifier().toString();
+        if (ModConfig.autoDeathWaypoint) {
+            WaypointManager.setDeathWaypoint(point.x(), point.y(), point.z(), point.dimension());
+        }
     }
 
-    public static boolean hasDeathPoint() {
-        return deathX != null;
+    private static DeathMemory.Point point() {
+        return MEMORY.current(Minecraft.getInstance().getConnection());
     }
 
-    public static double x() {
-        return deathX;
-    }
-
-    public static double y() {
-        return deathY;
-    }
-
-    public static double z() {
-        return deathZ;
-    }
-
-    public static String dimension() {
-        return deathDimension;
-    }
+    public static boolean hasDeathPoint() { return point() != null; }
+    public static double x() { var p = point(); return p == null ? Double.NaN : p.x(); }
+    public static double y() { var p = point(); return p == null ? Double.NaN : p.y(); }
+    public static double z() { var p = point(); return p == null ? Double.NaN : p.z(); }
+    public static String dimension() { var p = point(); return p == null ? null : p.dimension(); }
 }

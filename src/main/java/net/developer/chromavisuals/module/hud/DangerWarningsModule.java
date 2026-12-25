@@ -40,9 +40,9 @@ public class DangerWarningsModule extends Module {
                     && p.level().getFluidState(pos).isEmpty()) {
                 pos.setY(--ground);
             }
-            boolean water = !p.level().getFluidState(pos).isEmpty();
+            boolean water = p.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER);
             double total = p.fallDistance + (p.getY() - (ground + 1));
-            float damage = (float) Math.max(0, total - 3 - p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SAFE_FALL_DISTANCE) + 3);
+            float damage = (float) Math.max(0, total - p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SAFE_FALL_DISTANCE));
             if (!water && damage >= p.getHealth() + p.getAbsorptionAmount() - 1) {
                 return "DEADLY FALL!";
             }

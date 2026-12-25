@@ -142,7 +142,7 @@ public class TargetHudModule extends Module implements HudDraggable {
         int py = hudY();
         int w = hudWidth();
         int h = hudHeight();
-        if (style.index()==3 && (w<120 || h>g.guiHeight())) return;
+        if (w<120 || h>HudViewport.logical(g.guiHeight(),hudScale())) return;
 
         String name = target == null ? "Target name" : target.getName().getString();
         float max = target == null ? 20f : Math.max(1f, nonNegative(target.getMaxHealth()));
@@ -404,19 +404,19 @@ public class TargetHudModule extends Module implements HudDraggable {
     @Override
     public int hudX() {
         int px=Math.round(this.x.get());
-        return style.index()==3?Math.max(0,Math.min(px,Minecraft.getInstance().getWindow().getGuiScaledWidth()-hudWidth())):px;
+        return HudViewport.clampPosition(px,Minecraft.getInstance().getWindow().getGuiScaledWidth(),hudWidth(),hudScale());
     }
 
     @Override
     public int hudY() {
         int py=Math.round(this.y.get());
-        return style.index()==3?Math.max(0,Math.min(py,Minecraft.getInstance().getWindow().getGuiScaledHeight()-hudHeight())):py;
+        return HudViewport.clampPosition(py,Minecraft.getInstance().getWindow().getGuiScaledHeight(),hudHeight(),hudScale());
     }
 
     @Override
     public int hudWidth() {
         int w=Math.round(this.width.get());
-        return style.index()==3?Math.min(w,Minecraft.getInstance().getWindow().getGuiScaledWidth()):w;
+        return Math.min(w,HudViewport.logical(Minecraft.getInstance().getWindow().getGuiScaledWidth(),hudScale()));
     }
 
     @Override

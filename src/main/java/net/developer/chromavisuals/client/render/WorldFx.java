@@ -23,6 +23,8 @@ import net.developer.chromavisuals.module.visuals.BloomModule;
 import net.developer.chromavisuals.module.visuals.MotionBlurModule;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -33,6 +35,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.util.OptionalInt;
@@ -54,8 +58,10 @@ public final class WorldFx {
     private static final int VEC4_UBO = 16;
     private static final int FINAL_UBO = 4 * 16;
 
+    private static final Logger LOG=LoggerFactory.getLogger("ChromaVisuals/WorldFx");
     private static final Matrix4f projection = new Matrix4f();
     private static boolean haveProjection;
+    private static boolean worldUsedThisFrame;
 
     private static RenderPipeline worldPipeline;
     private static RenderPipeline motionPipeline;
@@ -87,14 +93,59 @@ public final class WorldFx {
     private static Vec3 prevCam = Vec3.ZERO;
     private static long prevNanos;
     private static boolean havePrev;
+    private static ClientLevel prevLevel;
+    private static Entity prevEntity;
+    private static int prevWidth,prevHeight;
+
+    static {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, client) -> releaseSession());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
+                client -> releaseSession());
+    }
 
     private WorldFx() {
     }
 
+    /** A missing or skipped projection hook must not reuse the matrix from an earlier frame. */
+    public static void beginFrame() {
+        haveProjection=false;
+        worldUsedThisFrame=false;
+    }
+
+    private static void clearMotion() {
+        havePrev=false;
+        prevLevel=null;
+        prevEntity=null;
+        prevCam=Vec3.ZERO;
+    }
+
+    private static void suspend() {
+        clearMotion();
+        WORLD.idle();
+        MOTION.idle();
+        POST.idle();
+        if (copy!=null || bloomA!=null || bloomB!=null) closeTextures();
+    }
+
+    private static void releaseSession() {
+        beginFrame();
+        clearMotion();
+        WORLD.release();
+        MOTION.release();
+        POST.release();
+        closeTextures();
+        closeUniforms();
+    }
+
     /** Из миксина: матрица проекции мира текущего кадра (с FOV, покачиванием и тошнотой). */
     public static void captureProjection(Matrix4f m) {
-        projection.set(m);
-        haveProjection = true;
+        if (m != null && m.isFinite() && Math.abs(m.determinant()) > 1.0e-8f) {
+            projection.set(m);
+            haveProjection = true;
+        } else {
+            haveProjection = false;
+        }
     }
 
     /** Повторить попытку после включения функции или смены настроек. */
@@ -102,7 +153,7 @@ public final class WorldFx {
         WORLD.reset();
         MOTION.reset();
         POST.reset();
-        havePrev = false;
+        clearMotion();
     }
 
     private static GpuSampler linear() {
@@ -116,16 +167,18 @@ public final class WorldFx {
     /** Мир уже нарисован, руки ещё нет. */
     public static void applyWorld() {
         if (OptimizationModule.skipHeavyPasses() || net.developer.chromavisuals.compat.IrisCompat.shaderActive()) {
-            havePrev = false;
-            if (copy != null) closeTextures();
+            suspend();
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         if (!haveProjection || mc.level == null) {
+            clearMotion(); WORLD.idle(); MOTION.idle();
             return;
         }
         RenderTarget main = mc.getMainRenderTarget();
-        if (main.getDepthTextureView() == null || main.getColorTexture() == null) {
+        if (main.getDepthTextureView() == null || main.getColorTexture() == null || main.getColorTextureView()==null
+                || main.width<=0 || main.height<=0) {
+            clearMotion(); WORLD.idle(); MOTION.idle();
             return;
         }
         applyWorldFx(mc, main);
@@ -170,11 +223,13 @@ public final class WorldFx {
             }
             boolean raysOn = rays && raysStrength > 0.001f;
             if (!ao && !raysOn && !hz) {
+                WORLD.idle();
                 return; // No visible effect: don't copy the full frame or allocate GPU targets.
             }
 
-            ensureResources(main);
+            ensureResources(main,false);
             copyFrame(main);
+            worldUsedThisFrame=true;
             Matrix4f invProj = new Matrix4f(projection).invert();
             Matrix4f invViewRot = new Matrix4f().rotation(rot);
             int hazeRgb = hz ? haze.hazeColor(camera, partial) : 0;
@@ -213,8 +268,8 @@ public final class WorldFx {
 
     private static void applyMotion(Minecraft mc, RenderTarget main) {
         MotionBlurModule mb = MotionBlurModule.INSTANCE;
-        if (mb == null || !mb.isEnabled() || MOTION.off()) {
-            havePrev = false;
+        if (mb == null || !mb.isEnabled() || MOTION.off() || mc.isPaused()) {
+            clearMotion();
             MOTION.idle();
             return;
         }
@@ -223,15 +278,17 @@ public final class WorldFx {
         Vec3 cam = camera.position();
         long now = System.nanoTime();
         try {
-            if (havePrev) {
+            if (havePrev && prevLevel==mc.level && prevEntity==mc.getCameraEntity()
+                    && prevWidth==main.width && prevHeight==main.height) {
                 double dt = (now - prevNanos) / 1.0e9;
                 Vec3 delta = cam.subtract(prevCam);
                 // телепорт, смена мира или долгая пауза - этот кадр не размываем
                 if (dt > 0.0 && dt < 0.25 && delta.lengthSqr() < 16.0) {
                     float exposure = (float) (mb.shutter() / (60.0 * Math.max(dt, 1.0 / 500.0)));
                     exposure = Math.min(exposure, 4f);
-                    ensureResources(main);
+                    ensureResources(main,false);
                     copyFrame(main);
+                    worldUsedThisFrame=true;
                     Matrix4f invProj = new Matrix4f(projection).invert();
                     Matrix4f invViewRot = new Matrix4f().rotation(rot);
                     Matrix4f prevViewProj = new Matrix4f(prevProj).mul(new Matrix4f().rotation(new Quaternionf(prevRot).conjugate()));
@@ -257,19 +314,30 @@ public final class WorldFx {
             }
         } catch (RuntimeException e) {
             MOTION.fail("motion blur: " + e);
+            clearMotion();
+            return;
         }
         prevProj.set(projection);
         prevRot.set(rot);
         prevCam = cam;
         prevNanos = now;
+        prevLevel=mc.level;
+        prevEntity=mc.getCameraEntity();
+        prevWidth=main.width;prevHeight=main.height;
         havePrev = true;
     }
 
     /** Рука нарисована, интерфейса ещё нет: свечение и цветокоррекция всего кадра. */
     public static void applyPost() {
-        if (OptimizationModule.skipHeavyPasses() || net.developer.chromavisuals.compat.IrisCompat.shaderActive()) return;
+        if (OptimizationModule.skipHeavyPasses() || net.developer.chromavisuals.compat.IrisCompat.shaderActive()) {
+            suspend();
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || POST.off()) {
+            POST.idle();
+            if (!worldUsedThisFrame) closeTextures();
+            else closeBloom();
             return;
         }
         BloomModule bloom = BloomModule.INSTANCE;
@@ -278,14 +346,18 @@ public final class WorldFx {
         boolean doGrade = fx != null && fx.isEnabled() && fx.gradeEnabled();
         if (!doBloom && !doGrade) {
             POST.idle();
+            if (!worldUsedThisFrame) closeTextures();
+            else closeBloom();
             return;
         }
+        if (!doBloom) closeBloom();
         RenderTarget main = mc.getMainRenderTarget();
-        if (main.getColorTexture() == null) {
+        if (main.getColorTexture() == null || main.getColorTextureView()==null || main.width<=0 || main.height<=0) {
+            POST.idle();
             return;
         }
         try {
-            ensureResources(main);
+            ensureResources(main,doBloom);
             copyFrame(main);
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
             if (doBloom) {
@@ -302,7 +374,7 @@ public final class WorldFx {
                     pass.draw(0, 3);
                 }
                 // 2) размытие: один или два круга (второй шире)
-                int rounds = bloom.rounds();
+                int rounds = Math.max(1,Math.min(blurUbo.length/2,bloom.rounds()));
                 for (int r = 0; r < rounds; r++) {
                     float spread = 1f + r * 1.5f;
                     writeVec4(blurUbo[r * 2], spread / qw, 0f, 0f, 0f);
@@ -360,56 +432,83 @@ public final class WorldFx {
                 color.getWidth(0), color.getHeight(0));
     }
 
-    private static void ensureResources(RenderTarget main) {
-        if (worldPipeline == null) {
-            worldPipeline = pipeline("worldfx", "WorldFx", "InSampler", "DepthSampler");
-            motionPipeline = pipeline("motion", "Motion", "InSampler", "DepthSampler");
-            downPipeline = pipeline("bloom_down", "BloomDown", "InSampler");
-            blurPipeline = pipeline("bloom_blur", "BloomBlur", "InSampler");
-            finalPipeline = pipeline("final", "Final", "InSampler", "BloomSampler");
-            probePipeline = pipeline("probe", null, "InSampler", "OutSampler");
-            worldUbo = ubo("world fx", WORLD_UBO);
-            motionUbo = ubo("motion blur", MOTION_UBO);
-            downUbo = ubo("bloom down", VEC4_UBO);
-            for (int i = 0; i < blurUbo.length; i++) {
-                blurUbo[i] = ubo("bloom blur", VEC4_UBO);
+    private static void ensureResources(RenderTarget main, boolean needBloom) {
+        // A partially created set is never considered initialized.
+        if (worldPipeline==null || worldUbo==null || motionUbo==null || downUbo==null || finalUbo==null
+                || blurUbo[0]==null || blurUbo[1]==null || blurUbo[2]==null || blurUbo[3]==null) {
+            closeUniforms();
+            try {
+                worldPipeline=pipeline("worldfx","WorldFx","InSampler","DepthSampler");
+                motionPipeline=pipeline("motion","Motion","InSampler","DepthSampler");
+                downPipeline=pipeline("bloom_down","BloomDown","InSampler");
+                blurPipeline=pipeline("bloom_blur","BloomBlur","InSampler");
+                finalPipeline=pipeline("final","Final","InSampler","BloomSampler");
+                probePipeline=pipeline("probe",null,"InSampler","OutSampler");
+                worldUbo=ubo("world fx",WORLD_UBO);
+                motionUbo=ubo("motion blur",MOTION_UBO);
+                downUbo=ubo("bloom down",VEC4_UBO);
+                for (int i=0;i<blurUbo.length;i++) blurUbo[i]=ubo("bloom blur",VEC4_UBO);
+                finalUbo=ubo("final",FINAL_UBO);
+            } catch (RuntimeException failure) {
+                closeUniforms();
+                throw failure;
             }
-            finalUbo = ubo("final", FINAL_UBO);
         }
-        GpuTexture color = main.getColorTexture();
-        int w = color.getWidth(0);
-        int h = color.getHeight(0);
-        if (copy == null || copy.getWidth(0) != w || copy.getHeight(0) != h || copy.getFormat() != color.getFormat()) {
+        GpuTexture color=main.getColorTexture();
+        int w=color.getWidth(0),h=color.getHeight(0);
+        var device=RenderSystem.getDevice();
+        if (copy==null || copyView==null || copy.getWidth(0)!=w || copy.getHeight(0)!=h || copy.getFormat()!=color.getFormat()) {
             closeTextures();
-            var device = RenderSystem.getDevice();
-            copy = device.createTexture(label("fx copy"), GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                    color.getFormat(), w, h, 1, 1);
-            copyView = device.createTextureView(copy);
-            int qw = Math.max(1, w / 4);
-            int qh = Math.max(1, h / 4);
-            int usage = GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING;
-            bloomA = device.createTexture(label("bloom A"), usage, TextureFormat.RGBA8, qw, qh, 1, 1);
-            bloomAView = device.createTextureView(bloomA);
-            bloomB = device.createTexture(label("bloom B"), usage, TextureFormat.RGBA8, qw, qh, 1, 1);
-            bloomBView = device.createTextureView(bloomB);
+            try {
+                copy=device.createTexture(label("fx copy"),GpuTexture.USAGE_COPY_DST|GpuTexture.USAGE_TEXTURE_BINDING,
+                        color.getFormat(),w,h,1,1);
+                copyView=device.createTextureView(copy);
+            } catch (RuntimeException failure) {
+                closeTextures();
+                throw failure;
+            }
+        }
+        if (needBloom && (bloomA==null || bloomB==null || bloomAView==null || bloomBView==null)) {
+            closeBloom();
+            try {
+                int qw=Math.max(1,w/4),qh=Math.max(1,h/4);
+                int usage=GpuTexture.USAGE_RENDER_ATTACHMENT|GpuTexture.USAGE_TEXTURE_BINDING;
+                bloomA=device.createTexture(label("bloom A"),usage,TextureFormat.RGBA8,qw,qh,1,1);
+                bloomAView=device.createTextureView(bloomA);
+                bloomB=device.createTexture(label("bloom B"),usage,TextureFormat.RGBA8,qw,qh,1,1);
+                bloomBView=device.createTextureView(bloomB);
+            } catch (RuntimeException failure) {
+                closeBloom();
+                throw failure;
+            }
         }
     }
 
-    private static void closeTextures() {
-        for (AutoCloseable c : new AutoCloseable[]{copyView, copy, bloomAView, bloomA, bloomBView, bloomB}) {
-            if (c != null) {
-                try {
-                    c.close();
-                } catch (Exception ignored) {
-                }
-            }
+    private static void closeResource(AutoCloseable resource) {
+        if (resource!=null) {
+            try { resource.close(); }
+            catch (Exception e) { LOG.warn("Could not close a ChromaVisuals GPU resource",e); }
         }
-        copy = null;
-        copyView = null;
-        bloomA = null;
-        bloomAView = null;
-        bloomB = null;
-        bloomBView = null;
+    }
+
+    private static void closeBloom() {
+        closeResource(bloomAView); closeResource(bloomA);
+        closeResource(bloomBView); closeResource(bloomB);
+        bloomAView=bloomBView=null;
+        bloomA=bloomB=null;
+    }
+
+    private static void closeTextures() {
+        closeResource(copyView); closeResource(copy);
+        copyView=null; copy=null;
+        closeBloom();
+    }
+
+    private static void closeUniforms() {
+        closeResource(worldUbo); closeResource(motionUbo); closeResource(downUbo); closeResource(finalUbo);
+        worldUbo=motionUbo=downUbo=finalUbo=null;
+        for (int i=0;i<blurUbo.length;i++) { closeResource(blurUbo[i]); blurUbo[i]=null; }
+        worldPipeline=motionPipeline=downPipeline=blurPipeline=finalPipeline=probePipeline=null;
     }
 
     private static RenderPipeline pipeline(String name, String uniform, String... samplers) {
@@ -443,6 +542,7 @@ public final class WorldFx {
         private long nextProbe;
         private boolean inFlight;
         private int strikes;
+        private long generation, request;
         private GpuTexture probe;
         private GpuTextureView probeView;
         private GpuBuffer probeBuffer;
@@ -460,34 +560,55 @@ public final class WorldFx {
             this.frames = 0;
             this.strikes = 0;
             this.nextProbe = 0;
+            generation++; // ignore an older in-flight readback after settings changed
         }
 
         /** Этап сейчас не нужен: следующее включение снова проверим с первых кадров. */
         void idle() {
-            this.frames = 0;
+            if (frames!=0 || strikes!=0) {
+                frames=0;strikes=0;nextProbe=0;generation++;
+            }
         }
 
         void fail(String why) {
             this.failed = true;
-            System.err.println("[ChromaVisuals] " + this.name + " turned off: " + why);
+            generation++;
+            LOG.warn("{} turned off: {}",this.name,why);
+        }
+
+        private void closeProbe() {
+            generation++; request++; inFlight=false;
+            closeResource(probeView); closeResource(probe); closeResource(probeBuffer);
+            probeView=null; probe=null; probeBuffer=null;
+        }
+
+        void release() {
+            closeProbe();
+            reset();
         }
 
         /** После прохода: иногда сравниваем яркость кадра до и после (копия = "до", основной буфер = "после"). */
         void afterPass(RenderTarget main) {
             this.frames++;
-            long now = System.currentTimeMillis();
-            boolean due = this.frames == 5 || this.frames == 30 || (this.frames > 30 && now >= this.nextProbe);
+            long now = System.nanoTime();
+            boolean due = this.frames == 5 || this.frames == 30 || (this.frames > 30 && (nextProbe==0 || now-nextProbe>=0));
             if (!due || this.inFlight) {
                 return;
             }
-            this.nextProbe = now + 4000;
+            this.nextProbe = now + 4_000_000_000L;
             try {
                 var device = RenderSystem.getDevice();
-                if (this.probe == null) {
-                    this.probe = device.createTexture(label("probe"), GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_COPY_SRC,
-                            TextureFormat.RGBA8, 2, 1, 1, 1);
-                    this.probeView = device.createTextureView(this.probe);
-                    this.probeBuffer = device.createBuffer(label("probe"), GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, 8);
+                if (this.probe == null || this.probeView==null || this.probeBuffer==null) {
+                    closeProbe();
+                    try {
+                        this.probe=device.createTexture(label("probe"),GpuTexture.USAGE_RENDER_ATTACHMENT|GpuTexture.USAGE_COPY_SRC,
+                                TextureFormat.RGBA8,2,1,1,1);
+                        this.probeView=device.createTextureView(this.probe);
+                        this.probeBuffer=device.createBuffer(label("probe"),GpuBuffer.USAGE_MAP_READ|GpuBuffer.USAGE_COPY_DST,8);
+                    } catch (RuntimeException failure) {
+                        closeProbe();
+                        throw failure;
+                    }
                 }
                 CommandEncoder encoder = device.createCommandEncoder();
                 try (RenderPass pass = encoder.createRenderPass(label("probe"), this.probeView, OptionalInt.empty())) {
@@ -496,15 +617,19 @@ public final class WorldFx {
                     pass.bindTexture("OutSampler", main.getColorTextureView(), linear());
                     pass.draw(0, 3);
                 }
-                this.inFlight = true;
-                encoder.copyTextureToBuffer(this.probe, this.probeBuffer, 0L, this::readProbe, 0);
+                long ticket=++request,epoch=generation;
+                GpuBuffer buffer=probeBuffer;
+                this.inFlight=true;
+                encoder.copyTextureToBuffer(this.probe,buffer,0L,() -> readProbe(buffer,epoch,ticket),0);
             } catch (RuntimeException e) {
                 this.inFlight = false; // проверка не удалась - сам эффект не трогаем
             }
         }
 
-        private void readProbe() {
-            try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(this.probeBuffer, true, false)) {
+        private void readProbe(GpuBuffer buffer,long epoch,long ticket) {
+            if (ticket!=request) return; // resources were released/recreated
+            if (epoch!=generation || failed) { inFlight=false; return; }
+            try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(buffer, true, false)) {
                 ByteBuffer d = view.data();
                 float before = (d.get(0) & 0xFF) / 255f;
                 float after = (d.get(4) & 0xFF) / 255f;
@@ -520,7 +645,7 @@ public final class WorldFx {
                 }
             } catch (RuntimeException ignored) {
             } finally {
-                this.inFlight = false;
+                if (ticket==request) this.inFlight = false;
             }
         }
 

@@ -21,11 +21,13 @@ final class LayerGuard<T> {
         this.reporter = reporter;
     }
 
-    void render(T frame, long now) {
-        if (failures != 0 && now - retryAt < 0) return;
+    // false means the current layer may have left an unfinished vertex batch.
+    boolean render(T frame, long now) {
+        if (failures != 0 && now - retryAt < 0) return true;
         try {
             draw.accept(frame);
             failures = 0;
+            return true;
         } catch (RuntimeException ex) {
             // Stop a broken effect from throwing (and building a stack trace) on every frame.
             failures = Math.min(4, failures + 1);
@@ -37,6 +39,14 @@ final class LayerGuard<T> {
                 lastReport = now;
                 reporter.warn(ex, delay);
             }
+            return false;
         }
+    }
+
+    void reset() {
+        failures = 0;
+        retryAt = 0;
+        reported = false;
+        lastReport = 0;
     }
 }

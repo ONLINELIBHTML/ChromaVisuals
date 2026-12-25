@@ -40,6 +40,7 @@ public class BooleanSetting extends Setting {
 
     @Override
     public void deserialize(String raw) {
-        this.value = Boolean.parseBoolean(raw);
+        if ("true".equalsIgnoreCase(raw)) this.value = true;
+        else if ("false".equalsIgnoreCase(raw)) this.value = false;
     }
 }

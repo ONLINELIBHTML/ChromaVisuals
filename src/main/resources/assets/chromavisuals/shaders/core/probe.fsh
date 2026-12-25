@@ -19,7 +19,10 @@ void main() {
         for (int x = 0; x < 8; x++) {
             vec2 uv = (vec2(x, y) + 0.5) / 8.0;
             vec3 c = after ? texture(OutSampler, uv).rgb : texture(InSampler, uv).rgb;
-            bad += (any(isnan(c)) ? 1.0 : 0.0);
+            if (any(isnan(c)) || any(isinf(c))) {
+                bad += 1.0;
+                c = vec3(0.0);
+            }
             sum += dot(clamp(c, 0.0, 1.0), LUMA);
         }
     }

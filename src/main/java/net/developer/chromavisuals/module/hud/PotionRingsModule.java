@@ -48,7 +48,9 @@ public class PotionRingsModule extends Module implements HudDraggable {
     private final BooleanSetting blink = register(new BooleanSetting("Blink When Ending", "The ring blinks during the last 10 seconds", true));
     private final NumberSetting scale = register(new NumberSetting("Scale", "Size of the panel", 0.6f, 2f, 0.05f, 1f, "x"));
 
-    private final Map<Holder<MobEffect>, Integer> maxDuration = new HashMap<>();
+    private record Timer(int max,int last,int amp) {}
+    private final Map<Holder<MobEffect>,Timer> timers=new HashMap<>();
+    private Object world,owner;private int shownWidth=140,shownHeight=36;
 
     public PotionRingsModule() {
         super("Potion Rings", "Effects as shrinking rings", Category.HUD, false);
@@ -57,6 +59,7 @@ public class PotionRingsModule extends Module implements HudDraggable {
         this.y.setVisible(false);
     }
 
+    @Override protected void onDisable(){timers.clear();owner=world=null;}
     /** Скрывать ли ванильные значки эффектов (проверяется заменой HUD-элемента). */
     public boolean hidesVanilla() {
         return this.isEnabled() && this.hideVanilla.get() && ModConfig.hudEnabled;
@@ -88,32 +91,50 @@ public class PotionRingsModule extends Module implements HudDraggable {
             return;
         }
 
-        List<MobEffectInstance> list = this.effects(mc);
-        this.maxDuration.keySet().removeIf(h -> !mc.player.hasEffect(h));
+        if(world!=mc.level||owner!=mc.player){timers.clear();world=mc.level;owner=mc.player;}
+        List<MobEffectInstance> list=this.effects(mc);
+        timers.keySet().removeIf(h->!mc.player.hasEffect(h));
         boolean editing = mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen;
         if (list.isEmpty() && !editing) {
             return;
         }
 
         Font font = mc.font;
-        float s = this.scale.get();
-        int px = Math.round(this.x.get());
-        int py = Math.round(this.y.get());
+        float s=scale.get();
+        float combined=s*HudViewport.scale(hudScale());
+        boolean column=layout.index()==1;
+        int maxW=HudViewport.logical(g.guiWidth(),combined),maxH=HudViewport.logical(g.guiHeight(),combined);
+        if(maxW<this.cell()||maxH<RING+14)return;
+        int maxRows=column?Math.max(1,(maxH+3)/(RING+9)):Math.max(1,(maxW+3)/(this.cell()+3));
+        int visible=Math.min(list.size(),maxRows);
+        int contentW=column?this.cell():Math.max(1,visible)*(this.cell()+3)-3;
+        if(column)for(int j=0;j<visible;j++){
+            MobEffectInstance v=list.get(j);
+            String nm=v.getEffect().value().getDisplayName().getString()+(v.getAmplifier()>0?" "+roman(v.getAmplifier()+1):"");
+            contentW=Math.max(contentW,RING+28+Math.max(ModFont.width(font,nm),ModFont.width(font,v.isInfiniteDuration()?"∞":formatTime(v.getDuration()))));
+        }
+        shownWidth=Math.round(Math.min(contentW,maxW)*s);
+        shownHeight=Math.round((column?Math.max(RING+14,visible*(RING+9)-3):RING+14)*s);
+        int px=HudViewport.clampPosition(Math.round(x.get()),g.guiWidth(),shownWidth,hudScale());
+        int py=HudViewport.clampPosition(Math.round(y.get()),g.guiHeight(),shownHeight,hudScale());
 
         g.pose().pushMatrix();
         g.pose().translate(px, py);
         g.pose().scale(s, s);
 
-        boolean column = this.layout.index() == 1;
+
         if (list.isEmpty()) {
             HudStyle.island(g, 0, 0, this.cell(), RING + 14, 0.6f);
             UiTheme.textCentered(g, font, "FX", this.cell() / 2, (RING + 14) / 2 - 4, UiTheme.TEXT_FAINT);
         }
 
         int i = 0;
-        for (MobEffectInstance e : list) {
-            int dur = e.getDuration();
-            int max = this.maxDuration.merge(e.getEffect(), dur, Math::max);
+        for(MobEffectInstance e:list) {
+            int dur=e.getDuration();
+            Timer prior=timers.get(e.getEffect());
+            int max=prior==null||prior.last<0||dur>prior.last+1||prior.amp!=e.getAmplifier()?dur:Math.max(prior.max,dur);
+            timers.put(e.getEffect(),new Timer(max,dur,e.getAmplifier()));
+            if(i>=visible)continue;
             float frac = e.isInfiniteDuration() ? 1f : Math.max(0f, Math.min(1f, dur / (float) Math.max(1, max)));
 
             String time = e.isInfiniteDuration() ? "∞" : formatTime(dur);
@@ -123,14 +144,14 @@ public class PotionRingsModule extends Module implements HudDraggable {
             int cx, cy, cw, ch;
             if (column) {
                 String name = e.getEffect().value().getDisplayName().getString() + (level.isEmpty() ? "" : " " + level);
-                cw = RING + 12 + Math.max(ModFont.width(font, name), ModFont.width(font, time)) + 8;
+                cw=Math.min(maxW,RING+20+Math.max(ModFont.width(font,name),ModFont.width(font,time)));
                 ch = RING + 6;
                 cx = 0;
                 cy = i * (ch + 3);
                 HudStyle.island(g, cx, cy, cw, ch, 1f);
                 this.ring(g, cx + 3, cy + 3, frac, color, e);
-                ModFont.draw(g, font, name, cx + RING + 9, cy + 5, UiTheme.TEXT, HudStyle.style() != HudStyle.GLASS);
-                ModFont.draw(g, font, time, cx + RING + 9, cy + 15, UiTheme.withAlpha(color, 1f), false);
+                ModFont.draw(g,font,ModFont.head(font,name,cw-RING-14),cx+RING+9,cy+5,UiTheme.TEXT,HudStyle.style()!=HudStyle.GLASS);
+                ModFont.draw(g,font,ModFont.head(font,time,cw-RING-14),cx+RING+9,cy+15,UiTheme.withAlpha(color,1f),false);
             } else {
                 cw = this.cell();
                 ch = RING + 14;
@@ -197,33 +218,16 @@ public class PotionRingsModule extends Module implements HudDraggable {
 
     @Override
     public int hudX() {
-        return Math.round(this.x.get());
+        return HudViewport.clampPosition(Math.round(x.get()),Minecraft.getInstance().getWindow().getGuiScaledWidth(),shownWidth,hudScale());
     }
 
     @Override
     public int hudY() {
-        return Math.round(this.y.get());
+        return HudViewport.clampPosition(Math.round(y.get()),Minecraft.getInstance().getWindow().getGuiScaledHeight(),shownHeight,hudScale());
     }
 
-    @Override
-    public int hudWidth() {
-        Minecraft mc = Minecraft.getInstance();
-        int n = Math.max(1, this.effects(mc).size());
-        if (this.layout.index() == 1) {
-            return Math.round(140 * this.scale.get());
-        }
-        return Math.round((n * (this.cell() + 3) - 3) * this.scale.get());
-    }
-
-    @Override
-    public int hudHeight() {
-        Minecraft mc = Minecraft.getInstance();
-        int n = Math.max(1, this.effects(mc).size());
-        if (this.layout.index() == 1) {
-            return Math.round((n * (RING + 9) - 3) * this.scale.get());
-        }
-        return Math.round((RING + 14) * this.scale.get());
-    }
+    @Override public int hudWidth(){return shownWidth;}
+    @Override public int hudHeight(){return shownHeight;}
 
     @Override
     public void setHudPosition(int hx, int hy) {
