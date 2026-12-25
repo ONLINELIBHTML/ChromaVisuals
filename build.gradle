@@ -49,10 +49,11 @@ sourceSets {
     }
 }
 
-['effects.ProfileChecks', 'visuals.PaletteChecks', 'visuals.StudioChecks'].each { suite ->
+['effects.ProfileChecks', 'visuals.PaletteChecks', 'visuals.StudioChecks', 'effects.ParticleChecks'].each { suite ->
     def verify = tasks.register(suite.tokenize('.').last(), JavaExec) {
         dependsOn checksClasses
         classpath = sourceSets.checks.runtimeClasspath
+        if (suite == 'effects.ParticleChecks') classpath += sourceSets.main.compileClasspath
         mainClass = "net.developer.chromavisuals.module.${suite}"
         enableAssertions = true
         javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }

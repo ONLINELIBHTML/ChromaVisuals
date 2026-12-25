@@ -116,7 +116,7 @@ public final class HudPack2Modules {
             if (this.showName.get()) {
                 b.append("ChromaVisuals");
                 if (this.showVersion.get()) {
-                    b.append(" 1.0.0-beta.10");
+                    b.append(" 1.0.0-beta.11");
                 }
             }
             if (this.showFps.get()) {
@@ -161,7 +161,7 @@ public final class HudPack2Modules {
             Font font = Minecraft.getInstance().font;
             int tx = x + 20;
             if (this.showName.get()) {
-                String name = this.showVersion.get() ? "ChromaVisuals 1.0.0-beta.10" : "ChromaVisuals";
+                String name = this.showVersion.get() ? "ChromaVisuals 1.0.0-beta.11" : "ChromaVisuals";
                 int c = this.rainbow.get()
                         ? 0xFF000000 | net.minecraft.util.Mth.hsvToRgb((System.currentTimeMillis() % 4000L) / 4000f, 0.6f, 1f)
                         : UiTheme.hudAccent();

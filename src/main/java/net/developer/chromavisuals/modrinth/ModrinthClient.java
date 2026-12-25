@@ -32,7 +32,7 @@ import java.util.concurrent.CompletableFuture;
 public final class ModrinthClient {
 
     private static final String API = "https://api.modrinth.com/v2";
-    private static final String USER_AGENT = "ChromaVisuals/1.0.0-beta.10 (Minecraft mod, in-game mod browser)";
+    private static final String USER_AGENT = "ChromaVisuals/1.0.0-beta.11 (Minecraft mod, in-game mod browser)";
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)
             .connectTimeout(Duration.ofSeconds(10))

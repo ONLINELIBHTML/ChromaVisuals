@@ -75,9 +75,9 @@ public class OptimizationModule extends Module {
     public final NumberSetting blockEntityDistance = register(new NumberSetting(
             "Block Entity Distance", "Chests, signs, heads and beds farther than this are not drawn. Max = no limit", 16, 160, 8, 64, " blocks"));
     public final NumberSetting particleDensity = register(new NumberSetting(
-            "Particle Density", "Share of particles that are created at all (100% = all)", 5, 100, 5, 100, "%"));
+            "Particle Density", "Share of particles added to the world (100% = all)", 5, 100, 5, 100, "%"));
     public final NumberSetting particleDistance = register(new NumberSetting(
-            "Particle Distance", "Particles farther than this are not created. Maximum = no limit", 8, 64, 4, 64, " blocks"));
+            "Particle Distance", "Particles farther than this are hidden. Maximum = no limit", 8, 64, 4, 64, " blocks"));
     public final NumberSetting unfocusedFps = register(new NumberSetting(
             "Background FPS", "FPS limit while the game is in the background. Max = no limit", 5, 120, 5, 20, " fps"));
     public final BooleanSetting sodium = register(new BooleanSetting(
