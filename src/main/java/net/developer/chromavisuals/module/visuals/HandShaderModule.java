@@ -1,6 +1,9 @@
 package net.developer.chromavisuals.module.visuals;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import net.developer.chromavisuals.client.ChromaEngine;
+import net.developer.chromavisuals.client.render.HandGlow;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
 import net.developer.chromavisuals.api.module.ColorSetting;
@@ -11,7 +14,12 @@ import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.io.InputStream;
 
 /**
@@ -45,14 +53,30 @@ public final class HandShaderModule extends Module {
     private final BooleanSetting recolor = register(new BooleanSetting("Recolor Glint",
             "Paint the shine in your color. Enchanted items elsewhere get the same color while this is on", true));
 
-    private NativeImage original;
+    private static final Logger LOG = LoggerFactory.getLogger("ChromaVisuals/HandShader");
+    // Only compact CPU luminance/alpha survive a load. The source NativeImage is closed immediately.
+    private byte[] luminance, opacity;
+    private int width, height;
+    private final int[] tint = new int[256];
+    private final float[] glowParams = new float[2];
     private DynamicTexture texture;
-    private long lastUpdate;
-    private int lastColor;
+    private long lastUpdate, nextRetry, lastWarning, colorNanos;
+    private int lastColor, lastStrength = -1;
+    private boolean lastSolid;
+    private double animatedSeconds;
 
     public HandShaderModule() {
         super("Hand Shader", "Shining colored glow on the item in your hand", Category.VISUALS, false);
         INSTANCE = this;
+        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(
+                Identifier.fromNamespaceAndPath("chromavisuals", "hand_shader_glint"),
+                (ResourceManagerReloadListener) manager -> {
+                    restore();
+                    nextRetry=0;
+                    HandGlow.clearCache();
+                });
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, client) -> restore());
     }
 
     public static boolean active() {
@@ -67,16 +91,18 @@ public final class HandShaderModule extends Module {
                 || net.developer.chromavisuals.module.effects.OptimizationModule.skipHeavyPasses()) {
             return null;
         }
-        return new float[]{m.glowSize.get() / 100f, Math.round(m.glowLayers.get())};
+        m.glowParams[0]=m.glowSize.get()/100f;
+        m.glowParams[1]=Math.round(m.glowLayers.get());
+        return m.glowParams;
     }
 
     /** Текущий цвет свечения (тот же, что у шейдера, с анимацией). */
     public static int glowColor() {
         HandShaderModule m = INSTANCE;
-        return m == null ? 0xFFFFFFFF : m.currentColor();
+        return m == null ? 0xFFFFFFFF : UiTheme.withAlpha(m.currentColor(), Math.min(1f, m.strength.get()/100f));
     }
 
-    /** Вид Solid: предмет рисуется ещё раз, чтобы блеск сложился дважды и дошёл до сплошного цвета. */
+    /** Solid uses a uniform colored glint, without submitting the base item twice. */
     public static boolean solid() {
         HandShaderModule m = INSTANCE;
         return m != null && m.isEnabled() && m.recolor.get() && m.look.index() == 1;
@@ -84,89 +110,152 @@ public final class HandShaderModule extends Module {
 
     @Override
     protected void onDisable() {
-        this.restore();
+        restore();
+        nextRetry=0;
+        colorNanos=0;
+    }
+
+    @Override
+    public void onTick() {
+        // Turning Recolor Glint off must restore the texture even when the hand is hidden.
+        if (!recolor.get() && (texture!=null || luminance!=null)) restore();
     }
 
     private void restore() {
-        if (this.texture != null) {
-            // наша текстура убирается, игра снова загрузит свою
-            Minecraft.getInstance().getTextureManager().release(GLINT);
-            this.texture = null;
-            this.lastColor = 0;
+        DynamicTexture owned=texture;
+        texture=null;
+        luminance=opacity=null;
+        width=height=0;
+        lastUpdate=0;
+        lastStrength=-1;
+        if (owned!=null) {
+            try {
+                var manager=Minecraft.getInstance().getTextureManager();
+                // A resource reload or another renderer may have already replaced (and closed) ours.
+                if (manager.getTexture(GLINT)==owned) manager.release(GLINT);
+            } catch (RuntimeException e) {
+                LOG.warn("Could not release Hand Shader's glint texture",e);
+            }
         }
     }
 
     private int currentColor() {
-        float t = (System.currentTimeMillis() % 1_000_000L) / 1000f * this.speed.get();
-        return switch (this.mode.index()) {
-            case 1 -> 0xFF000000 | (java.awt.Color.HSBtoRGB((t * 0.25f) % 1f, 0.85f, 1f) & 0xFFFFFF);
-            case 2 -> UiTheme.lerpColor(0xFF101010, this.color.argb(), 0.55f + 0.45f * (float) Math.sin(t * 3f)) | 0xFF000000;
-            case 3 -> UiTheme.lerpColor(this.color.argb(), this.color2.argb(), 0.5f + 0.5f * (float) Math.sin(t * 2f)) | 0xFF000000;
-            default -> this.color.argb() | 0xFF000000;
+        long now=System.nanoTime();
+        if (colorNanos!=0) animatedSeconds+=Math.max(0.0,Math.min(0.15,(now-colorNanos)/1e9))*speed.get();
+        colorNanos=now;
+        double t=animatedSeconds;
+        return switch (mode.index()) {
+            case 1 -> 0xFF000000 | (java.awt.Color.HSBtoRGB((float)((t*0.25)%1.0),0.85f,1f)&0xFFFFFF);
+            case 2 -> UiTheme.lerpColor(0xFF101010,color.argb(),0.55f+0.45f*(float)Math.sin(t*3)) | 0xFF000000;
+            case 3 -> UiTheme.lerpColor(color.argb(),color2.argb(),0.5f+0.5f*(float)Math.sin(t*2)) | 0xFF000000;
+            default -> color.argb() | 0xFF000000;
         };
     }
 
-    /** Перекрашивает текстуру блеска (не чаще 20 раз в секунду). Вызывается при отрисовке руки. */
-    public static void updateGlint() {
-        HandShaderModule m = INSTANCE;
-        if (m == null) {
+    private void readSource(Minecraft mc) throws IOException {
+        var resource=mc.getResourceManager().getResource(GLINT);
+        if (resource.isEmpty()) throw new IOException("Missing glint image: "+GLINT);
+        try (InputStream input=resource.get().open(); NativeImage source=NativeImage.read(input)) {
+            int sw=source.getWidth(),sh=source.getHeight();
+            if (sw<=0 || sh<=0) throw new IOException("Empty glint image");
+            // Very large resource-pack glints are expensive to repaint. Preserve UV aspect ratio.
+            int max=ChromaEngine.lowMemory()?256:512;
+            double ratio=Math.min(1.0,max/(double)Math.max(sw,sh));
+            width=Math.max(1,(int)Math.round(sw*ratio));
+            height=Math.max(1,(int)Math.round(sh*ratio));
+            byte[] luma=new byte[width*height],alpha=new byte[luma.length];
+            for (int y=0;y<height;y++) for (int x=0;x<width;x++) {
+                int sx=Math.min(sw-1,(int)((x+0.5)*sw/width));
+                int sy=Math.min(sh-1,(int)((y+0.5)*sh/height));
+                int src=source.getPixel(sx,sy),i=y*width+x;
+                luma[i]=(byte)Math.max((src>>16)&255,Math.max((src>>8)&255,src&255));
+                alpha[i]=(byte)(src>>>24);
+            }
+            luminance=luma;
+            opacity=alpha;
+        }
+    }
+
+    private void paint(NativeImage target,int c,int strength,boolean solid) {
+        float k=strength/100f;
+        int r=(c>>16)&255,g=(c>>8)&255,b=c&255;
+        if (solid) {
+            // Strength is applied to the desired additive color before the square-root compensation.
+            r=(int)Math.round(Math.sqrt(Math.min(1.0,r/255.0*k))*255);
+            g=(int)Math.round(Math.sqrt(Math.min(1.0,g/255.0*k))*255);
+            b=(int)Math.round(Math.sqrt(Math.min(1.0,b/255.0*k))*255);
+            int flat=0xFF000000|(r<<16)|(g<<8)|b;
+            for (int y=0;y<height;y++) for (int x=0;x<width;x++) target.setPixel(x,y,flat);
             return;
         }
-        if (!m.recolor.get()) {
-            m.restore();
+        // Rebuild a 256-entry color table, not a per-pixel color calculation on every animation update.
+        for (int i=0;i<256;i++) {
+            float l=Math.min(1f,i/255f*k);
+            tint[i]=(Math.round(r*l)<<16)|(Math.round(g*l)<<8)|Math.round(b*l);
+        }
+        for (int y=0,i=0;y<height;y++) for (int x=0;x<width;x++,i++) {
+            target.setPixel(x,y,((opacity[i]&255)<<24)|tint[luminance[i]&255]);
+        }
+    }
+
+    private void repaint(Minecraft mc,int c,int strength,boolean solid) throws IOException {
+        if (luminance==null) readSource(mc);
+        if (texture!=null) {
+            NativeImage target=texture.getPixels();
+            if (target==null || target.getWidth()!=width || target.getHeight()!=height) throw new IOException("Glint texture closed");
+            paint(target,c,strength,solid);
+            texture.upload();
             return;
         }
-        long now = System.currentTimeMillis();
-        int c = m.currentColor();
-        boolean solid = m.look.index() == 1;
-        int key = c ^ Math.round(m.strength.get()) ^ (solid ? 0x5A5A5A5A : 0);
-        if (m.texture != null && (now - m.lastUpdate < 50 || key == m.lastColor)) {
-            return;
-        }
-        m.lastUpdate = now;
-        m.lastColor = key;
+
+        NativeImage pixels=new NativeImage(width,height,true);
+        DynamicTexture created=null;
         try {
-            if (m.original == null) {
-                var res = Minecraft.getInstance().getResourceManager().getResource(GLINT);
-                if (res.isEmpty()) {
-                    return;
-                }
-                try (InputStream in = res.get().open()) {
-                    m.original = NativeImage.read(in);
-                }
-            }
-            if (m.texture == null) {
-                NativeImage copy = new NativeImage(m.original.getWidth(), m.original.getHeight(), true);
-                copy.copyFrom(m.original);
-                m.texture = new DynamicTexture(() -> "chromavisuals hand shader glint", copy);
-                Minecraft.getInstance().getTextureManager().register(GLINT, m.texture);
-            }
-            NativeImage img = m.texture.getPixels();
-            if (img == null) {
+            paint(pixels,c,strength,solid);
+            created=new DynamicTexture(() -> "chromavisuals hand shader glint",pixels);
+            pixels=null; // ownership transferred to the dynamic texture
+            var manager=mc.getTextureManager();
+            manager.register(GLINT,created);
+            texture=created;
+            created.upload();
+        } finally {
+            if (pixels!=null) pixels.close();
+            if (created!=null && texture!=created) created.close();
+        }
+    }
+
+    /** Render thread: repaint only on changes, with a lower upload rate when visual pressure rises. */
+    public static void updateGlint() {
+        HandShaderModule m=INSTANCE;
+        if (m==null) return;
+        if (!m.isEnabled() || !m.recolor.get()) {
+            if (m.texture!=null || m.luminance!=null) m.restore();
+            return;
+        }
+        long now=System.nanoTime();
+        if (m.nextRetry!=0 && now-m.nextRetry<0) return;
+        Minecraft mc=Minecraft.getInstance();
+        int tier=NeonStudioModule.detailLevel();
+        long interval=tier<=0?100_000_000L:tier==1?75_000_000L:50_000_000L;
+        if (m.texture!=null && now-m.lastUpdate<interval) return;
+        int c=m.currentColor(),strength=Math.round(m.strength.get());
+        boolean solid=m.look.index()==1;
+        try {
+            if (m.texture!=null && mc.getTextureManager().getTexture(GLINT)!=m.texture) {
+                m.restore();
+                m.nextRetry=now+1_000_000_000L;
                 return;
             }
-            float k = m.strength.get() / 100f;
-            int r = (c >> 16) & 0xFF;
-            int g = (c >> 8) & 0xFF;
-            int b = c & 0xFF;
-            if (solid) {
-                // блеск складывается как цвет в квадрате: корень даёт на экране выбранный цвет
-                r = (int) Math.round(Math.sqrt(r / 255.0) * 255);
-                g = (int) Math.round(Math.sqrt(g / 255.0) * 255);
-                b = (int) Math.round(Math.sqrt(b / 255.0) * 255);
-            }
-            for (int y = 0; y < img.getHeight(); y++) {
-                for (int x = 0; x < img.getWidth(); x++) {
-                    int src = m.original.getPixel(x, y);
-                    int lum = Math.max((src >> 16) & 0xFF, Math.max((src >> 8) & 0xFF, src & 0xFF));
-                    float l = solid ? 1f : Math.min(1f, lum / 255f * k);
-                    int a = solid ? 0xFF000000 : (src & 0xFF000000);
-                    img.setPixel(x, y, a | (Math.round(r * l) << 16) | (Math.round(g * l) << 8) | Math.round(b * l));
-                }
-            }
-            m.texture.upload();
+            if (m.texture!=null && c==m.lastColor && strength==m.lastStrength && solid==m.lastSolid) return;
+            m.repaint(mc,c,strength,solid);
+            m.lastColor=c;m.lastStrength=strength;m.lastSolid=solid;m.lastUpdate=now;
         } catch (Exception e) {
-            m.recolor.set(false);
+            m.restore();
+            m.nextRetry=now+1_000_000_000L;
+            if (m.lastWarning==0 || now-m.lastWarning>10_000_000_000L) {
+                m.lastWarning=now;
+                LOG.warn("Hand Shader glint temporarily unavailable; will retry",e);
+            }
         }
     }
 }

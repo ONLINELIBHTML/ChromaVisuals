@@ -50,6 +50,10 @@ public class CustomHandModule extends Module {
         INSTANCE = this;
     }
 
+    public boolean appliesToHand(InteractionHand hand) {
+        return hand != InteractionHand.OFF_HAND || this.offhand.get();
+    }
+
     /** Вызывается миксином перед рисованием руки; стек уже сохранён (pushPose). */
     public boolean replacesSwing() {
         return this.swingStyle.index() != 0;
@@ -58,11 +62,9 @@ public class CustomHandModule extends Module {
     public void transform(PoseStack pose, InteractionHand hand, ItemStack stack,
                           net.minecraft.client.player.AbstractClientPlayer player, float partial) {
         Minecraft mc = Minecraft.getInstance();
-        if (hand == InteractionHand.OFF_HAND && !this.offhand.get()) {
-            return;
-        }
+        if (!appliesToHand(hand)) return;
 
-        HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? mc.player.getMainArm() : mc.player.getMainArm().getOpposite();
+        HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
         float side = arm == HumanoidArm.RIGHT ? 1f : -1f;
 
         pose.translate(this.offsetX.get() * side, this.offsetY.get(), -this.offsetZ.get());
@@ -84,8 +86,10 @@ public class CustomHandModule extends Module {
             pose.translate(-0.56f * side, 0.52f, 0.72f);
         }
 
-        if (this.replacesSwing() && player.swingingArm == hand) {
-            float t = player.getAttackAnim(partial);
+        boolean blockHeld = this.swordBlock.get() && hand == InteractionHand.MAIN_HAND && stack.is(ItemTags.SWORDS)
+                && mc.options.keyUse.isDown() && mc.screen == null;
+        float t = Math.max(0f, Math.min(1f, player.getAttackAnim(partial)));
+        if (this.replacesSwing() && player.swingingArm == hand && t > 0f) {
             float arc = (float) Math.sin(t * Math.PI);
             float p = this.swingPower.get();
             // все взмахи крутятся вокруг кисти, а не вокруг глаз
@@ -123,7 +127,11 @@ public class CustomHandModule extends Module {
                     pose.mulPose(Axis.XP.rotationDegrees(-22f * arc * p));
                 }
                 case 12 -> { // Block Hit
-                    blockPose(pose, side);
+                    // Do not leave a static block pose when the last swing has ended.
+                    if (!blockHeld) {
+                        float blend = Math.min(1f, Math.min(t*8f, (1f-t)*8f));
+                        blockPose(pose, side, blend*blend*(3f-2f*blend));
+                    }
                     pose.mulPose(Axis.XP.rotationDegrees(-55f * arc * p));
                     pose.translate(0f, 0.05f * arc, -0.08f * arc * p);
                 }
@@ -134,19 +142,14 @@ public class CustomHandModule extends Module {
             pose.translate(-0.56f * side, 0.52f, 0.72f);
         }
 
-        if (this.swordBlock.get() && hand == InteractionHand.MAIN_HAND && stack.is(ItemTags.SWORDS)
-                && mc.options.keyUse.isDown() && mc.screen == null) {
-            if (!(this.swingStyle.index() == 12 && player.swingingArm == hand && player.getAttackAnim(partial) > 0f)) {
-                blockPose(pose, side);
-            }
-        }
+        if (blockHeld) blockPose(pose, side, 1f);
     }
 
-    private static void blockPose(PoseStack pose, float side) {
-        pose.translate(-0.12f * side, 0.08f, 0.05f);
-        pose.mulPose(Axis.YP.rotationDegrees(-10f * side));
-        pose.mulPose(Axis.ZP.rotationDegrees(-25f * side));
-        pose.mulPose(Axis.XP.rotationDegrees(-25f));
+    private static void blockPose(PoseStack pose, float side, float amount) {
+        pose.translate(-0.12f * side * amount, 0.08f * amount, 0.05f * amount);
+        pose.mulPose(Axis.YP.rotationDegrees(-10f * side * amount));
+        pose.mulPose(Axis.ZP.rotationDegrees(-25f * side * amount));
+        pose.mulPose(Axis.XP.rotationDegrees(-25f * amount));
     }
 
     /** Взмах по формуле игры, но со своими амплитудами (для 1.7 и Swank). */

@@ -15,6 +15,9 @@ public interface LayerRenderStateAccessor {
     @Accessor("quads")
     List<BakedQuad> chromavisuals$quads();
 
+    @Accessor("foilType")
+    ItemStackRenderState.FoilType chromavisuals$foilType();
+
     @Invoker("applyTransform")
     void chromavisuals$applyTransform(PoseStack.Pose pose);
 }

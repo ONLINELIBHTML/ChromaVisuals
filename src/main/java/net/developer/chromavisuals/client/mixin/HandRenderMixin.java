@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -17,29 +18,39 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Custom Hand: сдвиг/масштаб руки от первого лица. */
 @Mixin(ItemInHandRenderer.class)
 public class HandRenderMixin {
+    @Unique private boolean chromavisuals$posePushed;
 
     @Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true, require = 0)
     private void chromavisuals$handHead(AbstractClientPlayer player, float partial, float pitch, InteractionHand hand,
                                         float swing, ItemStack stack, float equip, PoseStack pose,
                                         SubmitNodeCollector collector, int light, CallbackInfo ci) {
+        chromavisuals$posePushed = false;
         // во время зума рука и предмет не мешают смотреть
         if (ZoomModule.hidesHand()) {
             ci.cancel();
             return;
         }
-        pose.pushPose();
         CustomHandModule module = CustomHandModule.INSTANCE;
-        if (module != null && module.isEnabled() && !holdsMap(player)) {
-            module.transform(pose, hand, stack, player, partial);
+        if (module != null && module.isEnabled() && module.appliesToHand(hand) && !holdsMap(player)) {
+            pose.pushPose();
+            try {
+                module.transform(pose, hand, stack, player, partial);
+                chromavisuals$posePushed = true;
+            } catch (RuntimeException ex) {
+                pose.popPose();
+                throw ex;
+            }
         }
     }
 
     /** Свой стиль взмаха: обычную анимацию гасим, вместо неё рисуем свою в transform. */
     @ModifyVariable(method = "renderArmWithItem", at = @At("HEAD"), argsOnly = true, ordinal = 2, require = 0)
-    private float chromavisuals$swing(float swing) {
+    private float chromavisuals$swing(float value, AbstractClientPlayer player, float partial, float pitch,
+                                       InteractionHand hand, float swing, ItemStack stack, float equip, PoseStack pose,
+                                       SubmitNodeCollector collector, int light) {
         CustomHandModule module = CustomHandModule.INSTANCE;
-        var player = net.minecraft.client.Minecraft.getInstance().player;
-        return module != null && module.isEnabled() && module.replacesSwing() && !holdsMap(player) ? 0f : swing;
+        return module != null && module.isEnabled() && module.appliesToHand(hand) && module.replacesSwing()
+                && !holdsMap(player) ? 0f : value;
     }
 
     /**
@@ -53,20 +64,25 @@ public class HandRenderMixin {
 
     /** No Cooldown Dip: предмет не опускается после удара (смена предмета анимируется как обычно). */
     @ModifyVariable(method = "renderArmWithItem", at = @At("HEAD"), argsOnly = true, ordinal = 3, require = 0)
-    private float chromavisuals$equip(float equip) {
+    private float chromavisuals$equip(float value, AbstractClientPlayer player, float partial, float pitch,
+                                       InteractionHand hand, float swing, ItemStack stack, float equip, PoseStack pose,
+                                       SubmitNodeCollector collector, int light) {
         CustomHandModule module = CustomHandModule.INSTANCE;
-        var player = net.minecraft.client.Minecraft.getInstance().player;
-        if (module != null && module.isEnabled() && module.noCooldownDip() && player != null && player.getAttackStrengthScale(0f) < 1f
-                && !holdsMap(player)) {
+        if (module != null && module.isEnabled() && module.appliesToHand(hand) && module.noCooldownDip()
+                && hand == InteractionHand.MAIN_HAND && !stack.isEmpty() && player.getAttackStrengthScale(0f) < 1f
+                && !holdsMap(player) && ItemStack.isSameItemSameComponents(stack, player.getMainHandItem())) {
             return 0f;
         }
-        return equip;
+        return value;
     }
 
     @Inject(method = "renderArmWithItem", at = @At("RETURN"), require = 0)
     private void chromavisuals$handReturn(AbstractClientPlayer player, float partial, float pitch, InteractionHand hand,
                                           float swing, ItemStack stack, float equip, PoseStack pose,
                                           SubmitNodeCollector collector, int light, CallbackInfo ci) {
-        pose.popPose();
+        if (chromavisuals$posePushed) {
+            chromavisuals$posePushed = false;
+            pose.popPose();
+        }
     }
 }
