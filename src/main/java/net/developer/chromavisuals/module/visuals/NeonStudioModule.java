@@ -45,6 +45,7 @@ public final class NeonStudioModule extends Module {
     private record Burst(double x, double y, double z, long birth, boolean ring, boolean crit) {}
     private final Burst[] bursts = new Burst[6];
     private final RuneHaloRenderer runeHalo = new RuneHaloRenderer();
+    private final ImpactSparksRenderer impactSparks = new ImpactSparksRenderer();
     private int next;
     private int detail;
     private NeonPalette.Budget budget = new NeonPalette.Budget();
@@ -216,16 +217,8 @@ public final class NeonStudioModule extends Module {
                     }
                 }
             } else {
-                for (int j = 0; j < STEPS; j += step * 2) {
-                    float r = (0.2f + t * (1.7f - t)) * (b.crit ? 1.18f : 0.86f);
-                    float px = x + X[j] * r, pz = z + Z[j] * r;
-                    float py = y + t * (0.45f + 1.65f * (0.5f + 0.5f * Z[(j * 5 + 3) % STEPS])) - 1.3f * t * t;
-                    float s = (b.crit ? 0.09f : 0.06f) * (1 - t);
-                    int c = UiTheme.lerpColor(p.start, p.end, 0.5f + X[j] * 0.5f);
-                    if (b.crit) c = UiTheme.lerpColor(c, 0xFFFFFFFF, 0.4f);
-                    int color = UiTheme.withAlpha(c, alpha);
-                    LightMesh.spark(frame,px,py,pz,s,color,spark.index());
-                }
+                impactSparks.render(frame, mc.gameRenderer.getMainCamera(), tier, spark.index(),
+                        x, y, z, t, b.crit, b.birth, light.get() * 0.01f, p.start, p.end);
             }
         }
     }
