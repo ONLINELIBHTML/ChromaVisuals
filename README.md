@@ -1,20 +1,20 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.14-preview.1** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.15-preview.1** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**Beta.14 Preview.1** — предварительная сборка, не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
+**Beta.15 Preview.1** — предварительная сборка, не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
 не нужны подписка, лицензионный ключ или отдельная учётная запись ChromaVisuals.
 
 ## Быстрый старт / Quick start
 
 **RU**
 1. Запустите Minecraft Java Edition 26.1.2 с Fabric Loader 0.19.5+ и Java 25.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.14-preview.1.jar` (не `-sources.jar`) в папку `mods`
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.15-preview.1.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
 3. Войдите в одиночный мир и нажмите **J**. На слабом ПК выберите Performance → Optimization → Laptop 4 GB;
    если этого мало, попробуйте Potato. Откройте Studio, выберите Drift, Aurora или Nova, сравните A/B и примените B.
@@ -22,7 +22,7 @@
 **EN**
 This is a free preview, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
 1. Use Minecraft Java Edition 26.1.2, Fabric Loader 0.19.5+ and Java 25.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.14-preview.1.jar` (not the sources JAR) to your instance's
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.15-preview.1.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
 3. Enter a single-player world and press **J**. Try Performance → Optimization → Laptop 4 GB (or Potato)
    on low-end systems, then open Studio, choose Drift, Aurora or Nova, compare A/B and Apply B.
@@ -88,7 +88,36 @@ Aurora добавляет переливы вокруг персонажа и д
 В карточках модулей показываются три основные настройки. Нажмите «Все настройки» для полного списка.
 Поиск всегда открывает подробный вид. Для обычных частиц отключите Glow Effects.
 
-## Что нового в beta.14 Preview.1 / What's new
+## Что нового в beta.15 Preview.1 / What's new
+
+| Функция / Feature | Путь в меню / Menu path |
+|---|---|
+| Обновлённый замер FPS/P95/P99 и адаптация / Improved frame-time feedback and adaptive profile | Studio → Chroma Engine → Benchmark FPS and P99; Performance → Optimization |
+| Мягкие градиентные ореолы, направленные кометы / Gradient glows and velocity-shaped comets | Effects → Glow Effects (прежние формы сохранены / prior shapes preserved) |
+| Новые силуэты искр, разлёт и затухание / Procedural impact spark silhouettes | Visuals → Neon Studio → Impact Sparks, Spark Shape: Crystal / Star / Heart / Cross |
+| Обновлённые стили вспышек / Refined kill-effect cosmetics | Visuals → Kill Effects → Supernova / Dissolve / Ascension |
+| Компактная навигация и поиск функций/настроек по словам / Compact navigation and token search | J → поиск / Search (All / On / Pinned / Settings) |
+| Vitals: читаемый Target HUD, анимация потери здоровья / Target card with damage echo | HUD → Target HUD → Style: Vitals («Smooth Health» включает плавность) |
+
+Замер 20 секунд обновлён: время кадра P95/P99, число кадров от 50 мс, прогрев и явное сообщение при прерывании.
+Адаптация учитывает паузы и неактивный экран, сохраняет старые профили и предлагает Laptop 4 GB/Potato для малой памяти.
+
+Glow Effects использует мягкое затухание у камеры и на расстоянии, более плавное движение и ограничение числа частиц при отрисовке (192/640/1600 по детализации; максимум 640 при малой памяти). Это бюджет, не измеренный FPS.
+
+Искры и вспышки имеют ограниченное количество фрагментов, адаптивную детализацию и плавное затухание. Это локальные косметические эффекты.
+
+На узких экранах меню сворачивает категории; поиск понимает несколько слов, например Aura radius,
+может фильтровать включённые/закреплённые функции и открывает найденную настройку. Back возвращает контекст поиска,
+кнопки закрепления и настройки всегда видны на карточке.
+
+Vitals показывает текущее здоровье числом и заполнением шкалы, эффект недавнего урона — штрихованным
+эхом, состояние — подписью. Щит и броня вынесены отдельно; анимацию можно отключить.
+Старые стили Classic / Spectrum / Segments сохранены. Информация основана на уже существующем выборе цели в игре.
+
+The new Vitals card shows actual health, a fading hatched damage echo, absorption, armor and explicit
+state labels. Disable Smooth Health for instant feedback. Previous styles remain available.
+
+## Из ранее интегрированной beta.14 / Previous beta.14 changes
 
 | Функция / Feature | Путь в меню / Menu path |
 |---|---|

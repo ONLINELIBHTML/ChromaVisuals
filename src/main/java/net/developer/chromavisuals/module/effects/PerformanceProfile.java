@@ -32,15 +32,26 @@ enum PerformanceProfile {
     static final class Pressure {
         private int level, good;
 
-        void sample(int fps, long used, long max) {
+        void sample(int fps, long used, long max) { sample(fps, used, max, 28); }
+
+        void sample(int fps, long used, long max, int intendedTarget) {
             if (fps <= 0 || max <= 0) { good=0; return; }
             double load=(double)used/max;
-            if (fps<16 || load>0.94) { level=2; good=0; }
-            else if (fps<24 || load>0.86) { level=Math.max(level,1); good=0; }
-            else if (fps>=28 && load<0.78) {
+            // A deliberately low Adaptive target (e.g. 20 FPS) is not itself
+            // pressure. Keep the original limits at and above 28 FPS.
+            int healthy = Math.max(1, Math.min(28, intendedTarget));
+            double critical = healthy * (16.0 / 28.0);
+            double strained = healthy * (24.0 / 28.0);
+            if (fps<critical || load>0.94) { level=2; good=0; }
+            else if (fps<strained || load>0.86) { level=Math.max(level,1); good=0; }
+            else if (fps>=healthy && load<0.78) {
                 if (++good>=5) { level=Math.max(0,level-1); good=0; }
             } else good=0;
         }
+
+        // An interruption breaks the run of healthy samples, not the current safety level.
+        void interrupt() { good=0; }
+        int stage() { return level; }
 
         int cap(int count) { return Math.max(1,count>>level); }
         int detail(int requested) { return Math.min(requested,2-level); }
@@ -48,24 +59,38 @@ enum PerformanceProfile {
 
     static final class Adaptive {
         int detail = 1;
-        private int low, high, wait;
+        private int low, high, steady, wait, retry;
+
+        // Time spent paused or outside a world is not evidence of spare capacity.
+        void interrupt() { low=high=steady=0; }
 
         // Сначала меняем бюджет эффектов. Чанки перестраиваем только при устойчивом отклонении.
         int sample(int fps, int target, int distance, int min, int cap) {
             min = Math.min(min, cap);
+            if (fps <= 0 || target <= 0) {
+                interrupt();
+                return Math.max(min, Math.min(cap, distance));
+            }
             if (wait > 0) wait--;
-            low = fps < target * 0.88 ? low + 1 : 0;
-            high = fps > target * 1.18 ? high + 1 : 0;
+            if (retry > 0) retry--;
+            low = fps < target * 0.88 ? Math.min(4, low + 1) : 0;
+            high = fps > target * 1.18 ? Math.min(8, high + 1) : 0;
+            // VSync / intentional FPS caps may make 118% of target unattainable.
+            // Recover visual detail cautiously at a stable target; only restore
+            // chunks when there is actual measured headroom.
+            steady = fps >= target * 0.98 ? Math.min(8, steady + 1) : 0;
             if (low >= 2 && detail > 0) {
                 detail--;
-                low = 0;
-            } else if (high >= 5 && detail < 2) {
+                if (retry > 0) retry=24; // avoid repeated near-target quality oscillation
+                low = steady = 0;
+            } else if (detail < 2 && (high >= 5 || (steady >= 8 && retry == 0))) {
                 detail++;
-                high = 0;
+                retry = 12;
+                high = steady = 0;
             } else if (wait == 0 && ((low >= 4 && distance > min) || (high >= 8 && distance < cap))) {
                 distance += low >= 4 ? -1 : 1;
                 wait = 12;
-                low = high = 0;
+                low = high = steady = 0;
             }
             return Math.max(min, Math.min(cap, distance));
         }

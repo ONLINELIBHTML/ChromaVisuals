@@ -7,6 +7,7 @@ import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.developer.chromavisuals.client.render.ModParticles;
+import net.developer.chromavisuals.client.render.WorldDraw;
 import net.developer.chromavisuals.module.pvp.CombatTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -30,10 +31,14 @@ public class KillEffectsModule extends Module {
     private final NumberSetting amount = register(new NumberSetting("Amount", "How many particles", 0.3f, 3f, 0.1f, 1f, "x"));
 
     private final Random random = new Random();
+    private final KillSpectacle spectacle = new KillSpectacle();
 
     public KillEffectsModule() {
         super("Kill Effects", "Effect where your target died", Category.VISUALS, false);
         CombatTracker.onKill(this::play);
+        WorldDraw.add(frame -> { if (isEnabled()) spectacle.render(frame); });
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, mc) -> spectacle.clear());
     }
 
     private void play(LivingEntity victim) {
@@ -51,30 +56,11 @@ public class KillEffectsModule extends Module {
         int n = Math.max(4, Math.round(30 * this.amount.get()));
 
         switch (this.style.index()) {
-            case 7,8 -> {
-                int count=Math.min(n,12<<NeonStudioModule.detailLevel());
-                boolean rise=style.index()==8;
-                for (int i=0;i<count;i++) {
-                    float u=(i+0.5f)/count;
-                    double a=rise?u*12.56:i*2.4;
-                    double dx=Math.cos(a),dz=Math.sin(a);
-                    double r=rise?0.4*(1-u):0.29;
-                    ModParticles.spawn(new DustParticleOptions(NeonStudioModule.spectrum(u)&0xFFFFFF,1.15f),
-                            x+r*dx,y+(u-0.5)*h*(rise?1.7:1),z+r*dz,
-                            rise?0:dx*0.075,rise?0.16:0.035,rise?0:dz*0.075);
+            case KillSpectacle.SUPERNOVA, KillSpectacle.DISSOLVE, KillSpectacle.ASCENSION -> {
+                spectacle.emit(mc.level, x, y, z, h, victim.getBbWidth(), this.style.index(), n);
+                if (this.style.index() == KillSpectacle.SUPERNOVA) {
+                    this.sound(mc, x, y, z, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6f);
                 }
-            }
-            case 6 -> {
-                int rays = Math.min(n, 12 << NeonStudioModule.detailLevel());
-                for (int i = 0; i < rays; i++) {
-                    double a = i * 2.3999632297;
-                    double dy = 1 - 2.0 * (i+0.5)/rays;
-                    double r = Math.sqrt(1 - dy*dy);
-                    int rgb = NeonStudioModule.spectrum((float)(0.5+dy*0.5)) & 0xFFFFFF;
-                    ModParticles.spawn(new DustParticleOptions(rgb, 1.2f), x, y, z,
-                            Math.cos(a)*r*0.16,dy*0.16,Math.sin(a)*r*0.16);
-                }
-                this.sound(mc, x, y, z, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6f);
             }
             case 0 -> {
                 burst(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, n, 0.12, h);
@@ -117,6 +103,9 @@ public class KillEffectsModule extends Module {
             }
         }
     }
+
+    @Override
+    protected void onDisable() { spectacle.clear(); }
 
     private void sound(Minecraft mc, double x, double y, double z, net.minecraft.sounds.SoundEvent event, float pitch) {
         if (this.sound.get() && mc.level != null) {

@@ -18,11 +18,11 @@ public final class StudioChecks {
         meter.frame(50_000_000_001L,true);
         assert meter.running() && meter.seconds()==20;
         for (int i=1;i<=1000;i++) meter.frame(50_000_000_001L+i*20_000_000L,true);
-        assert !meter.running() && meter.result().equals("50 FPS  •  P99 20 ms");
+        assert !meter.running() && meter.result().equals("50 FPS  ·  P95/P99 20/20 ms  ·  50ms+: 0");
         meter.start();
         meter.frame(1,true);
         meter.frame(20_000_000_001L,true);
-        assert meter.result().endsWith("1000+ ms");
+        assert meter.result().equals("0 FPS  ·  P95/P99 1000+/1000+ ms  ·  50ms+: 1");
         LandingTracker tracker = new LandingTracker();
         assert tracker.sample(-20,true,false) == 0;
         assert tracker.sample(-18,false,false) == 0;

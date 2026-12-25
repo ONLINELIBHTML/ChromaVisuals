@@ -170,6 +170,16 @@ public abstract class MenuScreenBase extends Screen {
         return field;
     }
 
+    /** Clear one dynamically rebuilt page without retaining or focusing obsolete text fields. */
+    protected final void clearScrolledElements() {
+        for (TextField field : this.scrollFields) field.setFocused(false);
+        this.fields.removeAll(this.scrollFields);
+        this.scrollFields.clear();
+        this.scroll.clear();
+        Dropdown.close();
+        Widgets.KeybindRow.listening = null;
+    }
+
     private TextField focusedField() {
         for (TextField field : this.fields) {
             if (field.isFocused() && field.visible) {
