@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
+import static net.developer.chromavisuals.module.effects.PerformanceProfile.*;
+
 /**
  * Оптимизация в три слоя:
  * - Настройки игры - по режиму понижаются самые дорогие параметры (дальность, частицы, облака,
@@ -36,7 +38,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * - Sodium / Sodium Extra, если установлены: включаются их отсечения невидимого и
  *   отключаются дорогие мелочи (анимации, звёзды, брызги дождя...) - см. {@link SodiumCompat}.
  *
- * Режим Adaptive раз в 5 секунд меняет дальность прорисовки, удерживая заданный FPS.
+ * Adaptive сначала меняет детализацию эффектов и только затем дальность прорисовки.
  */
 public class OptimizationModule extends Module {
 
@@ -46,17 +48,23 @@ public class OptimizationModule extends Module {
     private static final Type MAP_TYPE = new TypeToken<Map<String, String>>() {
     }.getType();
 
-    private static final int BALANCED = 0;
-    private static final int PERFORMANCE = 1;
-    private static final int MAXIMUM = 2;
-    private static final int ADAPTIVE = 3;
-    private static final int POTATO = 4;
-
+    private static final PerformanceProfile[] PROFILES = PerformanceProfile.values();
     public final ModeSetting mode = register(new ModeSetting(
-            "Mode", "How strong: Balanced, Performance, Maximum FPS, Adaptive (holds target FPS) or Potato",
-            new String[]{"Balanced", "Performance", "Maximum FPS", "Adaptive", "Potato"}, 1, i -> this.updateVisibility()));
+            "Mode", "Laptop 4 GB keeps neon with a short view distance and no heavy screen effects",
+            java.util.Arrays.stream(PROFILES).map(p -> p.label).toArray(String[]::new), 1, i -> this.updateVisibility()));
+    private final BooleanSetting limits = register(new BooleanSetting(
+            "Profile Limits", "Cap distance, density and background FPS by profile. Disable for manual sliders", true));
+    private final BooleanSetting budgetFx = register(new BooleanSetting(
+            "Limit Visual FX", "Limit custom particles and neon detail by profile", true));
+    private final BooleanSetting skipFx = register(new BooleanSetting(
+            "Skip Heavy Passes", "Skip bloom, motion blur and world shaders in low-end modes", true));
+
+    private PerformanceProfile profile() {
+        return PROFILES[mode.index()];
+    }
+
     public final NumberSetting targetFps = register(new NumberSetting(
-            "Target FPS", "Adaptive mode tries to keep the frame rate around this value", 30, 240, 5, 60, " fps"));
+            "Target FPS", "Adaptive mode tries to keep the frame rate around this value", 20, 240, 5, 60, " fps"));
     public final NumberSetting minRender = register(new NumberSetting(
             "Min Render Distance", "Adaptive mode never goes below this render distance", 2, 16, 1, 6, " chunks"));
 
@@ -81,9 +89,9 @@ public class OptimizationModule extends Module {
     private boolean appliedSodium;
     private Set<String> appliedProtected = Set.of();
     private int ticks;
-    private long fpsSum;
-    private int fpsCount;
-    private int cooldown;
+    private Adaptive controller = new Adaptive();
+    private long lastSample;
+    private int spawned;
     private int adaptiveDistance = -1;
     private static boolean recovered;
 
@@ -97,7 +105,8 @@ public class OptimizationModule extends Module {
         if (this.targetFps == null || this.minRender == null || this.sodium == null) {
             return; // вызов из конструктора настройки, поля ещё не созданы
         }
-        boolean adaptive = this.mode.index() == ADAPTIVE;
+        boolean adaptive = this.profile() == ADAPTIVE;
+        this.skipFx.setVisible(profile().detail == 0);
         this.targetFps.setVisible(adaptive);
         this.minRender.setVisible(adaptive);
         this.sodium.setVisible(SodiumCompat.SODIUM);
@@ -119,11 +128,58 @@ public class OptimizationModule extends Module {
         return m != null && m.isEnabled() ? m : null;
     }
 
+    public static int neonDetail(int requested) {
+        OptimizationModule m = active();
+        if (m == null || !m.budgetFx.get()) return requested;
+        return Math.min(requested, m.detail());
+    }
+
+    public String summary() {
+        PerformanceProfile p = profile();
+        boolean ru = net.developer.chromavisuals.ModConfig.descriptionsRussian;
+        String line = p.label + "  ·  " + p.chunks + (ru ? " чанков" : " chunks");
+        if (budgetFx.get()) line += "  ·  " + p.particles + (ru ? " частиц/тик" : " FX/tick");
+        if (p.detail == 0 && skipFx.get()) line += ru ? "  ·  Без постобработки" : "  ·  No post FX";
+        return (ru ? "Пределы: " : "Caps: ") + line;
+    }
+
+    public int layoutKey() {
+        return mode.index() * 4 + (budgetFx.get() ? 2 : 0) + (skipFx.get() ? 1 : 0);
+    }
+
+    private float limit(NumberSetting slider, int cap) {
+        return limits.get() ? Math.min(slider.get(), cap) : slider.get();
+    }
+
+    private int detail() {
+        return profile() == ADAPTIVE ? controller.detail : profile().detail;
+    }
+
+    public static boolean skipHeavyPasses() {
+        OptimizationModule m = active();
+        return m != null && m.profile().detail == 0 && m.skipFx.get();
+    }
+
+    public static boolean skipBlur() {
+        OptimizationModule m = active();
+        return m != null && m.profile() != BALANCED;
+    }
+
+    public static boolean allowModParticle() {
+        OptimizationModule m = active();
+        if (m == null || !m.budgetFx.get()) return true;
+        int limit = m.profile().particles;
+        if (m.profile() == ADAPTIVE) limit >>= 2 - m.detail();
+        if (m.spawned >= limit) return false;
+        m.spawned++;
+        return true;
+    }
+
     /** true - сущность не рисовать (дальше заданной дистанции). */
     public static boolean cullEntity(Entity entity, double camX, double camY, double camZ) {
         OptimizationModule m = active();
 
-        if (m == null || m.entityDistance.get() >= m.entityDistance.max()) {
+        if (m == null || m.limit(m.entityDistance, m.profile().entities) >= m.entityDistance.max()) {
             return false;
         }
 
@@ -137,7 +193,7 @@ public class OptimizationModule extends Module {
             return false;
         }
 
-        double max = m.entityDistance.get();
+        double max = m.limit(m.entityDistance, m.profile().entities);
         return entity.distanceToSqr(camX, camY, camZ) > max * max;
     }
 
@@ -145,11 +201,11 @@ public class OptimizationModule extends Module {
     public static double blockEntityLimitSqr() {
         OptimizationModule m = active();
 
-        if (m == null || m.blockEntityDistance.get() >= m.blockEntityDistance.max()) {
+        if (m == null || m.limit(m.blockEntityDistance, m.profile().blocks) >= m.blockEntityDistance.max()) {
             return Double.MAX_VALUE;
         }
 
-        double d = m.blockEntityDistance.get();
+        double d = m.limit(m.blockEntityDistance, m.profile().blocks);
         return d * d;
     }
 
@@ -161,12 +217,12 @@ public class OptimizationModule extends Module {
             return false;
         }
 
-        float density = m.particleDensity.get() / 100.0f;
+        float density = m.limit(m.particleDensity, m.profile().density) / 100.0f;
         if (density < 1.0f && ThreadLocalRandom.current().nextFloat() > density) {
             return true;
         }
 
-        if (m.particleDistance.get() >= m.particleDistance.max()) {
+        if (m.limit(m.particleDistance, m.profile().radius) >= m.particleDistance.max()) {
             return false;
         }
 
@@ -175,7 +231,7 @@ public class OptimizationModule extends Module {
             return false;
         }
 
-        double max = m.particleDistance.get();
+        double max = m.limit(m.particleDistance, m.profile().radius);
         return camera.position().distanceToSqr(x, y, z) > max * max;
     }
 
@@ -183,11 +239,11 @@ public class OptimizationModule extends Module {
     public static int backgroundFpsLimit() {
         OptimizationModule m = active();
 
-        if (m == null || m.unfocusedFps.get() >= m.unfocusedFps.max()) {
+        if (m == null || m.limit(m.unfocusedFps, m.profile().background) >= m.unfocusedFps.max()) {
             return 0;
         }
 
-        return Minecraft.getInstance().isWindowActive() ? 0 : Math.round(m.unfocusedFps.get());
+        return Minecraft.getInstance().isWindowActive() ? 0 : Math.round(m.limit(m.unfocusedFps, m.profile().background));
     }
 
     /**
@@ -277,23 +333,22 @@ public class OptimizationModule extends Module {
         }
     }
 
-    private static Object target(String key, Object original, int mode) {
-        boolean potato = mode == POTATO;
-        boolean maximum = mode == MAXIMUM || potato;
-        boolean strong = mode == PERFORMANCE || maximum;
+    private static Object target(String key, Object original, PerformanceProfile mode) {
+        boolean maximum = mode.detail == 0;
+        boolean strong = mode != BALANCED;
 
         return switch (key) {
-            case "renderDistance" -> lowerInt(original, potato ? 3 : maximum ? 6 : strong ? 8 : 12);
-            case "simulationDistance" -> lowerInt(original, maximum ? 5 : strong ? 6 : 10);
+            case "renderDistance" -> lowerInt(original, mode.chunks);
+            case "simulationDistance" -> lowerInt(original, mode.simulation);
             case "entityDistanceScaling" -> lowerDouble(original, maximum ? 0.5 : strong ? 0.75 : 1.0);
-            case "particles" -> enumAtLeast(original, maximum ? "MINIMAL" : "DECREASED", true);
+            case "particles" -> enumAtLeast(original, maximum && mode != LAPTOP ? "MINIMAL" : "DECREASED", true);
             case "cloudStatus" -> strong ? enumAtLeast(original, "OFF", false) : original;
             case "cloudRange" -> lowerInt(original, strong ? 8 : 16);
             case "weatherRadius" -> strong ? lowerInt(original, maximum ? 3 : 5) : original;
             case "cutoutLeaves", "improvedTransparency", "entityShadows" -> strong ? off(original) : original;
             case "ambientOcclusion" -> maximum ? off(original) : original;
             case "biomeBlendRadius" -> lowerInt(original, maximum ? 0 : strong ? 1 : 3);
-            case "mipmapLevels" -> strong ? lowerInt(original, maximum ? 0 : 2) : original;
+            case "mipmapLevels" -> strong ? lowerInt(original, mode == LAPTOP ? 1 : maximum ? 0 : 2) : original;
             case "maxAnisotropyBit" -> strong ? lowerInt(original, 1) : original;
             case "textureFiltering" -> maximum ? exactEnum(original, "NONE") : original;
             case "chunkSectionFadeInTime" -> strong ? lowerDouble(original, 0.0) : original;
@@ -345,7 +400,7 @@ public class OptimizationModule extends Module {
         return SodiumCompat.targets(3).keySet();
     }
 
-    private void loadOriginals(Options o) {
+    private boolean loadOriginals(Options o) {
         this.originals.clear();
         Map<String, String> backup = SafeJsonFile.load(backupPath(), text -> GSON.fromJson(text, MAP_TYPE));
 
@@ -372,9 +427,7 @@ public class OptimizationModule extends Module {
             }
         }
 
-        if (changed || backup == null) {
-            SafeJsonFile.write(backupPath(), GSON.toJson(this.originals, MAP_TYPE));
-        }
+        return (!changed && backup != null) || SafeJsonFile.write(backupPath(), GSON.toJson(this.originals, MAP_TYPE));
     }
 
     private Object original(String key, OptionInstance<?> option) {
@@ -392,18 +445,24 @@ public class OptimizationModule extends Module {
     }
 
     private void apply(Options o, int mode) {
-        if (!this.applied) {
-            this.loadOriginals(o);
+        if (!this.applied && !this.loadOriginals(o)) {
+            this.setEnabled(false);
+            return;
         }
 
-        int effective = mode == ADAPTIVE ? BALANCED : mode;
+        PerformanceProfile effective = PROFILES[mode];
+        if (this.appliedMode != mode) {
+            this.adaptiveDistance = -1;
+            this.controller = new Adaptive();
+            this.lastSample = 0;
+        }
         Set<String> keep = protectedKeys();
 
         for (Map.Entry<String, OptionInstance<?>> entry : options(o).entrySet()) {
             Object original = this.original(entry.getKey(), entry.getValue());
 
             if (original != null) {
-                boolean adaptiveDistance = mode == ADAPTIVE && entry.getKey().equals("renderDistance") && this.adaptiveDistance > 0;
+                boolean adaptiveDistance = effective == ADAPTIVE && entry.getKey().equals("renderDistance") && this.adaptiveDistance > 0;
                 if (!adaptiveDistance) {
                     setOption(entry.getValue(), keep.contains(entry.getKey()) ? original : target(entry.getKey(), original, effective));
                 }
@@ -413,22 +472,12 @@ public class OptimizationModule extends Module {
         this.applySodium(effective, keep);
         this.appliedProtected = keep;
 
-        if (this.appliedMode != mode) {
-            this.adaptiveDistance = -1;
-            this.cooldown = 0;
-        }
         this.applied = true;
         this.appliedMode = mode;
     }
 
-    private void applySodium(int mode, Set<String> keep) {
-        int level = switch (mode) {
-            case PERFORMANCE -> 1;
-            case MAXIMUM -> 2;
-            case POTATO -> 3;
-            default -> 0;
-        };
-
+    private void applySodium(PerformanceProfile mode, Set<String> keep) {
+        int level = mode.sodium;
         Map<String, String> wanted = this.sodium.get() ? SodiumCompat.targets(level) : Map.of();
 
         for (String key : sodiumKeys()) {
@@ -477,15 +526,21 @@ public class OptimizationModule extends Module {
     protected void onDisable() {
         Minecraft mc = Minecraft.getInstance();
 
-        if (mc.options != null) {
+        if (mc.options != null && applied) {
             this.restore(mc.options);
         }
+    }
+
+    @Override
+    public void onClientStopping() {
+        if (applied) restore(Minecraft.getInstance().options);
     }
 
     /** Вызывается каждый клиентский тик: восстанавливает настройки после аварийного выхода. */
     public static void clientTick(Minecraft mc) {
         OptimizationModule m = INSTANCE;
 
+        if (m != null) m.spawned = 0;
         if (m == null || recovered || mc.options == null) {
             return;
         }
@@ -514,48 +569,25 @@ public class OptimizationModule extends Module {
             this.apply(mc.options, current);
         }
 
-        if (current == ADAPTIVE) {
+        if (applied && profile() == ADAPTIVE) {
             this.adapt(mc);
         }
     }
 
     private void adapt(Minecraft mc) {
-
-        if (this.ticks % 20 == 0) {
-            this.fpsSum += mc.getFps();
-            this.fpsCount++;
-        }
-
-        if (this.ticks % 100 != 0 || this.fpsCount == 0) {
+        long now = System.nanoTime();
+        if (!mc.isWindowActive() || mc.screen != null || mc.getFps() <= 0) {
+            lastSample = now;
             return;
         }
-
-        double average = (double) this.fpsSum / this.fpsCount;
-        this.fpsSum = 0;
-        this.fpsCount = 0;
-
-        if (this.cooldown > 0) {
-            this.cooldown -= 100;
-            return;
-        }
-
-        Object original = this.original("renderDistance", mc.options.renderDistance());
-        int cap = original instanceof Integer i ? Math.min(i, 12) : 12;
-        int floor = Math.max(2, Math.round(this.minRender.get()));
-        int distance = this.adaptiveDistance > 0 ? this.adaptiveDistance : mc.options.renderDistance().get();
-        double target = this.targetFps.get();
-
-        if (average < target * 0.92 && distance > floor) {
-            distance--;
-            this.cooldown = 200; // даём чанкам перестроиться, прежде чем менять снова
-        } else if (average > target * 1.3 && distance < cap) {
-            distance++;
-            this.cooldown = 200;
-        } else {
-            return;
-        }
-
-        this.adaptiveDistance = distance;
-        mc.options.renderDistance().set(distance);
+        if (lastSample != 0 && now - lastSample < 1_000_000_000L) return;
+        lastSample = now;
+        var option = mc.options.renderDistance();
+        Object original = original("renderDistance", option);
+        int cap = Math.min(ADAPTIVE.chunks, original instanceof Integer i ? i : option.get());
+        int distance = controller.sample(mc.getFps(), Math.round(targetFps.get()), option.get(),
+                Math.round(minRender.get()), cap);
+        if (distance != option.get()) option.set(distance);
+        adaptiveDistance = distance;
     }
 }

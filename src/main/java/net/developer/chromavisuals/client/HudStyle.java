@@ -1,5 +1,6 @@
 package net.developer.chromavisuals.client;
 
+import net.developer.chromavisuals.module.visuals.NeonStudioModule;
 import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.minecraft.client.Minecraft;
@@ -86,15 +87,18 @@ public final class HudStyle {
                     int tint = tint();
                     int r = radius();
 
+                    boolean neon = NeonStudioModule.themed() && ModConfig.hudSyncAccent && !ModConfig.hudRainbow;
                     if (ModConfig.hudShadow) {
                         UiTheme.shadow(g, x, y, w, h, r, 6, Math.round(60 * ModConfig.hudOpacity));
                     }
                     UiTheme.rrect(g, x, y, w, h, r, (fillA << 24) | (tint & 0xFFFFFF));
                     if (ModConfig.hudBorder) {
-                        UiTheme.rrectBorder(g, x, y, w, h, r, 0x1CFFFFFF);
+                        UiTheme.rrectBorder(g, x, y, w, h, r, neon ? UiTheme.withAlpha(UiTheme.hudAccent(), 0.38f * ModConfig.hudOpacity) : 0x1CFFFFFF);
                     }
                     // лёгкий блик сверху - эффект стекла
-                    if (ModConfig.hudShine) {
+                    if (ModConfig.hudShine && neon) {
+                        NeonStudioModule.shine(g, x + r, y + 1, w - r * 2, 0.68f * ModConfig.hudOpacity);
+                    } else if (ModConfig.hudShine) {
                         UiTheme.fill(g, x + r, y + 1, x + w - r, y + 2, 0x10FFFFFF);
                     }
                     if (ModConfig.hudAccentStrip) {

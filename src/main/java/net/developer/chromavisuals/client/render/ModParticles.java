@@ -8,8 +8,7 @@ import net.minecraft.core.particles.ParticleOptions;
  * <p>
  * Обычный {@code level.addParticle} у игры выбрасывает частицы, если в настройках стоит
  * "Частицы: минимум/меньше" или частица дальше 32 блоков, а Optimization ещё и прореживает их.
- * Функция, которую игрок сам включил, должна выглядеть одинаково при любых настройках экономии,
- * поэтому её частицы создаются напрямую и не попадают под ограничения Optimization.
+ * Для эффектов мода действует отдельный лимит на тик до преобразования в свечение.
  * Общий предел частиц игры (16384) при этом сохраняется.
  */
 public final class ModParticles {
@@ -28,6 +27,7 @@ public final class ModParticles {
         if (mc.level == null || mc.particleEngine == null) {
             return;
         }
+        if (!net.developer.chromavisuals.module.effects.OptimizationModule.allowModParticle()) return;
         if (GlowFx.convert(options, x, y, z, xd, yd, zd)) {
             return;
         }

@@ -1,5 +1,6 @@
 package net.developer.chromavisuals.client.gui.components;
 
+import net.developer.chromavisuals.module.visuals.NeonStudioModule;
 import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.ModConfig;
 import net.minecraft.client.gui.Font;
@@ -38,6 +39,9 @@ public final class UiTheme {
     /** Темы меню. Rainbow: стандартные цвета, но акцент переливается. */
     public static final String[] THEMES = {"Default", "Pure Black", "Pure White", "Midnight", "Rainbow", "Custom"};
 
+    private static final int[] NEON = {0xE2090B19, 0xEF16182D, 0xFF101326, 0xFF191D35, 0xFF252B49,
+            0x386F87D8, 0x897C9DF5, 0xFF303657, 0xFFF4F6FF, 0xFFBDC6E5, 0xFF939FC4};
+
     private static final int[] DEFAULTS = {0xD00B0D16, 0xEE151826, 0xFF141724, 0xFF181B2B, 0xFF1F2336, 0x26FFFFFF, 0x44FFFFFF,
             0xFF262A3F, 0xFFF1F3FA, 0xFFA4A9C0, 0xFF6B7088};
 
@@ -75,6 +79,7 @@ public final class UiTheme {
         menuActive = true;
         rainbowNow = theme == 4;
         switch (theme) {
+            case 0 -> set(NeonStudioModule.themed() ? NEON : DEFAULTS);
             case 1 -> set(new int[]{0xF0000000, 0xFF050505, 0xFF000000, 0xFF0A0A0A, 0xFF161616, 0x22FFFFFF, 0x40FFFFFF,
                     0xFF1E1E1E, 0xFFF4F4F4, 0xFFA8A8A8, 0xFF6A6A6A});
             case 2 -> set(new int[]{0xF2F3F4F8, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFF0F1F5, 0xFFE3E5ED, 0x24000000, 0x44000000,
@@ -125,6 +130,7 @@ public final class UiTheme {
         if (rainbowNow || ModConfig.menuTheme == 4) {
             return rainbowAccent();
         }
+        if (NeonStudioModule.themed()) return NeonStudioModule.accent();
         return argb(ModConfig.menuAccentR, ModConfig.menuAccentG, ModConfig.menuAccentB);
     }
 

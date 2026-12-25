@@ -212,6 +212,9 @@ public class MyModMenuScreen extends MenuScreenBase {
         }
 
         long h = 17;
+        if (this.openModule instanceof net.developer.chromavisuals.module.effects.OptimizationModule opt) {
+            h = h * 31 + opt.layoutKey();
+        }
         for (Setting s : this.openModule.settings()) {
             h = h * 31 + (s.isVisible() ? 1 : 2);
         }
@@ -759,6 +762,17 @@ public class MyModMenuScreen extends MenuScreenBase {
             }
             rows.add(row);
             total += row.h + 2;
+        }
+
+        if (module instanceof net.developer.chromavisuals.module.effects.OptimizationModule opt) {
+            UiElement info = new Widgets.TextBlock(this.font, opt.summary(), colW - 16, UiTheme.TEXT_DIM);
+            rows.add(0, info);
+            total += info.h + 2;
+            var studio = net.developer.chromavisuals.module.visuals.NeonStudioModule.get();
+            UiElement open = new Widgets.Button("Neon Studio", Widgets.Button.PRIMARY,
+                    () -> this.openModuleView(studio)).size(colW - 16, 24);
+            rows.add(0, open);
+            total += open.h + 2;
         }
 
         if (module instanceof net.developer.chromavisuals.module.visuals.CustomSwordsModule swords) {

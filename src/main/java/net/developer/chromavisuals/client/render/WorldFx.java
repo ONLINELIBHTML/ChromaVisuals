@@ -15,6 +15,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.developer.chromavisuals.module.effects.OptimizationModule;
 import net.developer.chromavisuals.module.effects.CloudsHazeModule;
 import net.developer.chromavisuals.module.effects.ShadersLiteModule;
 import net.developer.chromavisuals.module.hud.NotificationsModule;
@@ -114,6 +115,11 @@ public final class WorldFx {
 
     /** Мир уже нарисован, руки ещё нет. */
     public static void applyWorld() {
+        if (OptimizationModule.skipHeavyPasses()) {
+            havePrev = false;
+            if (copy != null) closeTextures();
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (!haveProjection || mc.level == null) {
             return;
@@ -262,6 +268,7 @@ public final class WorldFx {
 
     /** Рука нарисована, интерфейса ещё нет: свечение и цветокоррекция всего кадра. */
     public static void applyPost() {
+        if (OptimizationModule.skipHeavyPasses()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || POST.off()) {
             return;

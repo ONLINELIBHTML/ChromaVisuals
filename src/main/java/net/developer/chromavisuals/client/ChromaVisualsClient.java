@@ -187,6 +187,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
 
     private void registerModules() {
         // ВИЗУАЛЬНЫЕ
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.NeonStudioModule());
         ModuleManager.register(new FullbrightModule());
         ModuleManager.register(new CustomCrosshairModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.BlockOutlineModule());

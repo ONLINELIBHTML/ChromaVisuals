@@ -1,5 +1,7 @@
 package net.developer.chromavisuals.client.gui;
 
+import net.developer.chromavisuals.module.visuals.NeonStudioModule;
+import net.developer.chromavisuals.module.effects.OptimizationModule;
 import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.client.ChromaVisualsClient;
@@ -186,7 +188,7 @@ public abstract class MenuScreenBase extends Screen {
         // Ванильное размытие игрового мира (настраивается в "Настройки видео"), поверх - мягкое затемнение.
         // Пока зажат Alt, фон не размываем: меню становится прозрачным и видно игру с HUD.
         if (this.peek < 0.5f) {
-            this.extractBlurredBackground(g);
+            if (!OptimizationModule.skipBlur()) this.extractBlurredBackground(g);
             // затемнение плавно появляется и уходит вместе с окном
             float shown = this.closing ? this.fadeValue : Math.max(0.35f, this.fadeValue);
             int dim = (int) (Math.max(0, Math.min(255, ModConfig.menuBackgroundDim)) * shown);
@@ -278,7 +280,13 @@ public abstract class MenuScreenBase extends Screen {
 
             // Тонкий акцентный блик по верхнему краю (внутри рамки, гаснет к углам)
             int glowW = this.winW - 40;
-            int segments = 16;
+            boolean neon = NeonStudioModule.themed() && theme < 0 && UiTheme.accentOverride == 0;
+            if (neon) {
+                NeonStudioModule.shine(g, this.winX + 20, this.winY + 1, glowW, 1f);
+                UiTheme.gradientV(g, this.winX + 12, this.winY + 2, this.winX + this.winW - 12,
+                        this.winY + 23, UiTheme.withAlpha(UiTheme.accent(), 0.1f), 0x00000000);
+            }
+            int segments = neon ? 0 : 16;
             for (int i = 0; i < segments; i++) {
                 float c = 1f - Math.abs((i + 0.5f) / segments * 2f - 1f);
                 int sx = this.winX + 20 + glowW * i / segments;

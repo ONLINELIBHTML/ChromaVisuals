@@ -41,3 +41,21 @@ jar {
 		rename { "${it}_$projectName" }
 	}
 }
+
+sourceSets {
+    checks {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+['effects.ProfileChecks', 'visuals.PaletteChecks'].each { suite ->
+    def verify = tasks.register(suite.tokenize('.').last(), JavaExec) {
+        dependsOn checksClasses
+        classpath = sourceSets.checks.runtimeClasspath
+        mainClass = "net.developer.chromavisuals.module.${suite}"
+        enableAssertions = true
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+    }
+    check.dependsOn verify
+}
