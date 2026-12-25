@@ -2,6 +2,17 @@ package net.developer.chromavisuals.module.effects;
 
 public class ProfileChecks {
     public static void main(String[] args) {
+        var pressure=new PerformanceProfile.Pressure();
+        pressure.sample(12,400,1000);
+        assert pressure.cap(16)==4 && pressure.detail(2)==0;
+        for(int i=0;i<4;i++) pressure.sample(30,500,1000);
+        assert pressure.cap(16)==4;
+        pressure.sample(30,500,1000);
+        assert pressure.cap(16)==8;
+        for(int i=0;i<5;i++) pressure.sample(30,500,1000);
+        assert pressure.cap(16)==16;
+        pressure.sample(60,950,1000);
+        assert pressure.cap(16)==4 && pressure.cap(2)==1;
         String[] order = {"Balanced", "Performance", "Maximum FPS", "Adaptive", "Potato", "Laptop 4 GB"};
         var profiles = PerformanceProfile.values();
         assert profiles.length == order.length;

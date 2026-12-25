@@ -115,7 +115,7 @@ public final class WorldFx {
 
     /** Мир уже нарисован, руки ещё нет. */
     public static void applyWorld() {
-        if (OptimizationModule.skipHeavyPasses()) {
+        if (OptimizationModule.skipHeavyPasses() || net.developer.chromavisuals.compat.IrisCompat.shaderActive()) {
             havePrev = false;
             if (copy != null) closeTextures();
             return;
@@ -268,7 +268,7 @@ public final class WorldFx {
 
     /** Рука нарисована, интерфейса ещё нет: свечение и цветокоррекция всего кадра. */
     public static void applyPost() {
-        if (OptimizationModule.skipHeavyPasses()) return;
+        if (OptimizationModule.skipHeavyPasses() || net.developer.chromavisuals.compat.IrisCompat.shaderActive()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || POST.off()) {
             return;

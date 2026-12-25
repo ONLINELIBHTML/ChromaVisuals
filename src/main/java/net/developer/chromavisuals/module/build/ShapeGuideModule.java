@@ -133,13 +133,14 @@ public class ShapeGuideModule extends Module {
         };
     }
 
+    private final AABB[] outlines = new AABB[3000];
+
     private void render(Frame f) {
         if (this.isEnabled() && !this.blocks.isEmpty()) {
             Minecraft mc = Minecraft.getInstance();
             int footY = mc.player.blockPosition().getY();
             int col = this.color.argb();
             VertexConsumer quads = f.quads();
-            VertexConsumer lines = f.lines();
             int drawn = 0;
             double maxDist = 9216.0;
 
@@ -149,9 +150,7 @@ public class ShapeGuideModule extends Module {
                     && (mc.level.getBlockState(p).isAir() || mc.level.getBlockState(p).canBeReplaced())) {
                     AABB box = WorldDraw.rel(new AABB(p).deflate(0.12), f.cam);
                     WorldDraw.boxFaces(quads, f.pose, box, WorldDraw.withAlpha(col, 60));
-                    if (drawn < 3000) {
-                        WorldDraw.boxEdges(lines, f.pose, box, WorldDraw.withAlpha(col, 200), 1.5F);
-                    }
+                    if (drawn < outlines.length) outlines[drawn]=box;
 
                     if (++drawn > 8000) {
                         break;
@@ -159,6 +158,11 @@ public class ShapeGuideModule extends Module {
                 }
             }
 
+            VertexConsumer lines = f.lines();
+            for (int i=0;i<Math.min(drawn,outlines.length);i++) {
+                WorldDraw.boxEdges(lines,f.pose,outlines[i],WorldDraw.withAlpha(col,200),1.5F);
+                outlines[i]=null;
+            }
             WorldDraw.boxEdges(lines, f.pose, WorldDraw.rel(new AABB(this.center).inflate(0.02), f.cam), -1, 2.5F);
         }
     }

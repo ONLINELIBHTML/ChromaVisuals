@@ -26,7 +26,7 @@ public final class GlowFx {
     public static final int SHAPE_DIAMOND = 1;
     public static final int SHAPE_SOFT = 2;
 
-    private static final int MAX = 4000;
+    private static final int MAX = net.developer.chromavisuals.client.ChromaEngine.lowMemory() ? 640 : 4000;
     private static final float[] X = new float[MAX], Y = new float[MAX], Z = new float[MAX];
     private static final double[] BX = new double[MAX], BY = new double[MAX], BZ = new double[MAX];
     private static final float[] VX = new float[MAX], VY = new float[MAX], VZ = new float[MAX];
@@ -35,7 +35,7 @@ public final class GlowFx {
     private static final int[] RGB = new int[MAX];
     private static int count;
     private static int dimension;
-    private static final int[] LIMITS = {256, 960, MAX};
+    private static final int[] LIMITS = {192, Math.min(960,MAX), MAX};
     private static final Random RANDOM = new Random();
     private static long lastNanos;
     private static boolean registered;
@@ -66,6 +66,8 @@ public final class GlowFx {
     /** Добавляет светящуюся частицу. Скорость в блоках за тик, как у обычных частиц. */
     public static void spawn(double x, double y, double z, double vx, double vy, double vz, int rgb, float size, float lifeSec,
                              float gravity, float drag) {
+        if (!Double.isFinite(x+y+z+vx+vy+vz) || !Float.isFinite(size+lifeSec+gravity+drag)
+                || lifeSec<=0 || size<=0 || Minecraft.getInstance().level==null) return;
         int id = System.identityHashCode(Minecraft.getInstance().level);
         if (dimension != id) {
             dimension = id;
@@ -209,7 +211,8 @@ public final class GlowFx {
         // движение и удаление отживших (последний элемент встаёт на место удалённого)
         if (mc.isPaused()) dt = 0;
         int tier = NeonStudioModule.detailLevel();
-        count = Math.min(count, LIMITS[tier]);
+        int cap=LIMITS[tier];
+        count=Math.min(count,cap);
         float dragK = (float) Math.pow(0.9, dt * 20);
         for (int i = 0; i < count; i++) {
             AGE[i] += dt;

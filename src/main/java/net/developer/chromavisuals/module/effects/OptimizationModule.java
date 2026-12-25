@@ -92,6 +92,15 @@ public class OptimizationModule extends Module {
     private Adaptive controller = new Adaptive();
     private long lastSample;
     private int spawned;
+    private Pressure pressure=new Pressure();
+    private long pressureAt;
+
+    private int particleLimit() {
+        int limit=profile().particles;
+        if (profile()==ADAPTIVE) limit >>= 2-controller.detail;
+        return pressure.cap(limit);
+    }
+
     private int adaptiveDistance = -1;
     private static boolean recovered;
 
@@ -131,14 +140,14 @@ public class OptimizationModule extends Module {
     public static int neonDetail(int requested) {
         OptimizationModule m = active();
         if (m == null || !m.budgetFx.get()) return requested;
-        return Math.min(requested, m.detail());
+        return m.pressure.detail(Math.min(requested, m.detail()));
     }
 
     public String summary() {
         PerformanceProfile p = profile();
         boolean ru = net.developer.chromavisuals.ModConfig.descriptionsRussian;
         String line = p.label + "  ·  " + p.chunks + (ru ? " чанков" : " chunks");
-        if (budgetFx.get()) line += "  ·  " + p.particles + (ru ? " частиц/тик" : " FX/tick");
+        if (budgetFx.get()) line += "  ·  " + particleLimit() + (ru ? " частиц/тик" : " FX/tick");
         if (p.detail == 0 && skipFx.get()) line += ru ? "  ·  Без постобработки" : "  ·  No post FX";
         return (ru ? "Пределы: " : "Caps: ") + line;
     }
@@ -168,8 +177,7 @@ public class OptimizationModule extends Module {
     public static boolean allowModParticle() {
         OptimizationModule m = active();
         if (m == null || !m.budgetFx.get()) return true;
-        int limit = m.profile().particles;
-        if (m.profile() == ADAPTIVE) limit >>= 2 - m.detail();
+        int limit = m.particleLimit();
         if (m.spawned >= limit) return false;
         m.spawned++;
         return true;
@@ -563,6 +571,17 @@ public class OptimizationModule extends Module {
 
         int current = this.mode.index();
         this.ticks++;
+        long stamp=System.nanoTime();
+        if (current!=this.appliedMode || !applied) {
+            pressure=new Pressure();
+            pressureAt=0;
+        }
+        if (stamp>=pressureAt && mc.screen==null && mc.isWindowActive() && !mc.isPaused()) {
+            var runtime=Runtime.getRuntime();
+            pressure.sample(mc.getFps(),runtime.totalMemory()-runtime.freeMemory(),runtime.maxMemory());
+            pressureAt=stamp+1_000_000_000L;
+        }
+
 
         if (!this.applied || this.appliedMode != current || this.appliedSodium != this.sodium.get()
                 || (this.ticks % 10 == 0 && !protectedKeys().equals(this.appliedProtected))) {

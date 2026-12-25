@@ -255,11 +255,19 @@ public class TrailsModule extends Module {
         }
 
         this.ticks++;
+        int tier=NeonStudioModule.detailLevel();
+        int radius=24+12*tier;
+        int slots=3<<tier;
+        if (ticks%20==0) lastPositions.keySet().removeIf(id -> {
+            for (Player player:level.players()) if (player.getUUID().equals(id))
+                return (player!=mc.player && !others.get()) || player.distanceToSqr(mc.player)>radius*radius;
+            return true;
+        });
         int count = Math.max(1, Math.round(this.density.get()));
         double lift = this.height.get();
 
         for (Player player : others.get() ? level.players() : java.util.List.<Player>of(mc.player)) {
-            if (player != mc.player && !this.others.get()) {
+            if (player != mc.player && (!others.get() || player.distanceToSqr(mc.player)>radius*radius || slots--<=0)) {
                 continue;
             }
 
@@ -280,8 +288,5 @@ public class TrailsModule extends Module {
             }
         }
 
-        if (this.ticks % 200 == 0 && this.lastPositions.size() > 64) {
-            this.lastPositions.clear(); // забываем ушедших игроков
-        }
     }
 }

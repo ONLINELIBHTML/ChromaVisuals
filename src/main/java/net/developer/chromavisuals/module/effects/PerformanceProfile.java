@@ -28,6 +28,24 @@ enum PerformanceProfile {
         this.sodium = sodium;
     }
 
+    // Снижаем нагрузку быстро, восстанавливаем по одной ступени после устойчивых замеров.
+    static final class Pressure {
+        private int level, good;
+
+        void sample(int fps, long used, long max) {
+            if (fps <= 0 || max <= 0) { good=0; return; }
+            double load=(double)used/max;
+            if (fps<16 || load>0.94) { level=2; good=0; }
+            else if (fps<24 || load>0.86) { level=Math.max(level,1); good=0; }
+            else if (fps>=28 && load<0.78) {
+                if (++good>=5) { level=Math.max(0,level-1); good=0; }
+            } else good=0;
+        }
+
+        int cap(int count) { return Math.max(1,count>>level); }
+        int detail(int requested) { return Math.min(requested,2-level); }
+    }
+
     static final class Adaptive {
         int detail = 1;
         private int low, high, wait;

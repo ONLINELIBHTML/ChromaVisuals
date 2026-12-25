@@ -58,7 +58,7 @@ public class MyModMenuScreen extends MenuScreenBase {
 
     private static final int STATUS_H = 18;
     private static final int FOOTER_H = 74;
-    private static final String VERSION = "1.0.0-beta.11";
+    private static final String VERSION = "1.0.0-beta.12";
     /** Цвет точки у каждой вкладки (как цветные маркеры в боковом меню). */
     private static final int[] DOTS = {0xFFFF4F7A, 0xFFFF8A3C, 0xFFFFC93C, 0xFFB6F23C, 0xFF3DD68C, 0xFF2FD9C4,
             0xFF35B6FF, 0xFF5B6CFF, 0xFF8B5CFF, 0xFFC04BFF, 0xFFFF4FD2, 0xFFFF7A9C, 0xFFFFB84F, 0xFF7CF2FF, 0xFFB9BED4};

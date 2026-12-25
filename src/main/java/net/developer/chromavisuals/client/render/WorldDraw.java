@@ -34,37 +34,40 @@ public final class WorldDraw {
         public Vec3 cam;
         public float partial;
 
+        // При смене RenderType общий буфер Minecraft может завершить предыдущий пакет.
+        private VertexConsumer active;
         private VertexConsumer lines;
         private VertexConsumer quads;
         private VertexConsumer glow;
 
         /** Полупрозрачные линии (с проверкой глубины). */
         public VertexConsumer lines() {
-            if (this.lines == null) {
-                this.lines = this.buffers.getBuffer(RenderTypes.linesTranslucent());
+            if (this.lines == null || active != this.lines) {
+                active = this.lines = this.buffers.getBuffer(RenderTypes.linesTranslucent());
             }
             return this.lines;
         }
 
         /** Полупрозрачные цветные квадраты (POSITION_COLOR). */
         public VertexConsumer quads() {
-            if (this.quads == null) {
-                this.quads = this.buffers.getBuffer(RenderTypes.debugQuads());
+            if (this.quads == null || active != this.quads) {
+                active = this.quads = this.buffers.getBuffer(RenderTypes.debugQuads());
             }
             return this.quads;
         }
 
         /** Светящиеся (аддитивные) квадраты без тумана - для неба, сияния, визуализатора. */
         public VertexConsumer glow() {
-            if (this.glow == null) {
-                this.glow = this.buffers.getBuffer(glowType());
+            if (this.glow == null || active != this.glow) {
+                active = this.glow = this.buffers.getBuffer(glowType());
             }
             return this.glow;
         }
 
         void finish() {
+            active = null;
             end(RenderTypes.debugQuads(), this.quads);
-            end(glowType(), this.glow);
+            if (this.glow != null) end(glowType(), this.glow);
             end(RenderTypes.linesTranslucent(), this.lines);
             this.lines = null;
             this.quads = null;
@@ -97,7 +100,7 @@ public final class WorldDraw {
                     .withCull(false)
                     .build();
             glowType = RenderType.create("chromavisuals_glow",
-                    net.minecraft.client.renderer.rendertype.RenderSetup.builder(pipeline).sortOnUpload().createRenderSetup());
+                    net.minecraft.client.renderer.rendertype.RenderSetup.builder(pipeline).createRenderSetup());
         }
         return glowType;
     }

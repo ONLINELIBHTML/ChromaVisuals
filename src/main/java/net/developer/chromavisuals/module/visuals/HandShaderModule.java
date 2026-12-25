@@ -63,7 +63,8 @@ public final class HandShaderModule extends Module {
     /** Свечение вокруг предмета: размер (доля), число слоёв; null, если выключено. */
     public static float[] glow() {
         HandShaderModule m = INSTANCE;
-        if (m == null || !m.isEnabled() || !m.glow.get()) {
+        if (m == null || !m.isEnabled() || !m.glow.get()
+                || net.developer.chromavisuals.module.effects.OptimizationModule.skipHeavyPasses()) {
             return null;
         }
         return new float[]{m.glowSize.get() / 100f, Math.round(m.glowLayers.get())};
