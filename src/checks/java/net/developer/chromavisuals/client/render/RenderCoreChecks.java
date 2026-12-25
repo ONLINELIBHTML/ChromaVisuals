@@ -109,6 +109,14 @@ public final class RenderCoreChecks {
         call(MIXIN+"HandShaderMixin","chromavisuals$shine","com/llamalad7/mixinextras/injector/wrapoperation/Operation.call");
         call(RENDER+"WorldDraw","source",r+"MultiBufferSource.immediate(");
         call(RENDER+"WorldDraw","discardSource","com/mojang/blaze3d/vertex/ByteBufferBuilder.close()");
+        call(RENDER+"WorldDraw","discardSource","com/mojang/blaze3d/systems/RenderSystem.assertOnRenderThread()");
+        call(RENDER+"WorldDraw","releaseDisconnected",RENDER+"RenderSessionOwner.disconnect(");
+        call(RENDER+"WorldDraw","observeSession",RENDER+"RenderSessionOwner.observe(");
+        String handShader="net/developer/chromavisuals/module/visuals/HandShaderModule";
+        call(handShader,"restore","com/mojang/blaze3d/systems/RenderSystem.assertOnRenderThread()");
+        call(handShader,"releaseDisconnected",RENDER+"RenderSessionOwner.disconnect(");
+        call(handShader,"observeSession",RENDER+"RenderSessionOwner.observe(");
+        call(handShader,"updateGlint",handShader+".observeSession(");
         call(RENDER+"WorldFx","ensureResources",RENDER+"WorldFx.closeUniforms()");
         call(RENDER+"WorldFx","releaseSession",RENDER+"WorldFx.closeTextures()");
         call(RENDER+"WorldFx","releaseSession","com/mojang/blaze3d/systems/RenderSystem.assertOnRenderThread()");

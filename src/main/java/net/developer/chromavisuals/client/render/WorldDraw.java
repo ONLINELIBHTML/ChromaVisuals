@@ -1,5 +1,6 @@
 package net.developer.chromavisuals.client.render;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -111,6 +112,7 @@ public final class WorldDraw {
     private static final List<LayerGuard<Frame>> LAYERS = new ArrayList<>();
     private static final List<LayerGuard<Frame>> SKY_LAYERS = new ArrayList<>();
     private static final Frame FRAME = new Frame();
+    private static final RenderSessionOwner SESSION = new RenderSessionOwner();
     private static boolean registered;
     private static boolean skyRegistered;
 
@@ -125,9 +127,13 @@ public final class WorldDraw {
         if (lifecycleRegistered) return;
         lifecycleRegistered = true;
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, mc) -> resetSession());
+                (handler, mc) -> mc.execute(() -> releaseDisconnected(handler)));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
-                client -> resetSession());
+                client -> {
+                    RenderSystem.assertOnRenderThread();
+                    SESSION.clear();
+                    resetSession();
+                });
     }
 
     private static MultiBufferSource.BufferSource source() {
@@ -139,6 +145,7 @@ public final class WorldDraw {
     }
 
     private static void discardSource() {
+        RenderSystem.assertOnRenderThread();
         FRAME.clearConsumers();
         FRAME.buffers = null;
         ownedSource = null;
@@ -151,6 +158,16 @@ public final class WorldDraw {
                 LOG.warn("Could not discard the ChromaVisuals vertex buffer",e);
             }
         }
+    }
+
+    private static void observeSession(Minecraft mc) {
+        RenderSystem.assertOnRenderThread();
+        if (SESSION.observe(mc.getConnection(), mc.level)) resetSession();
+    }
+
+    private static void releaseDisconnected(Object handler) {
+        RenderSystem.assertOnRenderThread();
+        if (SESSION.disconnect(handler)) resetSession();
     }
 
     private static void resetSession() {
@@ -171,6 +188,7 @@ public final class WorldDraw {
             skyRegistered = true;
             LevelRenderEvents.START_MAIN.register(context -> {
                 Minecraft mc = Minecraft.getInstance();
+                observeSession(mc);
                 if (mc.level == null || mc.player == null) {
                     return;
                 }
@@ -198,6 +216,7 @@ public final class WorldDraw {
 
     private static void onRender(LevelRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
+        observeSession(mc);
         if (mc.level == null || mc.player == null || LAYERS.isEmpty()) {
             return;
         }

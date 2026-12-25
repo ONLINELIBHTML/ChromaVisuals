@@ -1,6 +1,8 @@
 package net.developer.chromavisuals.module.visuals;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.developer.chromavisuals.client.render.RenderSessionOwner;
 import net.developer.chromavisuals.client.ChromaEngine;
 import net.developer.chromavisuals.client.render.HandGlow;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
@@ -60,6 +62,7 @@ public final class HandShaderModule extends Module {
     private final int[] tint = new int[256];
     private final float[] glowParams = new float[2];
     private DynamicTexture texture;
+    private final RenderSessionOwner session = new RenderSessionOwner();
     private long lastUpdate, nextRetry, lastWarning, colorNanos;
     private int lastColor, lastStrength = -1;
     private boolean lastSolid;
@@ -76,7 +79,7 @@ public final class HandShaderModule extends Module {
                     HandGlow.clearCache();
                 });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> restore());
+                (handler, client) -> client.execute(() -> releaseDisconnected(handler)));
     }
 
     public static boolean active() {
@@ -117,12 +120,37 @@ public final class HandShaderModule extends Module {
 
     @Override
     public void onTick() {
+        observeSession(Minecraft.getInstance());
         // Turning Recolor Glint off must restore the texture even when the hand is hidden.
         if (!recolor.get() && (texture!=null || luminance!=null)) restore();
     }
 
+    @Override
+    public void onClientStopping() {
+        RenderSystem.assertOnRenderThread();
+        session.clear();
+        restore();
+    }
+
+    private void observeSession(Minecraft client) {
+        RenderSystem.assertOnRenderThread();
+        if (session.observe(client.getConnection(), client.level)) {
+            restore();
+            nextRetry=0;
+        }
+    }
+
+    private void releaseDisconnected(Object handler) {
+        RenderSystem.assertOnRenderThread();
+        if (session.disconnect(handler)) {
+            restore();
+            nextRetry=0;
+        }
+    }
+
     private void restore() {
         DynamicTexture owned=texture;
+        if (owned!=null) RenderSystem.assertOnRenderThread();
         texture=null;
         luminance=opacity=null;
         width=height=0;
@@ -228,13 +256,14 @@ public final class HandShaderModule extends Module {
     public static void updateGlint() {
         HandShaderModule m=INSTANCE;
         if (m==null) return;
-        if (!m.isEnabled() || !m.recolor.get()) {
+        Minecraft mc=Minecraft.getInstance();
+        m.observeSession(mc);
+        if (mc.level==null || mc.player==null || !m.isEnabled() || !m.recolor.get()) {
             if (m.texture!=null || m.luminance!=null) m.restore();
             return;
         }
         long now=System.nanoTime();
         if (m.nextRetry!=0 && now-m.nextRetry<0) return;
-        Minecraft mc=Minecraft.getInstance();
         int tier=NeonStudioModule.detailLevel();
         long interval=tier<=0?100_000_000L:tier==1?75_000_000L:50_000_000L;
         if (m.texture!=null && now-m.lastUpdate<interval) return;
