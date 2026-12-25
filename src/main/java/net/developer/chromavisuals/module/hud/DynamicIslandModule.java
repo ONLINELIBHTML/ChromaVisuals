@@ -1,6 +1,9 @@
 package net.developer.chromavisuals.module.hud;
 
+import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
+import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.client.ChromaEngine;
@@ -14,11 +17,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class DynamicIslandModule extends Module {
     private final NumberSetting offset = register(new NumberSetting("Y","Distance from the top",0,240,1,7," px"));
+    private final ModeSetting layout = register(new ModeSetting("Layout","Compact line or a source label and message",
+            new String[]{"Compact","Signal"},1));
+    private final BooleanSetting still = register(new BooleanSetting("Reduce Motion","Snap to content width without sliding",false));
     private static DynamicIslandModule instance;
-    private String message = "";
-    private int color;
+    private String message, comboLabel = "";
+    private int color, lastCombo;
     private long until, previous;
-    private float width = 112;
+    private float width;
 
     public DynamicIslandModule() {
         super("Dynamic Island","Music, notifications and combos in one panel",Category.HUD,false);
@@ -27,35 +33,103 @@ public final class DynamicIslandModule extends Module {
 
     static void notify(String title,String text,int color) {
         if (instance==null || !instance.isEnabled()) return;
-        instance.message=title+(text.isBlank()?"":"  ·  "+text);
-        instance.color=color;
-        instance.until=System.nanoTime()+3_000_000_000L;
+        instance.message = text.isBlank() ? title : title + "  ·  " + text;
+        instance.color = color;
+        instance.until = System.nanoTime() + HudClarity.TOAST_NS;
+    }
+
+    @Override
+    protected void onDisable() {
+        message = null;
+        previous = 0;
+        width = 0;
     }
 
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker dt) {
         Minecraft mc = Minecraft.getInstance();
-        long now=System.nanoTime();
-        boolean toast=now<until;
-        int combo=CombatTracker.combo();
-        var track=MusicPlayer.current();
-        boolean music=track!=null && MusicPlayer.isPlaying();
-        String label=toast ? message : combo>1 ? "COMBO  ×"+combo : music ? track.title : ChromaEngine.stats();
-        if (label==null || label.isBlank()) return;
-        int color=toast?this.color:UiTheme.hudAccent();
-        int max=Math.min(g.guiWidth()-16,260);
-        float elapsed=Math.min(0.1f,(now-previous)/1e9f);
-        previous=now;
-        width=UiTheme.approach(width, Math.min(max,ModFont.width(mc.font,label)+40),elapsed,14);
-        int w=Math.min(max,Math.round(width)),x=(g.guiWidth()-w)/2,y=Math.round(offset.get());
-        UiTheme.rrect(g,x,y,w,21,10,0xED090D1A);
-        UiTheme.rrectBorder(g,x,y,w,21,10,UiTheme.withAlpha(color,0.5f));
-        for (int i=0;i<4;i++) {
-            int h=3+Math.round((3+6*ChromaEngine.beat())*(0.5f+0.5f*(float)Math.sin(i*2+now/1.7e8)));
-            UiTheme.rrect(g,x+9+i*3,y+10-h/2,2,h,1,color);
+        if (mc.player == null || mc.options.hideGui || !ModConfig.hudEnabled) return;
+        long now = System.nanoTime();
+        long remaining = message == null ? 0 : until - now;
+        if (remaining <= 0) message = null;
+        int combo = CombatTracker.combo();
+        var track = MusicPlayer.current();
+        HudClarity.Source source = HudClarity.source(remaining, combo, track != null && MusicPlayer.isPlaying());
+        boolean signal = layout.index() == 1;
+        boolean ru = ModConfig.descriptionsRussian;
+        String kind = ru ? source.ru : source.en;
+        String label;
+        double progress = 0;
+        int accent = source == HudClarity.Source.NOTICE ? color : UiTheme.hudAccent();
+        switch (source) {
+            case NOTICE -> {
+                label = message;
+                progress = remaining / (double)HudClarity.TOAST_NS;
+            }
+            case COMBO -> {
+                if (lastCombo != combo) {
+                    lastCombo = combo;
+                    comboLabel = "×" + combo;
+                }
+                label = comboLabel;
+                progress = combo / 10.0;
+            }
+            case MUSIC -> {
+                label = track.title;
+                long duration = MusicPlayer.duration();
+                if (duration > 0) progress = MusicPlayer.position() / (double)duration;
+            }
+            default -> label = ChromaEngine.stats();
         }
-        ModFont.draw(g,mc.font,ModFont.head(mc.font,label,Math.max(1,w-34)),x+25,y+6,0xFFF5F7FF,false);
-        float progress=toast?(until-now)/3e9f:combo>1?combo/10f:music?MusicPlayer.position()/(float)Math.max(1,MusicPlayer.duration()):0;
-        if (progress>0) UiTheme.fill(g,x+11,y+19,x+11+Math.round((w-22)*Math.min(1,progress)),y+20,color);
+        if (label == null || label.isBlank()) return;
+
+        int cap = HudClarity.cap(g.guiWidth()), h = signal ? 27 : 21;
+        if (cap == 0 || g.guiHeight() < h) return;
+        int labelW = ModFont.width(mc.font, label), kindW = signal ? ModFont.width(mc.font, kind) : 0;
+        int goal = HudClarity.goal(cap, labelW, kindW);
+        width = HudClarity.nextWidth(width, goal, now - previous, still.get());
+        previous = now;
+        int w = Math.min(cap, Math.round(width)), x = (g.guiWidth() - w) / 2;
+        int y = Math.min(Math.round(offset.get()), g.guiHeight() - h);
+        int available = w - HudClarity.TEXT_X - 8;
+        // Fixed high-contrast ink. Theme colour is a secondary cue, never required to distinguish sources.
+        UiTheme.rrectExact(g, x, y, w, h, 7, 0xF00D1220);
+        UiTheme.rrectExact(g, x + 5, y + (h - 14) / 2, 15, 14, 4, 0xFF303B51);
+        drawGlyph(g, source, x + 8, y + (h - 8) / 2);
+        if (signal) {
+            ModFont.draw(g, mc.font, kindW <= available ? kind : ModFont.head(mc.font, kind, available),
+                    x + HudClarity.TEXT_X, y + 3, 0xFFC1CBDC, false);
+        }
+        ModFont.draw(g, mc.font, labelW <= available ? label : ModFont.head(mc.font,label,available),
+                x + HudClarity.TEXT_X, y + (signal ? 14 : 6), 0xFFF7F9FF, false);
+        if (source != HudClarity.Source.STATS) {
+            int rail = w - HudClarity.TEXT_X - 8;
+            int start = x + HudClarity.TEXT_X, lineY = y + h - 3;
+            g.fill(start, lineY, start + rail, lineY + 1, 0xFF455168);
+            int filled = HudClarity.progressPixels(rail, progress);
+            if (filled > 0) g.fill(start, lineY, start + filled, lineY + 1,
+                    UiTheme.lerpColor(accent | 0xFF000000, 0xFFFFFFFF, 0.40f));
+        }
+    }
+
+    /** Original block glyphs: no textures, font symbols, animated equalizer or per-frame arrays. */
+    private static void drawGlyph(GuiGraphicsExtractor g, HudClarity.Source source, int x, int y) {
+        int ink = 0xFFF7F9FF;
+        switch (source) {
+            case NOTICE -> {
+                g.fill(x+3,y,x+6,y+5,ink);
+                g.fill(x+3,y+6,x+6,y+8,ink);
+            }
+            case COMBO -> {
+                g.fill(x,y+1,x+2,y+3,ink); g.fill(x+2,y+3,x+4,y+5,ink); g.fill(x,y+5,x+2,y+7,ink);
+                g.fill(x+4,y+1,x+6,y+3,ink); g.fill(x+6,y+3,x+8,y+5,ink); g.fill(x+4,y+5,x+6,y+7,ink);
+            }
+            case MUSIC -> {
+                g.fill(x+3,y,x+8,y+2,ink); g.fill(x+3,y+2,x+5,y+7,ink); g.fill(x,y+6,x+5,y+8,ink);
+            }
+            case STATS -> {
+                g.fill(x,y+5,x+2,y+8,ink); g.fill(x+3,y+3,x+5,y+8,ink); g.fill(x+6,y,x+8,y+8,ink);
+            }
+        }
     }
 }
