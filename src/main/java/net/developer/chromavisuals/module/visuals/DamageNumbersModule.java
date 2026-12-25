@@ -20,7 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -42,19 +42,23 @@ public class DamageNumbersModule extends Module {
     private final ColorSetting bigColor = register(new ColorSetting("Big Hit Color", "Color of hits of 5 hearts or more", 255, 70, 70, 255));
     private final ColorSetting healColor = register(new ColorSetting("Heal Color", "Color of healing", 90, 230, 120, 255));
 
-    private record Popup(double x, double y, double z, float amount, boolean heal, long born, float driftX) {
+    private record Popup(LivingEntity source, double x, double y, double z, float amount, boolean heal, long born, float driftX) {
     }
 
-    private final Map<Integer, Float> health = new HashMap<>();
-    private final Map<Integer, Long> myHits = new HashMap<>();
+    private final Map<LivingEntity, Float> health = new IdentityHashMap<>();
+    private final Map<LivingEntity, Long> myHits = new IdentityHashMap<>();
+    private Object owner, world;
     private final List<Popup> popups = new ArrayList<>();
     private final double[] proj = new double[3];
 
     public DamageNumbersModule() {
         super("Damage Numbers", "Floating damage numbers", Category.VISUALS, false);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (level.isClientSide()) {
-                this.myHits.put(entity.getId(), System.currentTimeMillis());
+            Minecraft mc = Minecraft.getInstance();
+            if (isEnabled() && level.isClientSide() && player == mc.player && level == mc.level
+                    && entity instanceof LivingEntity living) {
+                sync(mc);
+                myHits.put(living, System.nanoTime());
             }
             return InteractionResult.PASS;
         });
@@ -62,19 +66,30 @@ public class DamageNumbersModule extends Module {
 
     @Override
     protected void onDisable() {
-        this.health.clear();
-        this.popups.clear();
+        reset();
+    }
+
+    private void reset() {
+        health.clear(); myHits.clear(); popups.clear();
+        owner = world = null;
+    }
+
+    private void sync(Minecraft mc) {
+        if (mc.player != owner || mc.level != world) {
+            reset(); owner = mc.player; world = mc.level;
+        }
     }
 
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null) {
-            return;
-        }
+        sync(mc);
+        if (mc.level == null || mc.player == null) return;
 
-        long now = System.currentTimeMillis();
-        Map<Integer, Float> seen = new HashMap<>();
+        long now = System.nanoTime();
+        long life = (long)(duration.get() * 1e9);
+        popups.removeIf(p -> now - p.born >= life || now - p.born < 0 || p.source.level() != mc.level);
+        Map<LivingEntity, Float> seen = new IdentityHashMap<>();
 
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof LivingEntity living) || e == mc.player || e.distanceToSqr(mc.player) > 40 * 40) {
@@ -85,8 +100,9 @@ public class DamageNumbersModule extends Module {
                 continue;
             }
             float hp = living.getHealth();
-            seen.put(e.getId(), hp);
-            Float before = this.health.get(e.getId());
+            if (!Float.isFinite(hp)) continue;
+            seen.put(living, hp);
+            Float before = this.health.get(living);
             if (before == null) {
                 continue;
             }
@@ -99,18 +115,18 @@ public class DamageNumbersModule extends Module {
                 continue;
             }
             if (!heal && this.onlyMine.get()) {
-                Long hitAt = this.myHits.get(e.getId());
-                if (hitAt == null || now - hitAt > 1500) {
+                Long hitAt = this.myHits.get(living);
+                if (hitAt == null || now - hitAt < 0 || now - hitAt > 1_500_000_000L) {
                     continue;
                 }
             }
             float drift = (java.util.concurrent.ThreadLocalRandom.current().nextFloat() - 0.5f) * 0.6f;
-            this.popups.add(new Popup(e.getX(), e.getY() + e.getBbHeight() + 0.25, e.getZ(), Math.abs(delta), heal, now, drift));
+            this.popups.add(new Popup(living, e.getX(), e.getY() + e.getBbHeight() + 0.25, e.getZ(), Math.abs(delta), heal, now, drift));
         }
 
         this.health.clear();
         this.health.putAll(seen);
-        this.myHits.values().removeIf(t -> now - t > 3000);
+        this.myHits.entrySet().removeIf(e -> e.getKey().isRemoved() || now - e.getValue() > 3_000_000_000L);
         if (this.popups.size() > 64) {
             this.popups.subList(0, this.popups.size() - 64).clear();
         }
@@ -119,23 +135,24 @@ public class DamageNumbersModule extends Module {
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (this.popups.isEmpty() || mc.options.hideGui || !ModConfig.hudEnabled || !WorldProjector.begin(mc)) {
+        if (mc.player == null || mc.player != owner || mc.level != world || this.popups.isEmpty() || mc.options.hideGui || !ModConfig.hudEnabled || !WorldProjector.begin(mc)) {
             return;
         }
 
         Font font = mc.font;
-        long now = System.currentTimeMillis();
-        float life = this.duration.get() * 1000f;
+        long now = System.nanoTime();
+        float life = this.duration.get() * 1e9f;
         Matrix3x2fStack pose = g.pose();
 
         for (Iterator<Popup> it = this.popups.iterator(); it.hasNext(); ) {
             Popup p = it.next();
             float t = (now - p.born) / life;
-            if (t >= 1f) {
+            if (t < 0 || t >= 1f || p.source.level() != mc.level) {
                 it.remove();
                 continue;
             }
 
+            if (!net.developer.chromavisuals.client.LegitVisibility.canSee(p.source)) continue;
             double rise = 0.9 * (1 - (1 - t) * (1 - t));
             if (!WorldProjector.project(p.x + p.driftX * t, p.y + rise, p.z, this.proj)) {
                 continue;
@@ -154,12 +171,15 @@ public class DamageNumbersModule extends Module {
 
             int w = ModFont.widthBold(font, text);
             pose.pushMatrix();
-            pose.translate((float) this.proj[0], (float) this.proj[1]);
-            pose.scale(scale, scale);
-            int dark = UiTheme.withAlpha(0xFF000000, alpha * 0.8f);
-            ModFont.drawBold(g, font, text, -w / 2 + 1, -4 + 1, dark, false);
-            ModFont.drawBold(g, font, text, -w / 2, -4, UiTheme.withAlpha(color, alpha), false);
-            pose.popMatrix();
+            try {
+                pose.translate((float) this.proj[0], (float) this.proj[1]);
+                pose.scale(scale, scale);
+                int dark = UiTheme.withAlpha(0xFF000000, alpha * 0.8f);
+                ModFont.drawBold(g, font, text, -w / 2 + 1, -4 + 1, dark, false);
+                ModFont.drawBold(g, font, text, -w / 2, -4, UiTheme.withAlpha(color, alpha), false);
+            } finally {
+                pose.popMatrix();
+            }
         }
     }
 }

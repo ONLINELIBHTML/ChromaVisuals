@@ -5,12 +5,9 @@ import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 
 /**
- * Fullbright: скрытое ночное зрение (без иконки и частиц) и, опционально,
- * усиление гаммы. Миксин не нужен - всё делается в тике модуля.
+ * Fullbright: визуальная карта освещения или гамма, без изменения игровых эффектов.
  */
 public class FullbrightModule extends Module {
 
@@ -25,6 +22,7 @@ public class FullbrightModule extends Module {
 
     private static FullbrightModule instance;
     private Double originalGamma;
+    private Double appliedGamma;
 
     public FullbrightModule() {
         super("Fullbright", "See in the dark", Category.VISUALS, false);
@@ -54,55 +52,25 @@ public class FullbrightModule extends Module {
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
 
-        if (mc.player == null) {
+        if (mc.player == null || this.mode.index() != 1 || gammaBoost.get() <= 0) {
+            restoreGamma();
             return;
         }
 
-        if (this.mode.get().equals("Night Vision")) {
-            // Свет подставляет FullbrightLightmapMixin; скрытый эффект от старых версий убираем
-            this.removeHiddenNightVision();
-            this.restoreGamma();
-        } else {
-            // Реальная гамма: при переключении режима убираем наш скрытый эффект
-            this.removeHiddenNightVision();
-
-            float boost = this.gammaBoost.get() / 100.0f;
-
-            if (boost > 0.0f) {
-                var gamma = mc.options.gamma();
-
-                if (this.originalGamma == null) {
-                    this.originalGamma = gamma.get();
-                }
-
-                double target = Math.min(1.0, this.originalGamma + boost * (1.0 - this.originalGamma));
-
-                if (gamma.get() != target) {
-                    gamma.set(target);
-                }
-            } else {
-                this.restoreGamma();
-            }
+        // The lightmap mixin handles Night Vision without adding or removing any real effects.
+        // Gamma stores only our own override and treats an external adjustment as a new baseline.
+        var gamma = mc.options.gamma();
+        double current = gamma.get();
+        if (originalGamma == null || appliedGamma == null || Double.compare(current, appliedGamma) != 0) {
+            originalGamma = current;
         }
+        double target = Math.min(1.0, originalGamma + gammaBoost.get() / 100f * (1.0 - originalGamma));
+        if (Double.compare(current, target) != 0) gamma.set(target);
+        appliedGamma = gamma.get();
     }
 
     @Override
-    protected void onDisable() {
-        this.removeHiddenNightVision();
-        this.restoreGamma();
-    }
-
-    private void removeHiddenNightVision() {
-        Minecraft mc = Minecraft.getInstance();
-
-        if (mc.player != null) {
-            MobEffectInstance current = mc.player.getEffect(MobEffects.NIGHT_VISION);
-
-            if (current != null && !current.isVisible()) {
-                mc.player.removeEffect(MobEffects.NIGHT_VISION);
-            }
-        }
-    }
+    protected void onDisable() { restoreGamma(); }
 
     @Override
     public void onClientStopping() {
@@ -111,8 +79,12 @@ public class FullbrightModule extends Module {
 
     private void restoreGamma() {
         if (this.originalGamma != null) {
-            Minecraft.getInstance().options.gamma().set(this.originalGamma);
-            this.originalGamma = null;
+            var gamma = Minecraft.getInstance().options.gamma();
+            // Do not overwrite a change the player made after our last update.
+            if (appliedGamma != null && Double.compare(gamma.get(), appliedGamma) == 0) {
+                gamma.set(originalGamma);
+            }
+            originalGamma = appliedGamma = null;
         }
     }
 }

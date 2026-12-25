@@ -19,6 +19,6 @@ public class NightVisionFixModule extends Module {
 
     /** Плавное затухание за последние 10 секунд вместо мигания. */
     public static float scale(int durationTicks) {
-        return Math.min(1f, durationTicks / 200f);
+        return Math.max(0f, Math.min(1f, durationTicks / 200f));
     }
 }

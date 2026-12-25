@@ -9,6 +9,7 @@ import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.client.render.WorldDraw;
+import net.developer.chromavisuals.module.visuals.LandingTracker;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -43,15 +44,16 @@ public class ParticleThemeModule extends Module {
     private final NumberSetting amount = register(new NumberSetting("Amount", "How many particles to spawn", 0.25f, 3f, 0.25f, 1f, "x"));
     private final NumberSetting size = register(new NumberSetting("Size", "Size of the particles", 0.3f, 2.5f, 0.1f, 1f, "x"));
 
-    private boolean wasOnGround = true;
-    private double fallStartY = Double.NaN;
+    private final LandingTracker landings = new LandingTracker();
+    private Object owner, world;
+    private net.minecraft.world.phys.Vec3 lastPosition;
     private int trailTick;
 
     public ParticleThemeModule() {
         super("Particle Theme", "Hit and move particles in your color", Category.EFFECTS, false);
         INSTANCE = this;
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (level.isClientSide() && this.isEnabled()) {
+            if (level.isClientSide() && player == Minecraft.getInstance().player && this.isEnabled()) {
                 this.onAttack(entity);
             }
             return InteractionResult.PASS;
@@ -92,7 +94,7 @@ public class ParticleThemeModule extends Module {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         LocalPlayer p = mc.player;
-        if (level == null || p == null) {
+        if (level == null || p == null || target.level() != level || p.isSpectator()) {
             return;
         }
         ThreadLocalRandom r = ThreadLocalRandom.current();
@@ -144,8 +146,15 @@ public class ParticleThemeModule extends Module {
         LocalPlayer p = mc.player;
         ClientLevel level = mc.level;
         if (p == null || level == null) {
+            reset();
             return;
         }
+        var position = p.position();
+        if (owner != p || world != level || lastPosition == null || position.distanceToSqr(lastPosition) > 64) {
+            reset();
+            owner = p; world = level;
+        }
+        lastPosition = position;
         ThreadLocalRandom r = ThreadLocalRandom.current();
         boolean onGround = p.onGround();
 
@@ -162,18 +171,9 @@ public class ParticleThemeModule extends Module {
             }
         }
 
-        if (this.wasOnGround && !onGround) {
-            this.fallStartY = p.getY();
-        } else if (!onGround) {
-            if (p.isInWater() || p.getAbilities().flying || p.isFallFlying()) {
-                this.fallStartY = p.getY();
-            } else if (!Double.isNaN(this.fallStartY)) {
-                this.fallStartY = Math.max(this.fallStartY, p.getY());
-            }
-        }
-        if (!this.wasOnGround && onGround && !Double.isNaN(this.fallStartY)) {
-            double fall = this.fallStartY - p.getY();
-            if (this.landingRing.get() && fall >= 1.2) {
+        double fall = landings.sample(p.getY(), onGround, p.isInWater() || p.getAbilities().flying
+                || p.isFallFlying() || p.isPassenger() || p.isSpectator());
+        if (this.landingRing.get() && fall >= 1.2) {
                 int n = this.count(Math.min(40, 14 + (int) (fall * 2)));
                 double speed = Math.min(0.5, 0.12 + fall * 0.025);
                 for (int i = 0; i < n; i++) {
@@ -183,9 +183,15 @@ public class ParticleThemeModule extends Module {
                     ModParticles.spawn(this.dust(i / (float) n, 1f),
                             p.getX() + c * 0.35, p.getY() + 0.1, p.getZ() + s * 0.35, c * speed, 0.01, s * speed);
                 }
-            }
-            this.fallStartY = Double.NaN;
         }
-        this.wasOnGround = onGround;
+    }
+
+    @Override
+    protected void onDisable() { reset(); }
+
+    private void reset() {
+        landings.reset();
+        owner = world = lastPosition = null;
+        trailTick = 0;
     }
 }

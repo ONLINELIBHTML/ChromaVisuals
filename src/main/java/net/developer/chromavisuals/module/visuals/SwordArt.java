@@ -57,6 +57,10 @@ public final class SwordArt {
 
     /** n - сторона текстуры (16, 32, 64...). Формы заданы в сетке 32x32 и просто пересчитываются. */
     public static int[] render(int style, int palette, int mat, boolean tierPommel, boolean outline, boolean ribbon, int n) {
+        style = Math.max(0, Math.min(STYLES.length - 1, style));
+        palette = Math.max(0, Math.min(PALETTES.length - 1, palette));
+        mat = Math.max(0, Math.min(MATERIALS.length - 1, mat));
+        n = Math.max(16, Math.min(128, n));
         int[] p = PAL[palette];
         int b0, b1, guard, grip, gem, edge;
         if (p == null) {

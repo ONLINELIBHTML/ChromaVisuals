@@ -126,6 +126,8 @@ public class ChromaCapeModule extends Module {
     private float turn;
     private float simTime;
     private boolean simReady;
+    private Object simOwner, simWorld;
+    private float[][] chain = new float[0][];
 
     /**
      * Шаг симуляции раз в кадр. Плащ - цепочка полос на пружинах: верхняя держится за спину,
@@ -137,21 +139,25 @@ public class ChromaCapeModule extends Module {
     public float[][] simulate(int rows) {
         Minecraft mc = Minecraft.getInstance();
         long now = System.nanoTime();
-        float dt = this.lastNanos == 0 ? 0.016f : Math.min(0.1f, (now - this.lastNanos) / 1.0e9f);
+        float dt = this.lastNanos == 0 ? 0.016f : Math.max(0f, Math.min(0.1f, (now - this.lastNanos) / 1.0e9f));
         this.lastNanos = now;
         if (this.th.length != rows + 1) {
             this.th = new float[rows + 1];
             this.om = new float[rows + 1];
             this.ph = new float[rows + 1];
             this.pw = new float[rows + 1];
-            java.util.Arrays.fill(this.th, 0.1f);
+            this.chain = new float[rows + 1][4];
+            resetMotion();
             this.simReady = false;
         }
         if (mc.player != null) {
             float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
             net.minecraft.world.phys.Vec3 pos = mc.player.getPosition(partial);
             float yaw = net.minecraft.util.Mth.rotLerp(partial, mc.player.yBodyRotO, mc.player.yBodyRot);
-            if (!this.simReady || pos.distanceToSqr(this.lastX, this.lastY, this.lastZ) > 64) {
+            if (!this.simReady || simOwner != mc.player || simWorld != mc.level
+                    || pos.distanceToSqr(this.lastX, this.lastY, this.lastZ) > 64) {
+                resetMotion();
+                simOwner = mc.player; simWorld = mc.level;
                 this.lastX = pos.x;
                 this.lastY = pos.y;
                 this.lastZ = pos.z;
@@ -183,7 +189,7 @@ public class ChromaCapeModule extends Module {
             float lift = Math.max(0f, forward) * 0.12f + Math.max(0f, -vy) * 0.08f - Math.max(0f, vy) * 0.05f;
             lift = Math.max(-0.1f, Math.min(1.35f, lift));
             float side = Math.max(-0.6f, Math.min(0.6f, -sideways * 0.09f - this.turn * 0.0022f));
-            float gustAmp = this.flutter() * (0.05f + Math.min(1f, speed / 6f) * 0.32f + Math.min(1f, -vy / 10f) * 0.2f);
+            float gustAmp = this.flutter() * (0.05f + Math.min(1f, speed / 6f) * 0.32f + Math.max(0f, Math.min(1f, -vy / 10f)) * 0.2f);
 
             int steps = Math.max(1, Math.min(24, Math.round(dt * 240f)));
             float h = dt / steps;
@@ -211,11 +217,14 @@ public class ChromaCapeModule extends Module {
                     float sideGust = (float) Math.sin(this.simTime * 5.1f - t * 4.0f + 0.6f) * gustAmp * 0.5f * t;
                     float pAcc = 40f * (side * t - this.ph[i]) + 60f * (pParent - this.ph[i]) - 6f * this.pw[i] + sideGust * 50f;
                     this.pw[i] += pAcc * h;
-                    this.ph[i] = Math.max(-0.7f, Math.min(0.7f, this.ph[i] + this.pw[i] * h));
+                    float next = this.ph[i] + this.pw[i] * h;
+                    this.ph[i] = Math.max(-0.7f, Math.min(0.7f, next));
+                    if (next > 0.7f) this.pw[i] = Math.min(0f, this.pw[i]);
+                    else if (next < -0.7f) this.pw[i] = Math.max(0f, this.pw[i]);
                 }
             }
         }
-        float[][] out = new float[rows + 1][4];
+        float[][] out = this.chain;
         float y = 0f, z = 0f, x = 0f;
         float step = 1f / rows;
         for (int i = 0; i <= rows; i++) {
@@ -229,6 +238,23 @@ public class ChromaCapeModule extends Module {
             x += (float) Math.sin(this.ph[i]) * step;
         }
         return out;
+    }
+
+    private void resetMotion() {
+        java.util.Arrays.fill(th, 0.1f);
+        java.util.Arrays.fill(om, 0f);
+        java.util.Arrays.fill(ph, 0f);
+        java.util.Arrays.fill(pw, 0f);
+        velX = velY = velZ = 0;
+        turn = 0;
+    }
+
+    @Override
+    protected void onDisable() {
+        simOwner = simWorld = null;
+        simReady = false;
+        lastNanos = 0;
+        resetMotion();
     }
 
     /** Насколько плащ сейчас развевается (0..1), для ряби по ткани. */
@@ -279,7 +305,6 @@ public class ChromaCapeModule extends Module {
         if (this.texturesReady) {
             return;
         }
-        this.texturesReady = true;
         Minecraft mc = Minecraft.getInstance();
         DynamicTexture cloth = new DynamicTexture(() -> "chromavisuals cape cloth", TEX_W, TEX_H, false);
         NativeImage img = cloth.getPixels();
@@ -296,6 +321,7 @@ public class ChromaCapeModule extends Module {
             logoTex.upload();
         }
         mc.getTextureManager().register(LOGO, logoTex);
+        this.texturesReady = true;
         loadImage();
     }
 
@@ -352,7 +378,8 @@ public class ChromaCapeModule extends Module {
         Path dir = this.folder.folder();
         Path file = null;
         try (Stream<Path> files = Files.list(dir)) {
-            file = files.filter(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png"))
+            file = files.filter(Files::isRegularFile)
+                    .filter(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png"))
                     .sorted().findFirst().orElse(null);
         } catch (Exception ignored) {
             // папки нет или нет доступа
@@ -374,11 +401,10 @@ public class ChromaCapeModule extends Module {
             return;
         }
         Path chosen = file;
-        if (!net.developer.chromavisuals.util.SafeImage.ok(chosen)) {
-            return; // слишком большая или не картинка
-        }
+        String request = key;
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
+            if (!request.equals(loadedImage) || !net.developer.chromavisuals.util.SafeImage.ok(chosen)) return;
             try (InputStream in = Files.newInputStream(chosen); NativeImage src = NativeImage.read(in)) {
                 int w = src.getWidth();
                 int h = src.getHeight();
@@ -394,6 +420,7 @@ public class ChromaCapeModule extends Module {
                 DynamicTexture tex = new DynamicTexture(() -> "chromavisuals cape image", TEX_W, TEX_H, false);
                 NativeImage out = tex.getPixels();
                 if (out == null) {
+                    tex.close();
                     return;
                 }
                 for (int y = 0; y < TEX_H; y++) {
@@ -401,11 +428,15 @@ public class ChromaCapeModule extends Module {
                         out.setPixel(x, y, src.getPixel(cx + x * cw / TEX_W, cy + y * ch / TEX_H));
                     }
                 }
+                if (!request.equals(loadedImage)) {
+                    tex.close();
+                    return;
+                }
                 tex.upload();
                 mc.getTextureManager().register(IMAGE, tex);
                 this.imageReady = true;
             } catch (Exception e) {
-                this.imageReady = false;
+                if (request.equals(loadedImage)) this.imageReady = false;
             }
         });
     }

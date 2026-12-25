@@ -85,8 +85,9 @@ public class FogMixin {
             return;
         }
 
-        data.environmentalStart = fog.fogStart.get();
-        data.environmentalEnd = Math.max(fog.fogEnd.get(), fog.fogStart.get());
+        // Smooth fog interpolation needs a positive interval even if both sliders are equal.
+        data.environmentalStart = Math.min(511.99f, fog.fogStart.get());
+        data.environmentalEnd = Math.max(fog.fogEnd.get(), data.environmentalStart + 0.01f);
     }
 
     /** Полное отключение тумана: вместо обычного буфера отдаём пустой (как F3+F). */

@@ -25,6 +25,8 @@ public class HitMarkerModule extends Module {
 
     private final BooleanSetting studio = register(new BooleanSetting("Studio Colors", "Use the Studio gradient", false));
     private long shownAt;
+    private Object owner, world;
+    private boolean showing;
     private boolean crit;
 
     public HitMarkerModule() {
@@ -33,7 +35,11 @@ public class HitMarkerModule extends Module {
             if (!this.isEnabled()) {
                 return;
             }
-            this.shownAt = System.currentTimeMillis();
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.level == null || target.level() != mc.level) return;
+            owner = mc.player; world = mc.level;
+            this.shownAt = System.nanoTime();
+            showing = true;
             this.crit = isCrit;
             if (this.sound.get()) {
                 Minecraft.getInstance().getSoundManager().play(
@@ -45,11 +51,12 @@ public class HitMarkerModule extends Module {
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || !ModConfig.hudEnabled || !mc.options.getCameraType().isFirstPerson()) {
+        if (!showing || owner != mc.player || world != mc.level || mc.options.hideGui || !ModConfig.hudEnabled || !mc.options.getCameraType().isFirstPerson()) {
             return;
         }
-        float t = (System.currentTimeMillis() - this.shownAt) / (this.duration.get() * 1000f);
-        if (t >= 1f) {
+        float t = (System.nanoTime() - this.shownAt) / (this.duration.get() * 1e9f);
+        if (t < 0 || t >= 1f) {
+            showing = false;
             return;
         }
         float alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
@@ -69,4 +76,7 @@ public class HitMarkerModule extends Module {
             UiTheme.line(g, cx + dx * gap, cy + dy * gap, cx + dx * (gap + len), cy + dy * (gap + len), 1.5f, c);
         }
     }
+
+    @Override
+    protected void onDisable() { showing = false; owner = world = null; }
 }

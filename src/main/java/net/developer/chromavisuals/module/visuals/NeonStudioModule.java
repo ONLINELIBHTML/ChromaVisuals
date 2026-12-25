@@ -63,7 +63,7 @@ public final class NeonStudioModule extends Module {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, mc) -> clearWorld());
         CombatTracker.onHit((target, crit) -> {
-            if (isEnabled() && hits.get() && world == Minecraft.getInstance().level && light.get() > 0) {
+            if (isEnabled() && hits.get() && world == Minecraft.getInstance().level && target.level() == world && light.get() > 0) {
                 emit(target.getX(), target.getY() + target.getBbHeight() * 0.55, target.getZ(), false, crit);
             }
         });
@@ -117,13 +117,15 @@ public final class NeonStudioModule extends Module {
         owner = world = null;
         java.util.Arrays.fill(bursts, null);
         server = NeonPalette.AURORA;
+        next = 0;
+        grounded = false;
     }
 
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
         var player = mc.player;
-        if (player == null) return;
+        if (player == null || mc.level == null) { clearWorld(); return; }
         if (owner != player || world != mc.level) {
             clearWorld();
             owner = player;

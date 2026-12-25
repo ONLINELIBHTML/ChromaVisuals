@@ -46,7 +46,7 @@ public class KillEffectsModule extends Module {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
+        if (mc.level == null || mc.player == null || victim.level() != mc.level) {
             return;
         }
         double x = victim.getX();

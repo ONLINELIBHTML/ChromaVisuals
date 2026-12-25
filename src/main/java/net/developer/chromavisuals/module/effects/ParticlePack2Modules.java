@@ -55,6 +55,7 @@ public final class ParticlePack2Modules {
     /** Сердечки, когда восстанавливается здоровье. */
     public static final class HealHeartsModule extends Module {
         private float lastHealth = -1;
+        private Object owner, world;
 
         public HealHeartsModule() {
             super("Heal Hearts", "Hearts when you heal", Category.EFFECTS, false);
@@ -62,8 +63,12 @@ public final class ParticlePack2Modules {
 
         @Override
         public void onTick() {
-            LocalPlayer p = Minecraft.getInstance().player;
-            if (p == null || !p.isAlive()) {
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer p = mc.player;
+            if (p != owner || mc.level != world) {
+                lastHealth = -1; owner = p; world = mc.level;
+            }
+            if (p == null || mc.level == null || !p.isAlive()) {
                 this.lastHealth = -1;
                 return;
             }
@@ -77,8 +82,10 @@ public final class ParticlePack2Modules {
             }
             this.lastHealth = h;
         }
-    }
 
+        @Override
+        protected void onDisable() { lastHealth = -1; owner = world = null; }
+    }
     /** Блёстки вокруг выпавших зачарованных и редких предметов. */
     public static final class EnchantedSparklesModule extends Module {
         public EnchantedSparklesModule() {

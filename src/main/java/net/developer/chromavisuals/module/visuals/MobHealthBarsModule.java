@@ -74,12 +74,12 @@ public class MobHealthBarsModule extends Module {
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (this.visible.isEmpty() || mc.options.hideGui || !ModConfig.hudEnabled || !WorldProjector.begin(mc)) {
+        if (mc.player == null || mc.level == null || this.visible.isEmpty() || mc.options.hideGui || !ModConfig.hudEnabled || !WorldProjector.begin(mc)) {
             return;
         }
         float partial = deltaTracker.getGameTimeDeltaPartialTick(false);
         for (LivingEntity e : this.visible) {
-            if (e.isRemoved()) {
+            if (e.isRemoved() || e.level() != mc.level || !e.isAlive() || e.isInvisibleTo(mc.player)) {
                 continue;
             }
             double x = e.xo + (e.getX() - e.xo) * partial;

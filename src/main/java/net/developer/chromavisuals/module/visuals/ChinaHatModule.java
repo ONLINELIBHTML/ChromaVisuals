@@ -63,9 +63,9 @@ public final class ChinaHatModule extends Module {
             case 4 -> {
                 float tw = hash((int) (u * 40) * 13 + (int) (v * 8) * 7 + (int) (t * 3f));
                 int base = UiTheme.lerpColor(0xFF1A0838, 0xFF3A1A78, v);
-                yield WorldDraw.withAlpha(tw > 0.93f ? 0xFFFFFFFF : base, tw > 0.93f ? 255 : a);
+                yield WorldDraw.withAlpha(tw > 0.93f ? 0xFFFFFFFF : base, a);
             }
-            case 5 -> WorldDraw.withAlpha(0xFF050508, Math.max(a, 200));
+            case 5 -> WorldDraw.withAlpha(0xFF050508, a);
             case 6 -> WorldDraw.withAlpha(UiTheme.lerpColor(0xFFFFFFFF, this.color.argb(), 0.25f), Math.round(a * 0.5f));
             default -> WorldDraw.withAlpha(this.color.argb(), a);
         };
