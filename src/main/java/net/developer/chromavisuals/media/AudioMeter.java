@@ -19,7 +19,7 @@ public final class AudioMeter {
 
     private static final Object LOCK = new Object();
     private static int users;
-    private static Thread worker;
+    private static volatile Thread worker;
     private static volatile Process process;
 
     private static volatile float peak;
@@ -57,7 +57,8 @@ public final class AudioMeter {
             if (users == 0) {
                 Thread t = worker;
                 worker = null;
-                Process p = process;
+                Process p=process; process=null;
+                clearSamples();
                 if (p != null) {
                     p.destroyForcibly();
                 }
@@ -68,9 +69,22 @@ public final class AudioMeter {
         }
     }
 
+    public static void shutdown(){
+        synchronized(LOCK){
+            users=0;Thread t=worker;worker=null;Process p=process;process=null;
+            clearSamples();
+            if(p!=null)p.destroyForcibly();
+            if(t!=null)t.interrupt();
+        }
+    }
+    private static void clearSamples(){
+        peak=left=right=0;lastNanos=spectrumNanos=0;spectrum=new float[0];
+        java.util.Arrays.fill(HISTORY_BUF,0f);head=0;
+    }
     /** Есть ли свежие замеры. */
     public static boolean available() {
-        return lastNanos != 0 && System.nanoTime() - lastNanos < 1_000_000_000L;
+        long age=System.nanoTime()-lastNanos;
+        return worker!=null&&lastNanos!=0&&age>=0&&age<1_000_000_000L;
     }
 
     /** Текущий пиковый уровень 0..1. */
@@ -88,7 +102,7 @@ public final class AudioMeter {
 
     /** Есть ли спектр по частотам (захват звука Windows). */
     public static boolean spectrumAvailable() {
-        return spectrumNanos != 0 && System.nanoTime() - spectrumNanos < 1_000_000_000L && spectrum.length > 0;
+        return available()&&spectrumNanos!=0&&System.nanoTime()-spectrumNanos>=0&&System.nanoTime()-spectrumNanos<1_000_000_000L&&spectrum.length>0;
     }
 
     /**
@@ -109,7 +123,8 @@ public final class AudioMeter {
 
     /** Уровень n замеров назад (0 - последний). */
     public static float history(int n) {
-        int i = Math.floorMod(head - 1 - n, HISTORY);
+        if(!available()||n<0||n>=HISTORY)return 0;
+        int i=Math.floorMod(head-1-n,HISTORY);
         return HISTORY_BUF[i];
     }
 
@@ -126,8 +141,11 @@ public final class AudioMeter {
                 ProcessBuilder builder = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive",
                         "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", file.toString());
                 builder.redirectErrorStream(true);
-                p = builder.start();
-                process = p;
+                p=builder.start();
+                synchronized(LOCK){
+                    if(worker!=Thread.currentThread())return;
+                    process=p;
+                }
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                     String line;
                     while ((line = reader.readLine()) != null) {
@@ -136,20 +154,21 @@ public final class AudioMeter {
                             continue;
                         }
                         try {
-                            peak = clamp(Float.parseFloat(f[0]));
-                            left = clamp(Float.parseFloat(f[1]));
-                            right = clamp(Float.parseFloat(f[2]));
-                            HISTORY_BUF[head] = peak;
-                            head = (head + 1) % HISTORY;
-                            lastNanos = System.nanoTime();
-                            if (f.length == 4) {
-                                String[] b = f[3].split(",");
-                                float[] next = new float[b.length];
-                                for (int i = 0; i < b.length; i++) {
-                                    next[i] = clamp(Float.parseFloat(b[i]));
-                                }
-                                spectrum = next;
-                                spectrumNanos = lastNanos;
+                            float nextPeak=clamp(Float.parseFloat(f[0])), nextLeft=clamp(Float.parseFloat(f[1])), nextRight=clamp(Float.parseFloat(f[2]));
+                            float[] next=null;
+                            if(f.length==4) {
+                                String[] bands=f[3].split(",");
+                                if(bands.length>256)continue;
+                                next=new float[bands.length];
+                                for(int n=0;n<bands.length;n++)next[n]=clamp(Float.parseFloat(bands[n]));
+                            }
+                            synchronized(LOCK) {
+                                if(worker!=Thread.currentThread())return;
+                                peak=nextPeak;left=nextLeft;right=nextRight;
+                                HISTORY_BUF[head]=peak;
+                                head=(head+1)%HISTORY;
+                                lastNanos=System.nanoTime();
+                                if(next!=null){spectrum=next;spectrumNanos=lastNanos;}
                             }
                         } catch (NumberFormatException ignored) {
                             // мусорная строка
@@ -162,7 +181,7 @@ public final class AudioMeter {
                 if (p != null) {
                     p.destroyForcibly();
                 }
-                process = null;
+                synchronized(LOCK){if(process==p){process=null;clearSamples();}}
                 if (file != null) {
                     try {
                         java.nio.file.Files.deleteIfExists(file);
@@ -180,7 +199,7 @@ public final class AudioMeter {
     }
 
     private static float clamp(float v) {
-        return Float.isNaN(v) ? 0f : Math.max(0f, Math.min(1f, v));
+        return !Float.isFinite(v) ? 0f : Math.max(0f, Math.min(1f, v));
     }
 
     private static final String SCRIPT = String.join("\n",

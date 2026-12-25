@@ -51,7 +51,9 @@ public class ScreenshotsModule extends Module {
     private File current;
     private long shownAt;
     private String status = "";
-    private volatile int[] pending;
+    private record Decoded(long generation,int[] pixels){}
+    private volatile Decoded pending;
+    private volatile long generation;
     private DynamicTexture texture;
     private boolean hasImage;
     private boolean wasC, wasO, wasD;
@@ -85,7 +87,8 @@ public class ScreenshotsModule extends Module {
                 return shot;
             }
             java.nio.file.Path dst = target.toPath().resolve(shot.getName());
-            Files.move(shot.toPath(), dst, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.createDirectories(target.toPath());
+            Files.move(shot.toPath(),dst); // Don't overwrite an unrelated existing screenshot.
             return dst.toFile();
         } catch (Exception e) {
             return shot;
@@ -94,7 +97,16 @@ public class ScreenshotsModule extends Module {
 
     @Override
     protected void onEnable() {
-        this.lastSeen = System.currentTimeMillis();
+        resetPreview();
+        this.lastSeen=System.currentTimeMillis();
+        dirStamp=0;
+    }
+    @Override protected void onDisable(){resetPreview();}
+    @Override public void onClientStopping(){resetPreview();}
+    private void resetPreview(){
+        generation++;pending=null;current=null;hasImage=false;deleteArmed=0;
+        wasC=wasO=wasD=false;
+        if(texture!=null){Minecraft.getInstance().getTextureManager().release(TEX);texture=null;}
     }
 
     @Override
@@ -119,12 +131,14 @@ public class ScreenshotsModule extends Module {
                 this.current = shot;
                 this.shownAt = System.currentTimeMillis();
                 this.status = "";
-                this.hasImage = false;
-                CompletableFuture.runAsync(() -> this.decode(shot));
+                this.hasImage=false;pending=null;deleteArmed=0;
+                long id=++generation;
+                CompletableFuture.runAsync(()->decode(shot,id));
             }
         }
 
-        if (this.current == null || !this.visible()) {
+        if(this.current==null||!visible()){
+            deleteArmed=0;wasC=wasO=wasD=false;
             return;
         }
 
@@ -168,11 +182,12 @@ public class ScreenshotsModule extends Module {
         return System.currentTimeMillis() - this.shownAt < this.duration.get() * 1000;
     }
 
-    private void decode(File file) {
+    private void decode(File file,long id) {
         try {
             // файл мог ещё дописываться - немного подождём
             Thread.sleep(150);
-            BufferedImage src = ImageIO.read(file);
+            if(generation!=id||!net.developer.chromavisuals.util.SafeImage.ok(file.toPath()))return;
+            BufferedImage src=ImageIO.read(file);
             if (src == null) {
                 return;
             }
@@ -184,7 +199,7 @@ public class ScreenshotsModule extends Module {
             g.dispose();
             int[] px = new int[TW * TH];
             dst.getRGB(0, 0, TW, TH, px, 0, TW);
-            this.pending = px;
+            if(generation==id)this.pending=new Decoded(id,px);
         } catch (Exception | LinkageError ignored) {
             // без превью
         }
@@ -207,10 +222,11 @@ public class ScreenshotsModule extends Module {
                     pb = new ProcessBuilder("sh", "-c", "xclip -selection clipboard -t image/png -i \"$0\" || wl-copy < \"$0\"", path);
                 }
                 Process p = pb.start();
-                boolean ok = p.waitFor() == 0;
-                Minecraft.getInstance().execute(() -> this.say(ok ? "Copied to clipboard" : "Could not copy"));
+                boolean done=p.waitFor(10,java.util.concurrent.TimeUnit.SECONDS);
+                boolean ok=done&&p.exitValue()==0;if(!done)p.destroyForcibly();
+                Minecraft.getInstance().execute(()->{if(current!=null&&current.equals(file)&&isEnabled())say(ok?"Copied to clipboard":"Could not copy");});
             } catch (Exception e) {
-                Minecraft.getInstance().execute(() -> this.say("Could not copy"));
+                Minecraft.getInstance().execute(()->{if(current!=null&&current.equals(file)&&isEnabled())say("Could not copy");});
             }
         });
     }
@@ -222,9 +238,11 @@ public class ScreenshotsModule extends Module {
             return;
         }
 
-        int[] px = this.pending;
-        if (px != null) {
-            this.pending = null;
+        Decoded d=pending;
+        if(d!=null) {
+            pending=null;
+            if(d.generation!=generation)return;
+            int[] px=d.pixels;
             if (this.texture == null) {
                 this.texture = new DynamicTexture(() -> "chromavisuals screenshot", TW, TH, false);
                 mc.getTextureManager().register(TEX, this.texture);

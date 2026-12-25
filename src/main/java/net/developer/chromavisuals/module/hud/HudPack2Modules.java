@@ -198,7 +198,8 @@ public final class HudPack2Modules {
 
         @Override
         public int hudWidth() {
-            return ModFont.width(Minecraft.getInstance().font, this.text.get()) + 10;
+            Minecraft mc=Minecraft.getInstance();
+            return Math.min(HudViewport.logical(mc.getWindow().getGuiScaledWidth(),hudScale()),ModFont.width(mc.font,this.text.get())+10);
         }
 
         @Override
@@ -219,7 +220,7 @@ public final class HudPack2Modules {
             int c = this.rainbow.get()
                     ? 0xFF000000 | net.minecraft.util.Mth.hsvToRgb((System.currentTimeMillis() % 4000L) / 4000f, 0.6f, 1f)
                     : this.color.argb();
-            ModFont.draw(g, Minecraft.getInstance().font, this.text.get(), x + 5, y + 4, c, true);
+            if(hudWidth()>10) ModFont.draw(g, Minecraft.getInstance().font, ModFont.head(Minecraft.getInstance().font,text.get(),hudWidth()-10), x + 5, y + 4, c, true);
         }
     }
 
@@ -229,6 +230,9 @@ public final class HudPack2Modules {
         private int head;
         private int count;
         private long lastSample;
+        private Object session;
+
+        @Override protected void onDisable(){session=null;head=count=0;lastSample=0;}
 
         public PingGraphModule() {
             super("Ping Graph", "Ping graph for the last minute");
@@ -257,10 +261,11 @@ public final class HudPack2Modules {
         @Override
         public void onTick() {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.getConnection() == null || mc.player == null || mc.isLocalServer()) {
+            if (session!=mc.getConnection()) { onDisable();session=mc.getConnection(); }
+            if (session == null || mc.player == null || mc.isLocalServer()) {
                 return;
             }
-            long now = System.currentTimeMillis();
+            long now = System.nanoTime()/1_000_000;
             if (now - this.lastSample < 1000) {
                 return;
             }
@@ -269,7 +274,7 @@ public final class HudPack2Modules {
             if (info == null) {
                 return;
             }
-            this.samples[this.head] = info.getLatency();
+            this.samples[this.head] = Math.max(0,info.getLatency());
             this.head = (this.head + 1) % this.samples.length;
             this.count = Math.min(this.samples.length, this.count + 1);
         }
@@ -289,7 +294,7 @@ public final class HudPack2Modules {
             int w = this.hudWidth();
             int h = this.hudHeight();
             HudStyle.panel(g, x, y, w, h, 1f);
-            int max = 100;
+            int max = 0;
             int last = 0;
             for (int i = 0; i < this.count; i++) {
                 int v = this.samples[Math.floorMod(this.head - 1 - i, this.samples.length)];
@@ -299,14 +304,15 @@ public final class HudPack2Modules {
                 }
             }
             ModFont.draw(g, mc.font, "Ping " + (this.count == 0 ? "-" : last + " ms"), x + 5, y + 4, pingColor(last), true);
-            ModFont.draw(g, mc.font, "max " + max, x + w - 5 - ModFont.width(mc.font, "max " + max), y + 4, HudStyle.LABEL, false);
+            String maxLabel="max "+(count==0?"-":Integer.toString(max));
+            ModFont.draw(g, mc.font, maxLabel, x+w-5-ModFont.width(mc.font,maxLabel), y+4, HudStyle.LABEL,false);
             int gx = x + 4;
             int gy = y + 15;
             int gh = h - 19;
             int bw = (w - 8) / this.samples.length;
             for (int i = 0; i < this.count; i++) {
                 int v = this.samples[Math.floorMod(this.head - 1 - i, this.samples.length)];
-                int bh = Math.max(1, Math.round(v / (float) max * gh));
+                int bh = Math.max(1, Math.round(v / (float)Math.max(100,max) * gh));
                 int bx = gx + (this.samples.length - 1 - i) * bw;
                 g.fill(bx, gy + gh - bh, bx + Math.max(1, bw - 0), gy + gh, UiTheme.withAlpha(pingColor(v), 0.85f));
             }

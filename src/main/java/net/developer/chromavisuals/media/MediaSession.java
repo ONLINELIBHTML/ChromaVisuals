@@ -24,7 +24,7 @@ import java.util.Locale;
  */
 public final class MediaSession {
 
-    public static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+    public static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 
     /** Источники (одинаковы для виджета музыки и текста песен). */
     public static final int SOURCE_YOUTUBE_MUSIC = 0;
@@ -47,8 +47,8 @@ public final class MediaSession {
                 return this.positionMs;
             }
 
-            long elapsed = (System.nanoTime() - this.receivedNanos) / 1_000_000L;
-            long pos = this.positionMs + elapsed;
+            long elapsed=Math.max(0,(System.nanoTime()-receivedNanos)/1_000_000L);
+            long pos=positionMs>Long.MAX_VALUE-elapsed?Long.MAX_VALUE:positionMs+elapsed;
             return this.durationMs > 0 ? Math.min(pos, this.durationMs) : pos;
         }
 
@@ -104,7 +104,7 @@ public final class MediaSession {
 
     private static final Object LOCK = new Object();
     private static int users;
-    private static Thread worker;
+    private static volatile Thread worker;
     private static volatile Process process;
     private static volatile List<Track> sessions = List.of();
     private static final java.util.Map<String, String> COVERS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -123,6 +123,7 @@ public final class MediaSession {
             users++;
 
             if (worker == null) {
+                broken=false;lastUpdateNanos=0;
                 worker = new Thread(MediaSession::run, "ChromaVisuals-MediaSession");
                 worker.setDaemon(true);
                 worker.start();
@@ -156,7 +157,8 @@ public final class MediaSession {
         Thread t = worker;
         worker = null;
 
-        Process p = process;
+        Process p=process;
+        process=null;
         if (p != null) {
             p.destroyForcibly();
         }
@@ -165,12 +167,12 @@ public final class MediaSession {
             t.interrupt();
         }
 
-        sessions = List.of();
+        sessions=List.of();lastUpdateNanos=0;broken=false;
     }
 
     /** Данные свежие (процесс жив и отвечает). */
     public static boolean available() {
-        return !broken && lastUpdateNanos != 0 && System.nanoTime() - lastUpdateNanos < 5_000_000_000L;
+        return worker!=null&&!broken&&lastUpdateNanos!=0&&System.nanoTime()-lastUpdateNanos>=0&&System.nanoTime()-lastUpdateNanos<5_000_000_000L;
     }
 
     public static boolean isBroken() {
@@ -183,9 +185,11 @@ public final class MediaSession {
         if (own != null && (own.playing() || !available())) {
             return own; // встроенный плеер важнее всего остального
         }
-        if (!available()) {
-            return null;
-        }
+        return pickExternal(source);
+    }
+
+    public static Track pickExternal(int source) {
+        if(!available())return null;
 
         Track best = null;
         int bestScore = Integer.MIN_VALUE;
@@ -242,7 +246,7 @@ public final class MediaSession {
             if (!gotData) {
                 failures++;
                 if (failures >= 3) {
-                    broken = true;
+                    synchronized(LOCK){if(worker==Thread.currentThread())broken=true;}
                 }
             } else {
                 failures = 0;
@@ -268,8 +272,8 @@ public final class MediaSession {
             ProcessBuilder builder = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive",
                     "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-EncodedCommand", encoded);
             builder.redirectErrorStream(true);
-            p = builder.start();
-            process = p;
+            p=builder.start();
+            synchronized(LOCK){if(worker!=Thread.currentThread())return false;process=p;}
 
             List<Track> batch = new ArrayList<>();
 
@@ -279,19 +283,18 @@ public final class MediaSession {
 
                 while ((line = reader.readLine()) != null) {
                     if (line.equals("E")) {
-                        sessions = List.copyOf(batch);
-                        batch.clear();
-                        lastUpdateNanos = System.nanoTime();
-                        broken = false;
-                        gotData = true;
+                        synchronized(LOCK){
+                            if(worker!=Thread.currentThread())return false;
+                            sessions=List.copyOf(batch);batch.clear();lastUpdateNanos=System.nanoTime();broken=false;gotData=true;
+                        }
                     } else if (line.startsWith("A\u001F")) {
                         String[] f = line.split("\u001F", -1);
                         if (f.length >= 3) {
-                            COVERS.put(f[1], f[2]);
+                            synchronized(LOCK){if(worker!=Thread.currentThread())return false;COVERS.put(f[1],f[2]);}
                         }
                     } else if (line.startsWith("S\u001F")) {
                         Track t = parse(line);
-                        if (t != null) {
+                        if (t != null && batch.size()<256) {
                             batch.add(t);
                         }
                     }
@@ -303,7 +306,7 @@ public final class MediaSession {
             if (p != null) {
                 p.destroyForcibly();
             }
-            process = null;
+            synchronized(LOCK){if(process==p){process=null;sessions=List.of();lastUpdateNanos=0;}}
         }
 
         return gotData;
@@ -325,7 +328,7 @@ public final class MediaSession {
             // Позиция обновлена плеером age мс назад: при воспроизведении переносим её на момент снимка.
             // Слишком старые/кривые метки (до 1970 года и т.п.) игнорируем.
             if (playing && age > 0 && age < 6L * 3600_000L) {
-                position += age;
+                position=position>Long.MAX_VALUE-age?Long.MAX_VALUE:position+age;
             }
             if (duration > 0) {
                 position = Math.min(position, duration);

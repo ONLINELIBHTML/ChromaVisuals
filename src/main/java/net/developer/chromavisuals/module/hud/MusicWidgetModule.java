@@ -61,6 +61,7 @@ public class MusicWidgetModule extends Module implements HudDraggable {
     private volatile String playerName = "";
 
     private ScheduledExecutorService poller;
+    private long pollGeneration;
 
     public MusicWidgetModule() {
         super("Music Widget", "Now playing in a screen corner",
@@ -99,10 +100,12 @@ public class MusicWidgetModule extends Module implements HudDraggable {
             return t;
         });
 
-        this.poller.scheduleWithFixedDelay(this::poll, 0, 3, TimeUnit.SECONDS);
+        long generation=++pollGeneration;
+        this.poller.scheduleWithFixedDelay(()->poll(generation), 0, 3, TimeUnit.SECONDS);
     }
 
     private synchronized void stopPolling() {
+        ++pollGeneration;
         if (this.poller != null) {
             this.poller.shutdownNow();
             this.poller = null;
@@ -113,35 +116,21 @@ public class MusicWidgetModule extends Module implements HudDraggable {
         this.playerName = "";
     }
 
-    private void poll() {
+    private void poll(long generation) {
         try {
-            int index = this.source.index();
-
-            if (index >= SOURCES.length - 1) {
-                this.artist = "";
-                this.title = "";
-                this.playerName = "";
-                return;
-            }
-
-            // Панель медиа работает - заголовки окон не нужны (не запускаем лишний PowerShell)
-            if (MediaSession.available()) {
-                return;
-            }
-
-            Track track = detect(index, listWindows());
-
-            if (track == null) {
-                this.artist = "";
-                this.title = "";
-                this.playerName = "";
-            } else {
-                this.artist = track.artist;
-                this.title = track.title;
-                this.playerName = track.player;
+            int index = source.index();
+            Track track = index >= SOURCES.length - 1 || MediaSession.available()
+                    ? null : detect(index, listWindows());
+            synchronized(this) {
+                if (pollGeneration != generation || source.index()!=index) return;
+                artist=track==null?"":track.artist;
+                title=track==null?"":track.title;
+                playerName=track==null?"":track.player;
             }
         } catch (Exception ignored) {
-            // Опрос не должен ронять поток: при ошибке просто сохраняем прошлое состояние.
+            synchronized(this) {
+                if (pollGeneration==generation) artist=title=playerName="";
+            }
         }
     }
 
@@ -407,10 +396,11 @@ public class MusicWidgetModule extends Module implements HudDraggable {
         }
 
         Font font = mc.font;
-        int px = Math.round(this.x.get());
-        int py = Math.round(this.y.get());
+        int px = hudX();
+        int py = hudY();
         int w = this.hudWidth();
-        int h = this.hudHeight();
+        int h=this.hudHeight();
+        if(w<70||h>HudViewport.logical(g.guiHeight(),hudScale()))return;
         int accent = 0xFF000000 | (ModConfig.menuAccentR << 16) | (ModConfig.menuAccentG << 8) | ModConfig.menuAccentB;
 
         float appear = net.developer.chromavisuals.client.HudStyle.appear("music_widget", true);
@@ -419,7 +409,7 @@ public class MusicWidgetModule extends Module implements HudDraggable {
         // Обложка альбома слева; цвет обложки подкрашивает панель и полоску прогресса
         net.minecraft.resources.Identifier coverTex = this.coverTexture();
         int coverSize = coverTex != null ? h - 8 : 0;
-        if (coverTex != null) {
+        if (coverTex != null && w-coverSize>=60) {
             int coverColor = net.developer.chromavisuals.media.CoverArt.color();
             if (this.coverTint.get()) {
                 accent = UiTheme.lerpColor(coverColor, 0xFFFFFFFF, 0.25f);
@@ -435,13 +425,15 @@ public class MusicWidgetModule extends Module implements HudDraggable {
         // Эквалайзер: три столбика "прыгают", пока трек играет, и замирают на паузе
         MediaSession.Track live = this.live();
         boolean playing = live != null ? live.playing() : !this.title().isEmpty();
-        double time = System.nanoTime() / 1e9;
+        boolean local=live!=null&&"ChromaVisuals".equals(live.appId());
         int eqX = px + 8;
         int eqBottom = py + 5 + font.lineHeight;
         boolean meter = net.developer.chromavisuals.media.AudioMeter.available();
         for (int i = 0; i < 3; i++) {
-            float level = playing ? 0.35f + 0.65f * (float) Math.abs(Math.sin(time * (5.1 + i * 1.7) + i * 1.3)) : 0.25f;
-            if (meter) {
+            float level=0.2f;
+            if(playing&&local){
+                level=0.2f+0.8f*(float)Math.sqrt(CooldownClock.unit(net.developer.chromavisuals.media.player.MusicPlayer.level()));
+            } else if (playing&&meter) {
                 // настоящая громкость: левый канал, общий пик, правый канал
                 float v = i == 0 ? net.developer.chromavisuals.media.AudioMeter.left()
                         : i == 1 ? net.developer.chromavisuals.media.AudioMeter.peak() : net.developer.chromavisuals.media.AudioMeter.right();
@@ -463,11 +455,12 @@ public class MusicWidgetModule extends Module implements HudDraggable {
             long pos = t.positionNow();
             String right = time(pos) + " / " + time(t.durationMs());
             int barY = py + h - 9;
-            int timeW = ModFont.width(font, right);
+            int timeW = Math.round(ModFont.width(font, right)*0.75f);
             int barX2 = px + w - 12 - timeW;
             float frac = Math.min(1.0f, (float) pos / (float) t.durationMs());
 
-            net.developer.chromavisuals.client.HudStyle.bar(g, px + 8, barY + 2, barX2 - px - 8, 3, frac, accent, appear);
+            if(barX2>px+8)net.developer.chromavisuals.client.HudStyle.bar(g,px+8,barY+2,barX2-px-8,3,frac,accent,appear);
+            if(timeW>w-12)return;
             g.pose().pushMatrix();
             g.pose().translate(barX2 + 4, barY);
             g.pose().scale(0.75f, 0.75f);
@@ -489,6 +482,7 @@ public class MusicWidgetModule extends Module implements HudDraggable {
     }
 
     private static String fit(Font font, String text, int maxWidth) {
+        if(maxWidth<ModFont.width(font,"…"))return "";
         if (ModFont.width(font, text) <= maxWidth) {
             return text;
         }
@@ -503,12 +497,12 @@ public class MusicWidgetModule extends Module implements HudDraggable {
 
     @Override
     public int hudX() {
-        return Math.round(this.x.get());
+        return HudViewport.clampPosition(Math.round(x.get()),Minecraft.getInstance().getWindow().getGuiScaledWidth(),hudWidth(),hudScale());
     }
 
     @Override
     public int hudY() {
-        return Math.round(this.y.get());
+        return HudViewport.clampPosition(Math.round(y.get()),Minecraft.getInstance().getWindow().getGuiScaledHeight(),hudHeight(),hudScale());
     }
 
     @Override
@@ -516,7 +510,7 @@ public class MusicWidgetModule extends Module implements HudDraggable {
         Minecraft mc = Minecraft.getInstance();
         int text = Math.max(ModFont.width(mc.font, this.line1()), ModFont.width(mc.font, this.line2()));
         int coverW = this.coverTexture() != null ? this.hudHeight() - 4 : 0;
-        return Math.max(120, Math.min(MAX_WIDTH, text + 28)) + coverW;
+        return Math.min(HudViewport.logical(mc.getWindow().getGuiScaledWidth(),hudScale()),Math.max(120,Math.min(MAX_WIDTH,text+28))+coverW);
     }
 
     @Override

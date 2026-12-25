@@ -25,6 +25,7 @@ public final class DynamicIslandModule extends Module {
     private int color, lastCombo;
     private long until, previous;
     private float width;
+    private Object noticeWorld;
 
     public DynamicIslandModule() {
         super("Dynamic Island","Music, notifications and combos in one panel",Category.HUD,false);
@@ -33,6 +34,7 @@ public final class DynamicIslandModule extends Module {
 
     static void notify(String title,String text,int color) {
         if (instance==null || !instance.isEnabled()) return;
+        instance.noticeWorld=Minecraft.getInstance().level;
         instance.message = text.isBlank() ? title : title + "  ·  " + text;
         instance.color = color;
         instance.until = System.nanoTime() + HudClarity.TOAST_NS;
@@ -41,6 +43,7 @@ public final class DynamicIslandModule extends Module {
     @Override
     protected void onDisable() {
         message = null;
+        noticeWorld=null;
         previous = 0;
         width = 0;
     }
@@ -48,6 +51,7 @@ public final class DynamicIslandModule extends Module {
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker dt) {
         Minecraft mc = Minecraft.getInstance();
+        if(noticeWorld!=mc.level){message=null;noticeWorld=mc.level;}
         if (mc.player == null || mc.options.hideGui || !ModConfig.hudEnabled) return;
         long now = System.nanoTime();
         long remaining = message == null ? 0 : until - now;

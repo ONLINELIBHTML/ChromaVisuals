@@ -22,8 +22,12 @@ public final class CoverArt {
 
     private static String loadedFile;
     private static String pendingFile;
-    private static volatile int[] pendingPixels;
-    private static volatile int pendingColor;
+    private record Decoded(String file,long generation,int[] pixels,int color) {}
+    private static volatile Decoded pending;
+    private static volatile long generation;
+    private static String failedFile;
+    private static long retryAt;
+    private static final int FALLBACK=0xFF7700EE;
     private static boolean ready;
     private static int color = 0xFF7700EE;
     private static DynamicTexture texture;
@@ -32,24 +36,37 @@ public final class CoverArt {
     }
 
     /** Текстура обложки для файла или null (ещё грузится / нет обложки). Вызывать из потока рендера. */
-    public static Identifier get(String file) {
-        if (file == null) {
+    public static synchronized Identifier get(String file) {
+        if(file==null){
+            // A missing cover is not the previous track's album color.
+            if(pendingFile!=null||loadedFile!=null||ready){generation++;pendingFile=loadedFile=null;pending=null;ready=false;color=FALLBACK;}
             return null;
         }
-        if (!file.equals(loadedFile) && !file.equals(pendingFile)) {
-            pendingFile = file;
-            pendingPixels = null;
-            CompletableFuture.runAsync(() -> decode(file));
+        if(!file.equals(loadedFile)&&!file.equals(pendingFile)&&
+                (!file.equals(failedFile)||System.nanoTime()-retryAt>=0)){
+            pendingFile=file;loadedFile=null;pending=null;ready=false;color=FALLBACK;
+            long id=++generation;
+            CompletableFuture.runAsync(()->decode(file,id));
         }
-        if (pendingPixels != null && file.equals(pendingFile)) {
-            upload(pendingPixels);
-            color = pendingColor;
-            pendingPixels = null;
-            loadedFile = file;
-            pendingFile = null;
-            ready = true;
+        Decoded d=pending;
+        if(d!=null){
+            pending=null;
+            if(d.generation==generation&&file.equals(pendingFile)&&file.equals(d.file)){
+                pendingFile=null;
+                if(d.pixels!=null&&upload(d.pixels)){
+                    color=d.color;loadedFile=file;ready=true;failedFile=null;
+                }else{
+                    failedFile=file;retryAt=System.nanoTime()+5_000_000_000L;ready=false;color=FALLBACK;
+                }
+            }
         }
-        return ready && file.equals(loadedFile) ? ID : null;
+        return ready&&file.equals(loadedFile)?ID:null;
+    }
+
+    /** Called on the client/render thread during shutdown. */
+    public static synchronized void shutdown(){
+        generation++;pending=null;pendingFile=loadedFile=failedFile=null;ready=false;color=FALLBACK;
+        if(texture!=null){Minecraft.getInstance().getTextureManager().release(ID);texture=null;}
     }
 
     /** Средний яркий цвет текущей обложки (ARGB). */
@@ -57,13 +74,11 @@ public final class CoverArt {
         return color;
     }
 
-    private static void decode(String file) {
+    private static void decode(String file,long id) {
         try {
             BufferedImage src = net.developer.chromavisuals.util.SafeImage.ok(new File(file).toPath())
                     ? ImageIO.read(new File(file)) : null;
-            if (src == null) {
-                return;
-            }
+            if(src==null){publish(new Decoded(file,id,null,FALLBACK));return;}
             // квадратная середина картинки (у YouTube обложки бывают 16:9 с полями)
             int side = Math.min(src.getWidth(), src.getHeight());
             int ox = (src.getWidth() - side) / 2;
@@ -85,28 +100,30 @@ public final class CoverArt {
                 }
             }
             int avg = 0xFF000000 | ((int) (r / weight) << 16) | ((int) (g / weight) << 8) | (int) (b / weight);
-            pendingColor = avg;
-            pendingPixels = px;
+            publish(new Decoded(file,id,px,avg));
         } catch (Exception | LinkageError ignored) {
-            // битый файл - просто без обложки
+            publish(new Decoded(file,id,null,FALLBACK));
         }
     }
 
-    private static void upload(int[] px) {
+    private static synchronized void publish(Decoded decoded){
+        if(decoded.generation==generation)pending=decoded;
+    }
+
+    private static boolean upload(int[] px) {
         Minecraft mc = Minecraft.getInstance();
         if (texture == null) {
             texture = new DynamicTexture(() -> "chromavisuals cover", SIZE, SIZE, false);
             mc.getTextureManager().register(ID, texture);
         }
         NativeImage img = texture.getPixels();
-        if (img == null) {
-            return;
-        }
+        if(img==null){mc.getTextureManager().release(ID);texture=null;return false;}
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 img.setPixel(x, y, px[y * SIZE + x]);
             }
         }
         texture.upload();
+        return true;
     }
 }

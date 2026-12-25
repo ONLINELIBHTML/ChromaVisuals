@@ -57,6 +57,7 @@ public class NotificationsModule extends Module {
     private boolean wasNight;
     private Set<UUID> knownPlayers;
     private int joinGrace;
+    private Object connection, world,owner;
 
     public NotificationsModule() {
         super("Notifications", "Pop-up alerts: health, hunger, players",
@@ -74,14 +75,16 @@ public class NotificationsModule extends Module {
     }
 
     private void add(String title, String text, int color, ItemStack icon) {
-        // Одинаковое уведомление подряд не дублируем
+        // Remove expired toasts even when HUD is hidden, so they cannot suppress future events.
+        long now=System.nanoTime()/1_000_000L;
+        this.toasts.removeIf(t->now-t.born>t.life+400);
         for (Toast t : this.toasts) {
             if (t.title.equals(title) && t.text.equals(text)) {
                 return;
             }
         }
         DynamicIslandModule.notify(title,text,color);
-        this.toasts.add(new Toast(title, text, color, icon, System.currentTimeMillis(), Math.round(this.duration.get() * 1000)));
+        this.toasts.add(new Toast(title, text, color, icon, now, Math.round(this.duration.get() * 1000)));
         if (this.toasts.size() > 5) {
             this.toasts.remove(0);
         }
@@ -92,15 +95,21 @@ public class NotificationsModule extends Module {
 
     @Override
     protected void onEnable() {
-        this.knownPlayers = null;
+        reset();
+    }
+    @Override protected void onDisable(){reset();}
+    private void reset(){
+        connection=world=owner=null;
+        knownPlayers=null;names.clear();toasts.clear();
+        wasLowHealth=wasLowFood=wasFull=wasNight=false;
     }
 
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) {
-            this.knownPlayers = null;
-            return;
+        if(mc.player==null||mc.level==null){reset();return;}
+        if(connection!=mc.getConnection()||world!=mc.level||owner!=mc.player) {
+            reset();connection=mc.getConnection();world=mc.level;owner=mc.player;
         }
 
         float hp = mc.player.getHealth() / Math.max(1f, mc.player.getMaxHealth());
@@ -140,14 +149,14 @@ public class NotificationsModule extends Module {
     }
 
     private void trackPlayers(Minecraft mc) {
-        if (mc.getConnection() == null) {
-            return;
-        }
+        if(mc.getConnection()==null){knownPlayers=null;names.clear();return;}
         Set<UUID> now = new HashSet<>();
         for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
             now.add(info.getProfile().id());
         }
 
+        // Keep names for the initial/grace snapshots too, so an initial player leaving has a name.
+        for(PlayerInfo info:mc.getConnection().getOnlinePlayers())names.put(info.getProfile().id(),info.getProfile().name());
         if (this.knownPlayers == null) {
             this.knownPlayers = now;
             this.joinGrace = 60; // первые 3 секунды после входа - список игроков ещё догружается
@@ -156,6 +165,7 @@ public class NotificationsModule extends Module {
         if (this.joinGrace > 0) {
             this.joinGrace--;
             this.knownPlayers = now;
+            names.keySet().retainAll(now);
             return;
         }
 
@@ -173,12 +183,7 @@ public class NotificationsModule extends Module {
                 }
             }
         }
-        for (UUID id : now) {
-            PlayerInfo info = mc.getConnection().getPlayerInfo(id);
-            if (info != null) {
-                this.names.put(id, info.getProfile().name());
-            }
-        }
+        names.keySet().retainAll(now);
         this.knownPlayers = now;
     }
 
@@ -201,9 +206,10 @@ public class NotificationsModule extends Module {
         int corner = this.position.index();
         boolean right = corner == 0 || corner == 2;
         boolean bottom = corner >= 2;
-        long now = System.currentTimeMillis();
+        long now=System.nanoTime()/1_000_000L;
 
         int h = 30;
+        if(screenW<90||screenH<46)return;
         int gap = 5;
         int y = bottom ? screenH - 8 - h : 8;
 
@@ -215,6 +221,7 @@ public class NotificationsModule extends Module {
         }
 
         for (int i = this.toasts.size() - 1; i >= 0; i--) {
+            if(y<0||y+h>screenH)break;
             Toast t = this.toasts.get(i);
             long age = now - t.born;
             float in = Math.min(1f, age / 260f);
@@ -223,7 +230,7 @@ public class NotificationsModule extends Module {
             float alpha = Math.min(ease, out);
 
             int textW = Math.max(ModFont.widthBold(font, t.title), ModFont.width(font, t.text));
-            int w = Math.min(screenW / 2, Math.max(130, textW + 42));
+            int w=Math.min(screenW-16,Math.min(Math.max(74,screenW/2),Math.max(130,textW+42)));
             int slide = Math.round((1f - ease) * (w + 12)) + Math.round((1f - out) * 20);
             int x = right ? screenW - 8 - w + slide : 8 - slide;
 

@@ -78,12 +78,13 @@ public class MusicVisualizerModule extends Module {
     }
 
     private boolean useLocal(PlayerTrack t) {
-        return source.index() == LOCAL || (source.index() == AUTO && localFile(t));
+        return source.index()==LOCAL||(source.index()==AUTO&&localFile(t)&&MusicPlayer.isPlaying());
     }
 
     /** Reuse the existing ref-counted services only when the selected visual source needs them. */
     private void syncSystem() {
-        boolean wanted = MediaSession.WINDOWS && !useLocal(MusicPlayer.current());
+        Minecraft mc=Minecraft.getInstance();
+        boolean wanted=mc.level!=null&&mc.player!=null&&MediaSession.WINDOWS&&!useLocal(MusicPlayer.current());
         if (wanted == systemHeld) return;
         if (wanted) {
             AudioMeter.acquire();
@@ -247,7 +248,7 @@ public class MusicVisualizerModule extends Module {
             world = mc.level;
             owner = mc.player;
         }
-        if (mc.options.hideGui && mc.options.getCameraType().isFirstPerson()) return;
+        if(mc.options.hideGui)return;
 
         long now = System.nanoTime();
         float dt = lastNanos == 0 ? 0.016f : Math.clamp((now - lastNanos) / 1e9f, 0f, 1f);
@@ -279,7 +280,7 @@ public class MusicVisualizerModule extends Module {
             localTrack = null;
             clearHistory();
             if (systemHeld) {
-                MediaSession.Track media = MediaSession.pick(MediaSession.SOURCE_ANY);
+                MediaSession.Track media=MediaSession.pickExternal(MediaSession.SOURCE_ANY);
                 boolean session = media != null && media.playing() && !"ChromaVisuals".equals(media.appId());
                 boolean available = AudioMeter.available();
                 level = amplitude(AudioMeter.peak());
@@ -293,7 +294,7 @@ public class MusicVisualizerModule extends Module {
             }
         }
 
-        float wanted = onlyPlaying.get() && !playing ? 0f : 1f;
+        float wanted=onlyPlaying.get()&&!measured?0f:1f;
         visibility += (wanted - visibility) * weight(dt, wanted > visibility ? 0.12f : 0.30f);
         if (wanted == 0f && visibility < 0.003f) {
             visibility = 0f;

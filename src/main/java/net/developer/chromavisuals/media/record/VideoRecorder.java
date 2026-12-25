@@ -55,6 +55,7 @@ public final class VideoRecorder {
     private static final int POOL = 6;
 
     private static volatile State state = State.IDLE;
+    private static volatile boolean cancelPreparing;
     private static volatile String status = "";
     private static volatile Consumer<String[]> listener = m -> {
     };
@@ -195,7 +196,7 @@ public final class VideoRecorder {
     }
 
     /** Начать запись (с потока рендера). */
-    public static void start(Options opts) {
+    public static synchronized void start(Options opts) {
         if (state != State.IDLE) {
             return;
         }
@@ -210,6 +211,9 @@ public final class VideoRecorder {
         }
         width = target.width;
         height = target.height;
+        cancelPreparing=false;
+        replayDir=null;
+        stopNanos=0;
         state = State.PREPARING;
         status = "Preparing…";
         Thread t = new Thread(VideoRecorder::prepare, "ChromaVisuals-RecorderStart");
@@ -219,6 +223,7 @@ public final class VideoRecorder {
 
     private static void prepare() {
         try {
+            if(cancelPreparing){abortPreparation();return;}
             String exe = FFmpeg.find();
             if (exe == null && FFmpeg.canDownload() && options.autoDownload) {
                 status = "Downloading FFmpeg…";
@@ -228,8 +233,9 @@ public final class VideoRecorder {
                             + ". Download ffmpeg.exe by hand and put it into config/chromavisuals/ffmpeg");
                     return;
                 }
-                exe = FFmpeg.find();
+                exe=FFmpeg.find();
             }
+            if(cancelPreparing){abortPreparation();return;}
             if (exe == null) {
                 fail("FFmpeg not found", FFmpeg.canDownload()
                         ? "Turn on Auto-download FFmpeg or put ffmpeg.exe into config/chromavisuals/ffmpeg"
@@ -241,6 +247,7 @@ public final class VideoRecorder {
             ffmpegExe = exe;
             encoderName = enc;
             choosePreset(enc);
+            if(cancelPreparing){abortPreparation();return;}
 
             Path dir = videosDir();
             Files.createDirectories(dir);
@@ -257,9 +264,7 @@ public final class VideoRecorder {
             cmd.addAll(FFmpeg.encoderArgs(enc, quality, speed, recFps, outW, outH));
             cmd.add("-an");
             if (replay) {
-                replayDir = dir.resolve(".replay");
-                deleteDir(replayDir);
-                Files.createDirectories(replayDir);
+                replayDir=Files.createTempDirectory(dir,".chromavisuals-replay-");
                 replayWrap = replaySeconds / SEGMENT + 4;
                 cmd.addAll(List.of("-force_key_frames", "expr:gte(t,n_forced*" + SEGMENT + ")",
                         "-f", "segment", "-segment_time", String.valueOf(SEGMENT), "-segment_wrap", String.valueOf(replayWrap),
@@ -273,7 +278,8 @@ public final class VideoRecorder {
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
             pb.redirectError(dir.resolve(".ffmpeg.log").toFile());
-            ffmpeg = pb.start();
+            if(cancelPreparing){abortPreparation();return;}
+            ffmpeg=pb.start();
             pipe = new java.io.BufferedOutputStream(ffmpeg.getOutputStream(), 1 << 20);
             lowerPriority(ffmpeg.pid());
 
@@ -298,12 +304,12 @@ public final class VideoRecorder {
             startMillis = System.currentTimeMillis();
             startNanos = System.nanoTime();
 
-            writer = new Thread(VideoRecorder::writeLoop, "ChromaVisuals-RecorderWriter");
-            writer.setDaemon(true);
-            writer.start();
-
-            status = "";
-            state = State.RECORDING;
+            synchronized(VideoRecorder.class){
+                if(cancelPreparing){abortPreparation();return;}
+                writer=new Thread(VideoRecorder::writeLoop,"ChromaVisuals-RecorderWriter");
+                writer.setDaemon(true);
+                status="";state=State.RECORDING;writer.start();
+            }
             if (!replay) {
                 say("Recording started", FFmpeg.pretty(enc) + "  ·  " + outH + "p" + recFps + "  ·  " + presetUsed, null);
             } else if (!replayAnnounced) {
@@ -393,19 +399,25 @@ public final class VideoRecorder {
         t.start();
     }
 
-    private static void fail(String title, String text) {
-        failures++;
-        status = "";
-        state = State.IDLE;
-        if (ffmpeg != null) {
-            ffmpeg.destroyForcibly();
-            ffmpeg = null;
-        }
-        say(title, text == null ? "" : text, null);
+    private static void abortPreparation(){
+        // Do not publish IDLE until the cancelled preparation owns no process.
+        if(ffmpeg!=null)ffmpeg.destroyForcibly();
+        if(pipe!=null)try{pipe.close();}catch(IOException ignored){}
+        if(audio!=null)audio.stop();
+        if(replayDir!=null&&replay)deleteDir(replayDir);
+        ffmpeg=null;pipe=null;audio=null;writer=null;queue=null;pool=null;replayDir=null;
+        status="";state=State.IDLE;
+    }
+    private static void fail(String title,String text){
+        boolean cancelled=cancelPreparing;
+        if(!cancelled)failures++;
+        abortPreparation();
+        if(!cancelled)say(title,text==null?"":text,null);
     }
 
     /** Остановить запись и сохранить файл. */
-    public static void stop() {
+    public static synchronized void stop() {
+        if(state==State.PREPARING){cancelPreparing=true;status="Cancelling…";return;}
         if (state != State.RECORDING) {
             return;
         }
@@ -420,7 +432,7 @@ public final class VideoRecorder {
     public static void toggle(Options opts) {
         if (state == State.IDLE) {
             start(opts);
-        } else if (state == State.RECORDING) {
+        } else if(state==State.RECORDING||state==State.PREPARING){
             stop();
         }
     }
@@ -665,7 +677,9 @@ public final class VideoRecorder {
                 pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
                 pb.redirectError(ProcessBuilder.Redirect.appendTo(videosDir().resolve(".ffmpeg.log").toFile()));
                 Process mux = pb.start();
-                ok = mux.waitFor(300, TimeUnit.SECONDS) && mux.exitValue() == 0 && Files.isRegularFile(output);
+                boolean done=mux.waitFor(300,TimeUnit.SECONDS);
+                if(!done)mux.destroyForcibly();
+                ok=done&&mux.exitValue()==0&&Files.isRegularFile(output);
             }
             if (ok) {
                 Files.deleteIfExists(videoTmp);

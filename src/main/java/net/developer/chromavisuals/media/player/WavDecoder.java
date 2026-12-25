@@ -24,15 +24,22 @@ final class WavDecoder implements AudioDecoder {
     }
 
     private void open() throws Exception {
-        AudioInputStream src = AudioSystem.getAudioInputStream(new BufferedInputStream(Files.newInputStream(this.file)));
-        AudioFormat f = src.getFormat();
-        AudioFormat pcm = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, f.getSampleRate(), 16,
-                f.getChannels(), f.getChannels() * 2, f.getSampleRate(), false);
-        this.stream = AudioSystem.getAudioInputStream(pcm, src);
-        this.rate = Math.round(f.getSampleRate());
-        this.channels = f.getChannels();
-        long frames = src.getFrameLength();
-        this.duration = frames > 0 ? Math.round(frames * 1000.0 / f.getFrameRate()) : 0;
+        BufferedInputStream input=new BufferedInputStream(Files.newInputStream(file));
+        AudioInputStream src=null;
+        try {
+            src=AudioSystem.getAudioInputStream(input);
+            AudioFormat f=src.getFormat();
+            if(f.getChannels()<=0||f.getChannels()>8||f.getSampleRate()<=0)
+                throw new IOException("Unsupported audio format");
+            AudioFormat pcm=new AudioFormat(AudioFormat.Encoding.PCM_SIGNED,f.getSampleRate(),16,
+                    f.getChannels(),f.getChannels()*2,f.getSampleRate(),false);
+            stream=AudioSystem.getAudioInputStream(pcm,src);
+            rate=Math.round(f.getSampleRate());channels=f.getChannels();
+            long frames=src.getFrameLength();duration=frames>0&&f.getFrameRate()>0?Math.round(frames*1000.0/f.getFrameRate()):0;
+        }catch(Exception ex){
+            try{if(src!=null)src.close();else input.close();}catch(IOException ignored){}
+            throw ex;
+        }
     }
 
     @Override
@@ -71,7 +78,8 @@ final class WavDecoder implements AudioDecoder {
     public boolean seek(long ms) throws Exception {
         this.close();
         this.open();
-        long skip = ms * this.rate / 1000L * this.channels * 2L;
+        long target=duration>0?Math.max(0,Math.min(ms,duration)):Math.max(0,ms);
+        long skip=(long)Math.min(Long.MAX_VALUE/(channels*2L),target*(double)rate/1000d)*channels*2L;
         while (skip > 0) {
             long s = this.stream.skip(skip);
             if (s <= 0) {
@@ -79,13 +87,13 @@ final class WavDecoder implements AudioDecoder {
             }
             skip -= s;
         }
-        return true;
+        return skip==0;
     }
 
     @Override
     public void close() {
         try {
-            this.stream.close();
+            if(stream!=null){stream.close();stream=null;}
         } catch (IOException ignored) {
         }
     }

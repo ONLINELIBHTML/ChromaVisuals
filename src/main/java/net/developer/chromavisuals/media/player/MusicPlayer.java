@@ -44,8 +44,8 @@ public final class MusicPlayer {
     private static volatile boolean scanning;
     private static final Set<String> favorites = Collections.synchronizedSet(new LinkedHashSet<>());
     private static final Map<String, PlayerTrack> favoriteOnline = Collections.synchronizedMap(new LinkedHashMap<>());
-    private static String extraFolder = "";
-    private static boolean systemFolder = true;
+    private static volatile String extraFolder = "";
+    private static volatile boolean systemFolder = true;
 
     // очередь и состояние
     private static List<PlayerTrack> queue = new ArrayList<>();
@@ -64,7 +64,9 @@ public final class MusicPlayer {
     private static volatile String status = "";
     private static volatile String coverPath;
     private static int failures;
-    private static boolean loaded;
+    private static boolean loaded, scanAgain;
+    private static SourceDataLine activeLine;
+    private static Thread activeWorker;
 
     private MusicPlayer() {
     }
@@ -101,6 +103,7 @@ public final class MusicPlayer {
     }
 
     public static void configure(String extra, boolean useSystem) {
+        if(extra==null)extra="";
         boolean changed = !extra.equals(extraFolder) || useSystem != systemFolder;
         extraFolder = extra;
         systemFolder = useSystem;
@@ -124,7 +127,7 @@ public final class MusicPlayer {
         SafeJsonFile.load(stateFile(), text -> {
             JsonObject o = JsonParser.parseString(text).getAsJsonObject();
             if (o.has("volume")) {
-                volume = Math.max(0f, Math.min(1f, o.get("volume").getAsFloat()));
+                volume=PlaybackMath.volume(o.get("volume").getAsFloat());
             }
             if (o.has("shuffle")) {
                 shuffle = o.get("shuffle").getAsBoolean();
@@ -183,15 +186,16 @@ public final class MusicPlayer {
     }
 
     public static void rescan() {
-        if (scanning) {
-            return;
+        final List<Path> scanFolders;
+        synchronized(LOCK){
+            if(scanning){scanAgain=true;return;}
+            scanning=true;scanAgain=false;scanFolders=folders();
         }
-        scanning = true;
         Thread t = new Thread(() -> {
             try {
                 List<PlayerTrack> found = new ArrayList<>();
                 Set<Path> seen = new LinkedHashSet<>();
-                for (Path folder : folders()) {
+                for(Path folder:scanFolders) {
                     if (!Files.isDirectory(folder)) {
                         continue;
                     }
@@ -220,7 +224,9 @@ public final class MusicPlayer {
                     }
                 }
             } finally {
-                scanning = false;
+                boolean again;
+                synchronized(LOCK){scanning=false;again=scanAgain;scanAgain=false;}
+                if(again)rescan();
             }
         }, "ChromaVisuals-MusicScan");
         t.setDaemon(true);
@@ -297,96 +303,72 @@ public final class MusicPlayer {
             queue = new ArrayList<>(list);
             history.clear();
             index = Math.max(0, Math.min(start, queue.size() - 1));
-            failures = 0;
+            failures=0;
+            if(queue.isEmpty()){stop();return;}
+            startCurrentLocked();
         }
-        startCurrent();
     }
 
     public static void togglePause() {
-        if (current == null) {
-            List<PlayerTrack> lib = library;
-            if (!lib.isEmpty()) {
-                playList(lib, shuffle ? RANDOM.nextInt(lib.size()) : 0);
-            }
-            return;
+        synchronized(LOCK) {
+            if(current==null){List<PlayerTrack> lib=library;if(!lib.isEmpty())playList(lib,shuffle?RANDOM.nextInt(lib.size()):0);return;}
+            if(paused&&!status.isEmpty()){startCurrentLocked();return;}
+            paused=!paused;
+            if(paused)level=0;
         }
-        if (paused && !status.isEmpty()) {
-            startCurrent(); // после ошибки «играть» пробует трек заново
-            return;
-        }
-        paused = !paused;
     }
 
+    private static void invalidateLocked() {
+        generation++;
+        SourceDataLine old=activeLine;
+        Thread t=activeWorker;
+        activeLine=null;activeWorker=null;
+        if(t!=null&&t!=Thread.currentThread())t.interrupt();
+        if(old!=null) {
+            Thread close=new Thread(()->closeLine(old), "ChromaVisuals-MusicClose");
+            close.setDaemon(true);close.start();
+        }
+    }
+    private static void closeLine(SourceDataLine line) {
+        try {line.stop();line.flush();line.close();}catch(RuntimeException ignored){}
+    }
     public static void stop() {
-        synchronized (LOCK) {
-            generation++;
-            current = null;
-            paused = false;
-            positionMs = 0;
-            level = 0f;
+        synchronized(LOCK) {
+            invalidateLocked();current=null;
+            paused=false;positionMs=durationMs=0;level=0;seekRequest=-1;status="";coverPath=null;
         }
     }
 
-    public static void next() {
-        advance(true, false);
-    }
-
+    public static void next(){advance(true,false,-1);}
     public static void previous() {
-        if (current != null && positionMs > 3000) {
-            seek(0);
-            return;
+        synchronized(LOCK) {
+            if(current!=null&&positionMs>3000){seek(0);return;}
+            if(queue.isEmpty())return;
+            if(shuffle&&!history.isEmpty())index=history.remove(history.size()-1);
+            else index=Math.floorMod(index-1,queue.size());
+            startCurrentLocked();
         }
-        synchronized (LOCK) {
-            if (queue.isEmpty()) {
-                return;
-            }
-            if (shuffle && !history.isEmpty()) {
-                index = history.remove(history.size() - 1);
-            } else {
-                index = Math.floorMod(index - 1, queue.size());
-            }
-        }
-        startCurrent();
     }
-
-    private static void advance(boolean manual, boolean afterEnd) {
-        synchronized (LOCK) {
-            if (queue.isEmpty()) {
-                return;
-            }
-            if (afterEnd && repeat == REPEAT_ONE && !manual) {
-                // тот же трек
-            } else if (shuffle && queue.size() > 1) {
-                history.add(index);
-                if (history.size() > 200) {
-                    history.remove(0);
-                }
-                int n;
-                do {
-                    n = RANDOM.nextInt(queue.size());
-                } while (n == index);
-                index = n;
-            } else if (index + 1 < queue.size()) {
-                index++;
-            } else if (repeat != REPEAT_OFF || manual) {
-                index = 0;
-            } else {
-                stop();
-                return;
-            }
+    private static void advance(boolean manual,boolean afterEnd,int expectedGen) {
+        synchronized(LOCK) {
+            if((expectedGen>=0&&expectedGen!=generation)||queue.isEmpty())return;
+            if(afterEnd&&repeat==REPEAT_ONE&&!manual) {
+                // same track
+            } else if(shuffle&&queue.size()>1) {
+                history.add(index);if(history.size()>200)history.remove(0);
+                int n;do{n=RANDOM.nextInt(queue.size());}while(n==index);index=n;
+            } else if(index+1<queue.size())index++;
+            else if(repeat!=REPEAT_OFF||manual)index=0;
+            else {stop();return;}
+            startCurrentLocked();
         }
-        startCurrent();
     }
-
     public static void seek(long ms) {
-        if (current != null) {
-            seekRequest = Math.max(0, ms);
+        synchronized(LOCK){
+            if(current!=null)seekRequest=durationMs>0?Math.max(0,Math.min(ms,durationMs)):Math.max(0,ms);
         }
     }
-
-    public static void setVolume(float v) {
-        volume = Math.max(0f, Math.min(1f, v));
-    }
+    public static void setVolume(float v){volume=PlaybackMath.volume(v);}
 
     public static void toggleShuffle() {
         shuffle = !shuffle;
@@ -446,7 +428,7 @@ public final class MusicPlayer {
     }
 
     public static float level() {
-        return level;
+        return isPlaying()&&status.isEmpty()?level:0f;
     }
 
     public static String status() {
@@ -468,12 +450,10 @@ public final class MusicPlayer {
 
     /** Трек для виджета музыки, текста песен и Discord. */
     public static MediaSession.Track asSession() {
-        String[] np = nowPlaying();
-        if (np == null) {
-            return null;
+        synchronized(LOCK){
+            PlayerTrack t=current;
+            return t==null?null:new MediaSession.Track("ChromaVisuals",t.artist,t.title,t.album,!paused&&status.isEmpty(),positionMs,durationMs,System.nanoTime(),true);
         }
-        return new MediaSession.Track("ChromaVisuals", np[1], np[0], np[2], !paused, positionMs, durationMs,
-                System.nanoTime(), true);
     }
 
     // ------------------------------------------------------------------ воспроизведение
@@ -490,136 +470,97 @@ public final class MusicPlayer {
         };
     }
 
-    private static void startCurrent() {
-        PlayerTrack track;
-        int gen;
-        synchronized (LOCK) {
-            if (index < 0 || index >= queue.size()) {
-                return;
-            }
-            track = queue.get(index);
-            gen = ++generation;
-            current = track;
-            paused = false;
-            positionMs = 0;
-            durationMs = track.durationMs;
-            seekRequest = -1;
-            status = track.isOnline() ? "Connecting..." : "";
-            coverPath = null;
-        }
-        Thread t = new Thread(() -> playLoop(track, gen), "ChromaVisuals-MusicPlayer");
-        t.setDaemon(true);
-        t.start();
+    /** Caller holds LOCK; a generation owns exactly its worker, UI state and active line. */
+    private static void startCurrentLocked() {
+        if(index<0||index>=queue.size())return;
+        invalidateLocked();
+        PlayerTrack track=queue.get(index);
+        int gen=generation;
+        current=track;paused=false;positionMs=0;durationMs=track.durationMs;level=0;
+        seekRequest=-1;status=track.isOnline()?"Connecting...":"";coverPath=null;
+        Thread t=new Thread(()->playLoop(track,gen),"ChromaVisuals-MusicPlayer");
+        activeWorker=t;t.setDaemon(true);t.start();
     }
 
-    private static void playLoop(PlayerTrack track, int gen) {
-        AudioDecoder decoder = null;
-        SourceDataLine line = null;
-        boolean finished = false;
+    private static void playLoop(PlayerTrack track,int gen) {
+        AudioDecoder decoder=null;SourceDataLine line=null;boolean finished=false;
         try {
-            decoder = open(track);
-            if (gen != generation) {
-                return;
+            decoder=open(track);
+            synchronized(LOCK){
+                if(gen!=generation)return;
+                track.durationMs=decoder.durationMs();durationMs=decoder.durationMs();
             }
-            {
-                track.durationMs = decoder.durationMs();
-                durationMs = decoder.durationMs();
-                if (track.isOnline()) {
-                    Thread cover = new Thread(() -> loadCover(track), "ChromaVisuals-Cover");
-                    cover.setDaemon(true);
-                    cover.start();
-                } else {
-                    loadCover(track);
-                }
-            }
-            int rate = decoder.sampleRate();
-            int ch = decoder.channels();
-            AudioFormat format = new AudioFormat(rate, 16, ch, true, false);
-            line = AudioSystem.getSourceDataLine(format);
-            line.open(format, (rate / 4) * ch * 2); // ~250 мс буфера, кратно размеру кадра
+            Thread cover=new Thread(()->loadCover(track,gen),"ChromaVisuals-Cover");
+            cover.setDaemon(true);cover.start();
+            int rate=decoder.sampleRate(),ch=decoder.channels();
+            if(rate<=0||ch<=0||ch>8)throw new java.io.IOException("Unsupported PCM format");
+            AudioFormat format=new AudioFormat(rate,16,ch,true,false);
+            line=AudioSystem.getSourceDataLine(format);
+            line.open(format,Math.max(1,rate/4)*ch*2);
+            synchronized(LOCK){if(gen!=generation)return;activeLine=line;}
             line.start();
-            status = "";
-            failures = 0;
-
-            short[] samples = new short[8192];
-            byte[] bytes = new byte[samples.length * 2];
-            long baseMs = 0;
-            long baseFrames = line.getLongFramePosition();
-            boolean stopped = false;
-
-            while (gen == generation) {
-                if (paused) {
-                    if (!stopped) {
-                        line.stop();
-                        stopped = true;
-                    }
-                    level = 0f;
-                    Thread.sleep(20);
-                    continue;
+            synchronized(LOCK){if(gen!=generation)return;status="";}
+            short[] samples=new short[8192];byte[] bytes=new byte[samples.length*2];
+            long baseMs=0,baseFrames=line.getLongFramePosition();
+            boolean stopped=false;
+            while(gen==generation) {
+                long seekTo;
+                synchronized(LOCK){if(gen!=generation)break;seekTo=seekRequest;seekRequest=-1;}
+                if(seekTo>=0&&decoder.seek(seekTo)) {
+                    if(gen!=generation)break;
+                    line.flush();baseMs=seekTo;baseFrames=line.getLongFramePosition();
+                    synchronized(LOCK){if(gen!=generation)break;positionMs=seekTo;level=0;}
                 }
-                if (stopped) {
-                    line.start();
-                    stopped = false;
+                if(paused) {
+                    if(!stopped){line.stop();stopped=true;}
+                    synchronized(LOCK){if(gen!=generation)break;level=0;}
+                    Thread.sleep(20);continue;
                 }
-                long seekTo = seekRequest;
-                if (seekTo >= 0) {
-                    seekRequest = -1;
-                    if (decoder.seek(seekTo)) {
-                        line.flush();
-                        baseMs = seekTo;
-                        baseFrames = line.getLongFramePosition();
-                    }
+                if(stopped){line.start();stopped=false;}
+                int n=decoder.read(samples);
+                if(gen!=generation)break;
+                if(n<0){finished=true;break;}
+                if(n==0){Thread.sleep(5);continue;}
+                n=(n/ch)*ch;
+                if(n==0)continue;
+                float vol=volume*volume;int peak=0;
+                for(int i=0;i<n;i++){
+                    int v=Math.round(samples[i]*vol);
+                    peak=Math.max(peak,Math.abs(v));
+                    bytes[i*2]=(byte)v;bytes[i*2+1]=(byte)(v>>8);
                 }
-                int n = decoder.read(samples);
-                if (n < 0) {
-                    finished = true;
-                    break;
+                if(gen!=generation)break;
+                line.write(bytes,0,n*2);
+                long pos=baseMs+(line.getLongFramePosition()-baseFrames)*1000L/rate;
+                synchronized(LOCK){
+                    if(gen!=generation)break;
+                    failures=0;
+                    level=paused?0f:PlaybackMath.followPeak(level,peak);
+                    positionMs=durationMs>0?Math.max(0,Math.min(durationMs,pos)):Math.max(0,pos);
                 }
-                float vol = volume * volume; // слух воспринимает громкость нелинейно
-                int peak = 0;
-                for (int i = 0; i < n; i++) {
-                    int s = Math.round(samples[i] * vol);
-                    int a = Math.abs(s);
-                    if (a > peak) {
-                        peak = a;
-                    }
-                    bytes[i * 2] = (byte) s;
-                    bytes[i * 2 + 1] = (byte) (s >> 8);
-                }
-                level = level * 0.6f + Math.min(1f, peak / 32768f / Math.max(0.05f, vol)) * 0.4f;
-                line.write(bytes, 0, n * 2);
-                positionMs = baseMs + (line.getLongFramePosition() - baseFrames) * 1000L / rate;
             }
-            if (finished && gen == generation) {
-                line.drain();
-            }
-        } catch (Exception e) {
-            if (gen == generation) {
-                String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                status = "Can't play: " + msg;
-                failures++;
-                // у онлайн-треков ошибка обычно сетевая: не перебираем весь список
-                finished = failures < (track.isOnline() ? 3 : Math.max(3, queueSize()));
-                if (!finished) {
-                    paused = true; // дальше не пробуем: кнопка снова показывает «играть»
+            if(finished&&gen==generation)line.drain();
+        } catch(Exception ex) {
+            synchronized(LOCK){
+                if(gen==generation){
+                    String msg=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();
+                    status="Can't play: "+msg;
+                    failures++;finished=failures<(track.isOnline()?3:Math.max(3,queue.size()));
+                    if(!finished)paused=true;
                 }
             }
         } finally {
-            if (line != null) {
-                try {
-                    line.stop();
-                    line.close();
-                } catch (Exception ignored) {
+            if(line!=null)closeLine(line);
+            if(decoder!=null)decoder.close();
+            synchronized(LOCK) {
+                if(gen==generation) {
+                    if(activeLine==line)activeLine=null;
+                    if(activeWorker==Thread.currentThread())activeWorker=null;
+                    level=0;
                 }
             }
-            if (decoder != null) {
-                decoder.close();
-            }
-            level = 0f;
         }
-        if (finished && gen == generation) {
-            advance(false, true);
-        }
+        if(finished)advance(false,true,gen);
     }
 
     private static int queueSize() {
@@ -628,7 +569,7 @@ public final class MusicPlayer {
         }
     }
 
-    private static void loadCover(PlayerTrack track) {
+    private static void loadCover(PlayerTrack track,int gen) {
         try {
             Path dir = coverCache();
             Path out = dir.resolve(Integer.toHexString(track.id().hashCode()) + ".img");
@@ -649,26 +590,26 @@ public final class MusicPlayer {
                     }
                     Files.move(tmp, out, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
-                if (current != track) {
-                    return;
-                }
-                coverPath = out.toString();
-                MediaSession.putCover(track.artist, track.title, coverPath);
+                publishCover(track,gen,out.toString());
                 return;
             }
             Path side = track.file.getParent();
             for (String name : new String[]{"cover.jpg", "cover.png", "folder.jpg", "folder.png"}) {
                 if (side != null && Files.isRegularFile(side.resolve(name))) {
-                    coverPath = side.resolve(name).toString();
-                    MediaSession.putCover(track.artist, track.title, coverPath);
+                    publishCover(track,gen,side.resolve(name).toString());
                     return;
                 }
             }
             if (Files.isRegularFile(out) || track.extension().equals("mp3") && TagReader.extractCover(track.file, out)) {
-                coverPath = out.toString();
-                MediaSession.putCover(track.artist, track.title, coverPath);
+                publishCover(track,gen,out.toString());
             }
         } catch (Exception ignored) {
+        }
+    }
+    private static void publishCover(PlayerTrack track,int gen,String file){
+        synchronized(LOCK){
+            if(gen!=generation||current!=track)return;
+            coverPath=file;MediaSession.putCover(track.artist,track.title,file);
         }
     }
 }

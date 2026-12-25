@@ -66,13 +66,15 @@ public class NotesModule extends Module implements HudDraggable {
         for (String l : lines) {
             w = Math.max(w, ModFont.width(mc.font, "• " + l));
         }
-        this.width = w + 12;
-        this.height = lines.size() * 11 + 6;
-        int px = Math.round(this.x.get());
-        int py = Math.round(this.y.get());
+        int rows=HudViewport.rows(g.guiHeight(),hudScale(),6,11,lines.size());
+        this.width=Math.min(w+12,HudViewport.logical(g.guiWidth(),hudScale()));
+        this.height=rows*11+6;
+        if(rows==0||width<16)return;
+        int px=hudX(),py=hudY();
         HudStyle.panel(g, px, py, this.width, this.height, 1f);
-        for (int i = 0; i < lines.size(); i++) {
-            ModFont.draw(g, mc.font, "• " + lines.get(i), px + 6, py + 4 + i * 11, 0xFFF4F5FA, false);
+        for(int i=0;i<rows;i++) {
+            String line=i==rows-1&&lines.size()>rows&&rows>1?"+"+(lines.size()-rows+1):"• "+lines.get(i);
+            ModFont.draw(g,mc.font,ModFont.head(mc.font,line,width-12),px+6,py+4+i*11,0xFFF4F5FA,false);
         }
     }
 
@@ -83,12 +85,12 @@ public class NotesModule extends Module implements HudDraggable {
 
     @Override
     public int hudX() {
-        return Math.round(this.x.get());
+        return HudViewport.clampPosition(Math.round(x.get()),Minecraft.getInstance().getWindow().getGuiScaledWidth(),width,hudScale());
     }
 
     @Override
     public int hudY() {
-        return Math.round(this.y.get());
+        return HudViewport.clampPosition(Math.round(y.get()),Minecraft.getInstance().getWindow().getGuiScaledHeight(),height,hudScale());
     }
 
     @Override

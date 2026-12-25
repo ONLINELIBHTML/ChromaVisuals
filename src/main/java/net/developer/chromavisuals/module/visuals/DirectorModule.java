@@ -24,7 +24,7 @@ public final class DirectorModule extends Module {
 
     private long last;
     private float amount, dollyShown, musicShown, audioFloor;
-    private Object world;
+    private Object world, owner;
     private PlayerTrack localTrack;
 
     public DirectorModule() {
@@ -45,7 +45,7 @@ public final class DirectorModule extends Module {
     @Override public void onClientStopping() {
         ZoomModule.director(false);
         reset();
-        world = null;
+        world = owner = null;
     }
 
     private void clearAudioSource() {
@@ -109,8 +109,9 @@ public final class DirectorModule extends Module {
             }
             return original;
         }
-        if (d.world != mc.level) {
+        if (d.world != mc.level || d.owner!=mc.player) {
             d.world = mc.level;
+            d.owner=mc.player;
             d.reset();
         }
 
