@@ -36,6 +36,7 @@ public class ModBrowserScreen extends MenuScreenBase {
     /** Какая вкладка открыта (запоминается между открытиями). */
     private static ModrinthClient.Kind kind = ModrinthClient.Kind.MOD;
     private Widgets.Button restartButton;
+    private int warningY;
 
     public ModBrowserScreen(Screen parent) {
         super("Mod Browser");
@@ -63,26 +64,35 @@ public class ModBrowserScreen extends MenuScreenBase {
         int top = this.winY + HEADER_H + 8;
         int cx = this.winX + 10;
         int cw = this.winW - 20;
-        // вкладки: моды / ресурспаки / шейдеры
+        String draft = this.input == null ? "" : this.input.value();
         String[] tabs = {"Mods", "Resource Packs", "Shaders"};
+        int natural = 0;
+        for (String tab : tabs) natural += ModFont.width(this.font, Translations.ui(tab)) + 22;
+        boolean compact = cw - natural < 160;
         int tx = cx;
         for (int i = 0; i < tabs.length; i++) {
             ModrinthClient.Kind k = ModrinthClient.Kind.values()[i];
             String label = Translations.ui(tabs[i]);
-            int tw = ModFont.width(this.font, label) + 18;
+            int tw = compact ? (cw - 8) / tabs.length : ModFont.width(this.font, label) + 18;
             this.addFixed(new Widgets.Button(label, k == kind ? Widgets.Button.PRIMARY : Widgets.Button.NEUTRAL, () -> this.switchKind(k)),
                     tx, top, tw, 22);
             tx += tw + 4;
         }
+        int searchTop = compact ? top + 26 : top;
+        int searchX = compact ? cx : tx + 4;
+        int buttonW = Math.min(74, cw / 3);
         this.input = new TextField(Translations.ui("Search on Modrinth, then Enter")).maxLength(80).onEnter(this::search);
-        this.addField(this.input, tx + 4, top, cx + cw - 80 - tx - 4, 22);
-        this.addFixed(new Widgets.Button(Translations.ui("Search"), Widgets.Button.PRIMARY, this::search), cx + cw - 74, top, 74, 22);
+        this.addField(this.input, searchX, searchTop, Math.max(32, cx + cw - buttonW - searchX - 6), 22);
+        this.input.setValue(draft);
+        this.addFixed(new Widgets.Button(Translations.ui("Search"), Widgets.Button.PRIMARY, this::search),
+                cx + cw - buttonW, searchTop, buttonW, 22);
         this.restartButton = new Widgets.Button(Translations.ui("Restart now"), Widgets.Button.PRIMARY, this::restartGame);
-        int rw = ModFont.width(this.font, Translations.ui("Restart now")) + 20;
-        this.addFixed(this.restartButton, this.winX + this.winW - 10 - rw, top + 26, rw, 18);
+        int rw = Math.min(cw/2, ModFont.width(this.font, Translations.ui("Restart now")) + 20);
+        this.addFixed(this.restartButton, this.winX + this.winW - 10 - rw, searchTop + 26, rw, 18);
         this.restartButton.visible = restartNeeded;
-        int listTop = top + 52;
-        this.scroll.setBounds(cx, listTop, cw, this.winY + this.winH - 10 - listTop);
+        this.warningY = searchTop + 28;
+        int listTop = searchTop + 52;
+        this.scroll.setBounds(cx, listTop, cw - 8, Math.max(18, this.winY + this.winH - 10 - listTop));
         this.dirty = true;
         if (this.results.isEmpty() && !this.loading) {
             this.search();
@@ -203,10 +213,11 @@ public class ModBrowserScreen extends MenuScreenBase {
         int tx = this.winX + (this.parent != null ? 36 : 14);
         int ty = this.winY + (HEADER_H - this.font.lineHeight) / 2 + 1;
         UiTheme.textBold(g, this.font, "Mod Browser", tx, ty, UiTheme.TEXT);
-        UiTheme.text(g, this.font, "·  Modrinth  ·  " + ModrinthClient.gameVersion() + " Fabric",
-                tx + UiTheme.widthBold(this.font, "Mod Browser") + 6, ty, UiTheme.TEXT_FAINT);
+        int subX = tx + UiTheme.widthBold(this.font, "Mod Browser") + 6;
+        UiTheme.textFit(g, this.font, "·  Modrinth  ·  " + ModrinthClient.gameVersion() + " Fabric",
+                subX, ty, Math.max(0, this.winX + this.winW - 36 - subX), UiTheme.TEXT_FAINT);
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H, this.winX + this.winW - 1, this.winY + HEADER_H + 1, 0x1AFFFFFF);
-        int wy = this.winY + HEADER_H + 36;
+        int wy = this.warningY;
         String warn;
         if (kind == ModrinthClient.Kind.MOD && restartNeeded) {
             warn = Translations.ui("Installed! Mods load when the game starts: press Restart now");

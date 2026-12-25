@@ -67,61 +67,55 @@ public class SwordPickerScreen extends MenuScreenBase {
         this.addFixed(new Widgets.IconButton(Widgets.Icon.CLOSE, true, this::onClose), this.winX + this.winW - 30, this.winY + 6, 20, 20);
 
         int top = this.winY + HEADER_H + 8;
-        for (int i = 0; i < TARGETS.length; i++) {
-            this.addFixed(new TargetItem(i), this.winX + 8, top + i * 24, SIDE_W - 16, 22);
-        }
-        int bigTop = top + TARGETS.length * 24 + 8;
-        int bigH = this.winY + this.winH - 44 - bigTop;
-        this.addFixed(new BigPreview(), this.winX + 8, bigTop, SIDE_W - 16, bigH);
+        boolean compact = this.winW < 420 || this.winH < 250;
+        int cx, cw, listTop, listBottom;
         Widgets.Button toggle = new Widgets.Button(this.module.isEnabled() ? "Turn off" : "Turn on Custom Swords",
                 this.module.isEnabled() ? Widgets.Button.NEUTRAL : Widgets.Button.PRIMARY, () -> {
                     this.module.toggle();
                     this.rebuildWidgets();
                 });
-        this.addFixed(toggle, this.winX + 8, this.winY + this.winH - 32, SIDE_W - 16, 22)
-                .tooltip("Swords change right after you close this screen (in a world)");
-
-        int cx = this.winX + SIDE_W + 4;
-        int cw = this.winW - SIDE_W - 16;
-        boolean same = target != 0;
-        int shapes = SwordArt.STYLES.length + (same ? 1 : 0);
-        int gap = 6;
-        int shapeW = Math.min(64, (cw - gap * (shapes - 1)) / shapes);
-        int shapeH = shapeW + 14;
-        int y = top + 14;
-        for (int i = 0; i < shapes; i++) {
-            int value = same ? i - 1 : i;
-            this.addFixed(new Card(true, value), cx + i * (shapeW + gap), y, shapeW, shapeH);
+        toggle.tooltip("Swords change right after you close this screen (in a world)");
+        if (compact) {
+            int inner = this.winW - 20, tw = (inner - 8) / TARGETS.length;
+            for (int i=0;i<TARGETS.length;i++)
+                this.addFixed(new TargetItem(i), this.winX + 10 + i*(tw+4), top, tw, 22);
+            this.addFixed(toggle, this.winX + 10, this.winY + this.winH - 30, inner, 22);
+            cx=this.winX+10; cw=inner-8; listTop=top+28; listBottom=this.winY+this.winH-36;
+        } else {
+            for (int i=0;i<TARGETS.length;i++)
+                this.addFixed(new TargetItem(i), this.winX + 8, top + i*24, SIDE_W-16, 22);
+            int bigTop=top+TARGETS.length*24+8;
+            int bigH=this.winY+this.winH-44-bigTop;
+            if (bigH>=72) this.addFixed(new BigPreview(), this.winX+8,bigTop,SIDE_W-16,bigH);
+            this.addFixed(toggle,this.winX+8,this.winY+this.winH-32,SIDE_W-16,22);
+            cx=this.winX+SIDE_W+4; cw=this.winW-SIDE_W-24; listTop=top; listBottom=this.winY+this.winH-10;
         }
-        y += shapeH + 24;
-        int pals = SwordArt.PALETTES.length + (same ? 1 : 0);
-        int palW = 54;
-        int cols = Math.max(1, (cw + gap) / (palW + gap));
-        palW = (cw - gap * (cols - 1)) / cols;
-        int rows = (pals + cols - 1) / cols;
-        int avail = this.winY + this.winH - 10 - y;
-        int palH = Math.min(Math.min(palW, 52) + 14, (avail - gap * (rows - 1)) / rows);
-        for (int i = 0; i < pals; i++) {
-            int value = same ? i - 1 : i;
-            int col = i % cols;
-            int row = i / cols;
-            this.addFixed(new Card(false, value), cx + col * (palW + gap), y + row * (palH + gap), palW, palH);
-        }
-        this.shapeLabelY = top;
-        this.paletteLabelY = top + 14 + shapeH + 10;
-        this.contentX = cx;
-        this.scroll.setBounds(cx, this.winY + this.winH - 2, 1, 1);
+        this.scroll.setBounds(cx,listTop,cw,Math.max(18,listBottom-listTop));
+        int y=0;
+        y=this.addCards(true,cw,y);
+        this.addCards(false,cw,y+8);
     }
 
-    private int shapeLabelY;
-    private int paletteLabelY;
-    private int contentX;
+    private int addCards(boolean shape, int width, int y) {
+        Widgets.Section section = new Widgets.Section(shape ? "Shape" : "Colors", width);
+        this.scroll.add(section,0,y);
+        y += section.h + 4;
+        boolean same=target!=0;
+        int count=(shape ? SwordArt.STYLES.length : SwordArt.PALETTES.length)+(same?1:0);
+        int gap=6, cols=Math.max(1,Math.min(count,(width+gap)/(53+gap)));
+        int size=Math.min(76,(width-gap*(cols-1))/cols);
+        int h=size+14;
+        for (int i=0;i<count;i++) {
+            Card card=new Card(shape,same?i-1:i);
+            card.size(size,h);
+            this.scroll.add(card,(i%cols)*(size+gap),y+(i/cols)*(h+gap));
+        }
+        return y+((count+cols-1)/cols)*(h+gap);
+    }
 
     @Override
     protected void drawChrome(GuiGraphicsExtractor g, int mouseX, int mouseY, float dt) {
-        Font font = this.font;
-        UiTheme.text(g, font, "Shape", this.contentX, this.shapeLabelY, UiTheme.TEXT_DIM);
-        UiTheme.text(g, font, "Colors", this.contentX, this.paletteLabelY, UiTheme.TEXT_DIM);
+        UiTheme.textFit(g,this.font,"Sword Studio",this.winX+36,this.winY+12,this.winW-72,UiTheme.TEXT);
     }
 
     private int selected(boolean shape) {
@@ -224,7 +218,7 @@ public class SwordPickerScreen extends MenuScreenBase {
                 UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, UiTheme.withAlpha(0xFFFFFFFF, 0.05f * this.hoverAnim));
             }
             int color = sel ? UiTheme.TEXT : UiTheme.lerpColor(UiTheme.TEXT_DIM, UiTheme.TEXT, this.hoverAnim);
-            UiTheme.text(g, font, TARGETS[this.index], this.x + 12, this.y + (this.h - font.lineHeight) / 2 + 1, color);
+            UiTheme.textFit(g, font, TARGETS[this.index], this.x + 5, this.y + (this.h - font.lineHeight) / 2 + 1, this.w - 10, color);
         }
 
         @Override

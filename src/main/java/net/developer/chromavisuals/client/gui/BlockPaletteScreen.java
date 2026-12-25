@@ -42,6 +42,7 @@ public class BlockPaletteScreen extends MenuScreenBase {
     private Widgets.Button gradientBtn;
     private Widgets.Button fullBtn;
 
+    private boolean compact;
     private int gridX;
     private int gridY;
     private int gridW;
@@ -74,25 +75,28 @@ public class BlockPaletteScreen extends MenuScreenBase {
                 this.winX + this.winW - 34, this.winY + 8, 24, 24);
 
         int x = this.winX + 16;
-        int y = this.winY + HEADER_H + 10;
+        int y = this.winY + HEADER_H + 8;
+        int inner = this.winW - 32;
+        this.compact = this.winW < 370 || this.winH < 250;
+        int buttonW = (inner - 8) / 3;
         this.similarBtn = this.addFixed(new Widgets.Button(tr("Similar"), Widgets.Button.PRIMARY, () -> {
             this.gradientMode = false;
             this.gradientPick = false;
             this.dirty = true;
-        }), x, y, 96, 22);
+        }), x, y, buttonW, 22);
         this.gradientBtn = this.addFixed(new Widgets.Button(tr("Gradient"), Widgets.Button.NEUTRAL, () -> {
             this.gradientMode = true;
             this.gradientPick = false;
             this.dirty = true;
-        }), x + 102, y, 96, 22);
+        }), x + buttonW + 4, y, buttonW, 22);
         this.fullBtn = this.addFixed(new Widgets.Button("", Widgets.Button.NEUTRAL, () -> {
             this.onlyFull = !this.onlyFull;
             this.dirty = true;
-        }), this.winX + this.winW - 16 - 150, y, 150, 22);
+        }), x + (buttonW + 4) * 2, y, buttonW, 22);
         this.fullBtn.tooltip(tr("Hide stairs, slabs, plants, glass and other blocks that are not solid cubes"));
 
-        this.gridX = this.winX + 16 + 132;
-        this.gridY = y + 32;
+        this.gridX = this.winX + 16 + (this.compact ? 0 : 132);
+        this.gridY = y + (this.compact ? 46 : 32);
         this.gridW = this.winX + this.winW - 16 - this.gridX;
         this.gridH = this.winY + this.winH - 30 - this.gridY;
     }
@@ -152,10 +156,15 @@ public class BlockPaletteScreen extends MenuScreenBase {
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H, this.winX + this.winW - 1, this.winY + HEADER_H + 1, 0x1AFFFFFF);
 
         int cardX = this.winX + 16;
-        int cardY = this.gridY;
-        this.drawCard(g, cardX, cardY, tr(this.gradientMode ? "From" : "Base block"), this.base);
-        if (this.gradientMode) {
-            this.drawCard(g, cardX, cardY + 70, tr("To"), this.target);
+        if (this.compact) {
+            String baseName = this.base == null ? "-" : this.base.block().getName().getString();
+            String summary = tr("Base block") + ": " + baseName;
+            if (this.gradientMode) summary += "  →  " + (this.target == null ? "-" : this.target.block().getName().getString());
+            UiTheme.textFit(g,font,summary,cardX,this.gridY-15,this.gridW,UiTheme.TEXT);
+        } else {
+            int cardY = this.gridY;
+            this.drawCard(g, cardX, cardY, tr(this.gradientMode ? "From" : "Base block"), this.base);
+            if (this.gradientMode) this.drawCard(g, cardX, cardY + 70, tr("To"), this.target);
         }
 
         if (this.statusTime > 0f) {
@@ -210,15 +219,15 @@ public class BlockPaletteScreen extends MenuScreenBase {
 
         int cols = Math.max(1, this.gridW / CELL);
         int rows = (this.results.size() + cols - 1) / cols;
-        float maxScroll = Math.max(0, rows * CELL - this.gridH);
-        this.scrollY = Math.max(0, Math.min(maxScroll, this.scrollY));
-
         int top = this.gradientMode && !this.gradientPick ? 18 : 0;
+        float maxScroll = Math.max(0, rows * CELL + top - this.gridH);
+        this.scrollY = Math.max(0, Math.min(maxScroll, this.scrollY));
         if (top > 0) {
             this.drawGradientBar(g);
         }
 
-        g.enableScissor(this.gridX, this.gridY, this.gridX + this.gridW, this.gridY + this.gridH);
+        g.enableScissor(this.gridX, this.gridY + top, this.gridX + this.gridW, this.gridY + this.gridH);
+        try {
         for (int i = 0; i < this.results.size(); i++) {
             Entry e = this.results.get(i);
             int cx = this.gridX + (i % cols) * CELL;
@@ -227,7 +236,7 @@ public class BlockPaletteScreen extends MenuScreenBase {
                 continue;
             }
             boolean over = mouseX >= cx && mouseX < cx + CELL - 2 && mouseY >= cy && mouseY < cy + CELL - 2
-                    && mouseY >= this.gridY && mouseY < this.gridY + this.gridH;
+                    && mouseY >= this.gridY + top && mouseY < this.gridY + this.gridH;
             if (over) {
                 this.hovered = e;
             }
@@ -238,7 +247,9 @@ public class BlockPaletteScreen extends MenuScreenBase {
                 UiTheme.rrectBorder(g, cx, cy, CELL - 2, CELL - 2, 4, UiTheme.accent());
             }
         }
-        g.disableScissor();
+        } finally {
+            g.disableScissor();
+        }
 
         if (this.hovered != null) {
             String name = this.hovered.block().getName().getString()
@@ -275,6 +286,7 @@ public class BlockPaletteScreen extends MenuScreenBase {
         }
         int cols = Math.max(1, this.gridW / CELL);
         int top = this.gradientMode && !this.gradientPick ? 18 : 0;
+        if (my < this.gridY + top) return null;
         double ly = my - this.gridY - top + Math.round(this.scrollY);
         double lx = mx - this.gridX;
         if (ly < 0 || lx < 0) {
