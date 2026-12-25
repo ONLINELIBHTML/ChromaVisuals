@@ -23,7 +23,9 @@ public final class DynamicIslandModule extends Module {
     private static DynamicIslandModule instance;
     private String message, comboLabel = "";
     private int color, lastCombo;
-    private long until, previous;
+    private long until, previous, noticeDuration;
+    private Object noticeToken, drawnNotice;
+    private int drawnX, drawnY, drawnW, drawnH;
     private float width;
     private Object noticeWorld;
 
@@ -32,17 +34,31 @@ public final class DynamicIslandModule extends Module {
         instance=this;
     }
 
-    static void notify(String title,String text,int color) {
+    static void notify(Object token,String title,String text,int color,long lifeMillis) {
         if (instance==null || !instance.isEnabled()) return;
         instance.noticeWorld=Minecraft.getInstance().level;
         instance.message = text.isBlank() ? title : title + "  ·  " + text;
         instance.color = color;
-        instance.until = System.nanoTime() + HudClarity.TOAST_NS;
+        instance.noticeToken=token;
+        instance.noticeDuration=Math.max(1L,lifeMillis)*1_000_000L;
+        instance.until = System.nanoTime() + instance.noticeDuration;
+    }
+
+    static boolean draws(Object token) {
+        return instance!=null && instance.isEnabled() && instance.drawnNotice==token;
+    }
+
+    static int belowIfOverlapping(int x,int w,int y,int h) {
+        if(instance==null || !instance.isEnabled() || instance.drawnH==0
+                || !HudNoticeLanes.intersects(x,w,instance.drawnX,instance.drawnW)
+                || !HudNoticeLanes.intersects(y,h,instance.drawnY,instance.drawnH)) return y;
+        return instance.drawnY+instance.drawnH+HudNoticeLanes.GAP;
     }
 
     @Override
     protected void onDisable() {
         message = null;
+        noticeToken=drawnNotice=null; drawnH=0;
         noticeWorld=null;
         previous = 0;
         width = 0;
@@ -50,12 +66,13 @@ public final class DynamicIslandModule extends Module {
 
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker dt) {
+        drawnH=0; drawnNotice=null;
         Minecraft mc = Minecraft.getInstance();
         if(noticeWorld!=mc.level){message=null;noticeWorld=mc.level;}
         if (mc.player == null || mc.options.hideGui || !ModConfig.hudEnabled) return;
         long now = System.nanoTime();
         long remaining = message == null ? 0 : until - now;
-        if (remaining <= 0) message = null;
+        if (remaining <= 0) {message = null; noticeToken=null;}
         int combo = CombatTracker.combo();
         var track = MusicPlayer.current();
         HudClarity.Source source = HudClarity.source(remaining, combo, track != null && MusicPlayer.isPlaying());
@@ -68,7 +85,7 @@ public final class DynamicIslandModule extends Module {
         switch (source) {
             case NOTICE -> {
                 label = message;
-                progress = remaining / (double)HudClarity.TOAST_NS;
+                progress = remaining / (double)noticeDuration;
             }
             case COMBO -> {
                 if (lastCombo != combo) {
@@ -94,7 +111,14 @@ public final class DynamicIslandModule extends Module {
         width = HudClarity.nextWidth(width, goal, now - previous, still.get());
         previous = now;
         int w = Math.min(cap, Math.round(width)), x = (g.guiWidth() - w) / 2;
-        int y = Math.min(Math.round(offset.get()), g.guiHeight() - h);
+        int floor=HudNoticeLanes.vanillaFloor(x,w,g.guiWidth()), oy=0, oh=0;
+        var mark=HudPack2Modules.WatermarkModule.instance;
+        if(mark!=null && mark.isEnabled() && HudNoticeLanes.intersects(x,w,mark.hudDrawX(),HudNoticeLanes.extent(mark.hudWidth(),mark.hudScale()))) {
+            oy=mark.hudDrawY(); oh=HudNoticeLanes.extent(mark.hudHeight(),mark.hudScale());
+        }
+        int y=HudNoticeLanes.freeY(Math.round(offset.get()),h,floor,g.guiHeight(),oy,oh);
+        if(y<0) return; // Notifications retain ownership if no readable island fits.
+        drawnX=x; drawnY=y; drawnW=w; drawnH=h;
         int available = w - HudClarity.TEXT_X - 8;
         // Fixed high-contrast ink. Theme colour is a secondary cue, never required to distinguish sources.
         UiTheme.rrectExact(g, x, y, w, h, 7, 0xF00D1220);
@@ -114,6 +138,7 @@ public final class DynamicIslandModule extends Module {
             if (filled > 0) g.fill(start, lineY, start + filled, lineY + 1,
                     UiTheme.lerpColor(accent | 0xFF000000, 0xFFFFFFFF, 0.40f));
         }
+        if(source==HudClarity.Source.NOTICE) drawnNotice=noticeToken;
     }
 
     /** Original block glyphs: no textures, font symbols, animated equalizer or per-frame arrays. */

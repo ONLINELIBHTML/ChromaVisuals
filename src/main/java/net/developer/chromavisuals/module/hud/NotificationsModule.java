@@ -83,8 +83,9 @@ public class NotificationsModule extends Module {
                 return;
             }
         }
-        DynamicIslandModule.notify(title,text,color);
-        this.toasts.add(new Toast(title, text, color, icon, now, Math.round(this.duration.get() * 1000)));
+        Toast toast=new Toast(title,text,color,icon,now,Math.round(this.duration.get()*1000));
+        this.toasts.add(toast);
+        DynamicIslandModule.notify(toast,title,text,color,toast.life);
         if (this.toasts.size() > 5) {
             this.toasts.remove(0);
         }
@@ -223,6 +224,9 @@ public class NotificationsModule extends Module {
         for (int i = this.toasts.size() - 1; i >= 0; i--) {
             if(y<0||y+h>screenH)break;
             Toast t = this.toasts.get(i);
+            // The island owns only the exact card it actually drew this frame.
+            // Other queued cards, and every card when the island is disabled, remain visible.
+            if(DynamicIslandModule.draws(t)) continue;
             long age = now - t.born;
             float in = Math.min(1f, age / 260f);
             float out = age > t.life ? Math.max(0f, 1f - (age - t.life) / 400f) : 1f;
@@ -234,6 +238,20 @@ public class NotificationsModule extends Module {
             int slide = Math.round((1f - ease) * (w + 12)) + Math.round((1f - out) * 20);
             int x = right ? screenW - 8 - w + slide : 8 - slide;
 
+            if(!bottom) {
+                y=Math.max(y,HudNoticeLanes.vanillaFloor(x,w,screenW));
+                var mark=HudPack2Modules.WatermarkModule.instance;
+                int markY=0, markH=0;
+                if(mark!=null && mark.isEnabled() && HudNoticeLanes.intersects(x,w,mark.hudDrawX(),HudNoticeLanes.extent(mark.hudWidth(),mark.hudScale()))) {
+                    markY=mark.hudDrawY(); markH=HudNoticeLanes.extent(mark.hudHeight(),mark.hudScale());
+                }
+                // The corner stack grows downwards. Resolve both obstacles even for a manually moved watermark.
+                for(int pass=0;pass<2;pass++) {
+                    if(markH>0 && HudNoticeLanes.intersects(y,h,markY,markH)) y=markY+markH+HudNoticeLanes.GAP;
+                    y=DynamicIslandModule.belowIfOverlapping(x,w,y,h);
+                }
+                if(y+h>screenH) break;
+            }
             HudStyle.island(g, x, y, w, h, alpha);
             // цветная полоска слева и время до исчезновения снизу
             UiTheme.rrect(g, x + 1, y + 5, 2, h - 10, 1, UiTheme.withAlpha(t.color, alpha));

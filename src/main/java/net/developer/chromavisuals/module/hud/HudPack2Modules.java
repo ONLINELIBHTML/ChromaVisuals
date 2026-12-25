@@ -89,6 +89,7 @@ public final class HudPack2Modules {
 
     /** Логотип и название мода в углу экрана, рядом можно показать FPS, пинг и время. */
     public static final class WatermarkModule extends HudPackModules.DraggableHud {
+        static WatermarkModule instance;
         private static final net.minecraft.resources.Identifier LOGO =
                 net.minecraft.resources.Identifier.fromNamespaceAndPath("chromavisuals", "textures/gui/logo.png");
         private final BooleanSetting showName = register(new BooleanSetting("Show Name", "Write ChromaVisuals next to the logo", true));
@@ -100,6 +101,7 @@ public final class HudPack2Modules {
 
         public WatermarkModule() {
             super("Watermark", "Mod logo with FPS in the corner", true);
+            instance=this;
         }
 
         @Override
@@ -109,7 +111,10 @@ public final class HudPack2Modules {
 
         @Override
         int defaultY(int sh) {
-            return 2;
+            int sw=Minecraft.getInstance().getWindow().getGuiScaledWidth();
+            int w=HudNoticeLanes.extent(hudWidth(),hudScale());
+            int floor=HudNoticeLanes.vanillaFloor(hudX(),w,sw);
+            return floor+HudNoticeLanes.extent(hudHeight(),hudScale())<=sh ? Math.max(2,floor) : 2;
         }
 
         private String text() {
