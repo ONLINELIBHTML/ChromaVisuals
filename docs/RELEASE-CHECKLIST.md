@@ -1,0 +1,211 @@
+# ChromaVisuals — release-кандидат / release candidate
+
+Этот чек-лист относится к Minecraft Java Edition **26.1.2** и ветке beta.13.
+Он описывает критерии выпуска, **а не подтверждённые результаты тестов в игре**.
+A build that passes the package checks is not yet a GPU-tested release.
+
+## 1. Установка и помощь / Install and troubleshoot
+
+**RU**
+
+1. Создайте отдельный экземпляр Minecraft **Java Edition 26.1.2** в привычном
+   лаунчере. Используйте Java 25 и Fabric Loader 0.19.5+ для этой версии игры;
+   рекомендуемые версии сборки указаны в gradle.properties. Установите совместимый
+   Fabric API. Minecraft 1.21.x, Bedrock, Forge/NeoForge не заявлены совместимыми.
+2. Закройте игру. В папку mods экземпляра добавьте runtime-файл
+   ChromaVisuals-<version>.jar. Не устанавливайте -sources.jar, ZIP артефакта
+   Actions или одновременно две версии мода. Установку выполняйте из официальных
+   источников проекта: https://github.com/ONLINELIBHTML/ChromaVisuals.
+   Preview — не стабильный релиз; сборки Actions предназначены для тестеров.
+3. Зайдите в одиночный мир, нажмите J, откройте Studio. Для слабого ПК:
+   Performance → Optimization → Laptop 4 GB; при необходимости Potato.
+4. Если Minecraft не запускается, проверьте версию игры, Java, Loader и Fabric API
+   в сообщении загрузчика. Если J не открывает меню, проверьте привязку клавиш
+   ChromaVisuals. Если проблема появляется только с Iris, сначала выключите
+   shader pack. Некоторые эффекты намеренно уступают активному паку Iris.
+5. Не удаляйте настройки при первом сбое. После выхода из игры сохраните копии
+   config/chromavisuals, options.txt и, при наличии, настроек Sodium/Iris.
+   Проверьте чистый отдельный экземпляр. Для отката верните один предыдущий JAR
+   и старую копию настроек вместе; не подключайте тестовый мир к серверу.
+6. Для обращения в [Issues](https://github.com/ONLINELIBHTML/ChromaVisuals/issues)
+   подготовьте версии мода, игры, Loader, API, список остальных модов, модель GPU
+   и драйвер, рецепт воспроизведения и нужные строки logs/latest.log или crash-reports.
+   Уберите из журнала токены, переписку, приватные адреса и идентификаторы
+   перед публикацией. Не нужно отключать антивирус или менять Java вне экземпляра.
+
+**EN**
+
+1. Create a separate **Minecraft Java Edition 26.1.2** instance in your usual
+   launcher. Use Java 25, Fabric Loader 0.19.5+ and a compatible Fabric API.
+   See gradle.properties for build versions. Minecraft 1.21.x, Bedrock, Forge and
+   NeoForge compatibility is not claimed.
+2. Exit the game. Put the runtime ChromaVisuals-<version>.jar in that instance's
+   mods folder; do not install the sources JAR, the Actions ZIP, or multiple
+   versions of ChromaVisuals. The [official repository](https://github.com/ONLINELIBHTML/ChromaVisuals)
+   is the source of download information; previews are tester builds.
+3. Enter a single-player world and press J. Open Studio. On low-end hardware use
+   Performance → Optimization → Laptop 4 GB, or Potato if needed.
+4. If launch fails, read the loader's version/dependency error. If J does not
+   open the menu, check keybindings. If an issue is specific to Iris, disable its
+   active shader pack first; some ChromaVisuals effects deliberately yield to it.
+5. Before changing anything, exit the game and back up config/chromavisuals,
+   options.txt and Sodium/Iris configs. Try a fresh separate instance. Restore the
+   previous runtime JAR together with its matching config copies to roll back.
+6. Report issues with versions, GPU/driver, other mods, steps to reproduce and
+   relevant logs/latest.log or crash-reports. Remove tokens, private addresses,
+   chats and identifiers from the report. Never disable antivirus to install.
+
+## 2. Build gate / Проверка сборки
+
+For CI and local developers (Python **3.11+**, JDK 25):
+
+    ./gradlew build
+    python3 -B -m unittest discover -s scripts -p 'test_verify_release_jar.py'
+    python3 -B scripts/verify_release_jar.py
+
+Run from the repository root. On Windows use gradlew.bat and the corresponding
+Python 3.11+ command. The verifier defaults to the exact runtime filename
+derived from gradle.properties instead of picking the first JAR or accepting
+a sources artifact. A custom path can be provided:
+
+    python3 -B scripts/verify_release_jar.py 'path/to/ChromaVisuals-<version>.jar'
+
+Replace <version> with the actual version in gradle.properties.
+
+The verifier checks ZIP integrity, ID and version, Java/client/game/dependency
+metadata, mixin classes and client entrypoint, representative UI resources and
+core Java 25 classes, embedded MP3 decoder, and both declared license files.
+It prints SHA-256 only if all checks pass. It does not launch Minecraft, validate
+every Java instruction or prove compliance with third-party licensing.
+
+RU: команды выше проверяют готовый runtime JAR, а не исходники. После
+./gradlew build их нужно запускать **до** выгрузки артефакта в CI. Совпадение
+SHA-256 подтверждает байты, а не работоспособность эффекта на GPU.
+
+## 3. Воспроизводимая матрица / Repeatable acceptance matrix
+
+Создавайте отдельные копии одного экземпляра и мира; не тестируйте на
+пользовательском основном экземпляре. Запишите точные версии/оборудование
+перед стартом. Use separate instance and world copies. Pin and record exact
+mod versions and hardware.
+
+| ID | Instance / экземпляр | Required gate / проверка |
+|---|---|---|
+| A | Fabric Loader + Fabric API only, plus ChromaVisuals | Clean install, J/Studio, UI, rendering, restart |
+| B | A + compatible Sodium (Sodium Extra optional, tested separately if used) | Same as A; change profile, disable Optimization and confirm restoration |
+| C | B + compatible Iris, shader pack OFF | Same as B; Chroma effects retain expected behavior |
+| D | C, shader pack ON (name/version recorded) | Same as C; Chroma post-processing yields; no layered/black frame, no crash |
+| E | Clone A with valid beta.12 config files, options.txt and existing HUD positions | Migration, style/keybind/HUD persistence; restore previous copies if rollback |
+| F | HP 4 GB / iGPU, with the same 4 GB physical RAM (not Java heap); first A, then B if compatible | Laptop 4 GB, Potato fallback, frame-time comparison, at least 15 min stress |
+
+For each row record **PASS / FAIL / NOT RUN**. Record the exact Iris, Sodium,
+Fabric API versions and shader pack if used; if unavailable for this Minecraft
+release, mark the relevant row NOT RUN with a reason. No blanket support claim
+for arbitrary modpacks. If the HP cannot meet the base Minecraft 26.1.2
+requirements, record that limitation rather than claiming the mod is compatible.
+
+**Общий smoke test / Common smoke test**
+
+1. Load a copied fixed-seed Creative world. Verify menu J, search, Studio
+   Drift/Aurora/Nova previews, palette choice, undo, settings persistence.
+2. Select Effects → Aura → Shape: Wings → Aura Finish: Silk; switch first and
+   third person, walk, turn, jump, compare Particles and Jewels; switch to
+   several other existing effects and toggle them. Inspect for missing geometry,
+   stale buffer errors, shader failures or black frames.
+3. Spawn fireworks in single-player Creative, including repeated bursts and
+   simultaneous effects. Continue flight/walking, exit/re-enter the world and
+   change dimension, then switch effects again. Stress test for 15 min on F;
+   verify no crash, runaway particles or persistent GL errors.
+4. Change a HUD position, keybind, theme, and one effect. Restart and confirm
+   settings. In B/E toggle Optimization on and off and confirm that the
+   pre-Optimization vanilla/Sodium settings return. In E verify copies of the
+   old beta.12 choices and HUD are not silently reset before/after restart.
+
+RU: в A–F проверяйте поиск и отмену в Studio, выбор Wings/Silk, отрисовку
+при смене перспективы, фейерверки и смену мира, восстановление настроек;
+в E сравните прежний HUD/конфиги, в D исключите конфликт постобработки Iris.
+
+**Протокол FPS / FPS protocol**
+
+- For the HP, record model, CPU/GPU, actual RAM, OS, driver, resolution and
+  JVM max heap; use 1280×720 or the native lower resolution, no shader pack
+  in the low-end baseline. Do not assign all 4 GB physical RAM to Java;
+  if the game cannot start without starving the OS, record it as unsupported
+  on that configuration. Keep the device plugged in and background load fixed.
+- Use one saved copy of a Creative flat world (fixed seed such as 413,
+  same time, weather, FOV, render/simulation distances, camera, and frame cap).
+  Run a fixed 20-second route from the same marker: for 10 seconds walk
+  straight with the same view direction, then turn and return for 10 seconds.
+  Avoid new chunk loads by pre-warming: repeat the route twice before measuring.
+- First hold Optimization and the effective vanilla/Sodium options fixed
+  at the chosen profile. Benchmark visual FX OFF vs Drift with minimal
+  details. Keep the same HUD and other options. Use J → Performance →
+  Optimization → Benchmark FPS and P99 (20 s), closing the menu before the
+  route. Repeat each mode 3 times, alternating OFF/on, and report median
+  average FPS and median P99 frame time (ms, lower is better). If optimization
+  itself changes settings, measure its ON/OFF effect in a **separate** series
+  and document the changed settings; do not attribute that improvement to FX.
+- New release target for the light scene: median P99 no worse than OFF by
+  more than 10% with the same actual options; no crashes in the smoke test.
+  This target is not a measurement or an absolute FPS promise. Do not claim
+  superiority over another mod without controlled, comparable measurements.
+
+RU: на HP отдельно замерьте одинаковый прогретый маршрут, по 3×20 сек на
+каждый режим, с одинаковыми эффективными настройками и разрешением.
+Сначала сравнивайте только OFF/Drift FX; включение самого Optimization
+измеряйте отдельно. Для лёгкого пресета цель — P99 не выше OFF на 10%.
+Это критерий приёмки, не обещание FPS.
+
+### Run record / Протокол (copy once per row)
+
+    Candidate commit / SHA:
+    Workflow run:
+    Runtime JAR SHA-256:
+    Matrix ID:
+    Hardware, OS, GPU driver, Java heap, resolution:
+    Fabric Loader / API / optional mods / shader:
+    Game options / profile / test world seed:
+    Smoke / stress / config migration: PASS / FAIL / NOT RUN
+    OFF FPS, P99 (3 runs):
+    Drift FPS, P99 (3 runs):
+    Medians and P99 delta:
+    Reproduction notes / log excerpt (redacted):
+
+## 4. Distribution gate / Выпуск и распространение
+
+RU: мод сейчас бесплатный. Для его функций не требуются подписка, ключ
+или отдельная учётная запись ChromaVisuals (обычная лицензия Minecraft
+остаётся отдельной). Доступ бесплатный, но это не открытая лицензия на
+код или ресурсы. Условия проекта — [LICENSE](../LICENSE): авторы сохраняют
+права; получать мод и ссылаться на официальный файл можно, перепубликовывать
+без разрешения нельзя. Сохраняйте лицензии сторонних компонентов.
+
+EN: the mod is free at this stage, with no required ChromaVisuals subscription,
+license key or account. Minecraft's own license is separate. Free access is not
+an open-source license. Follow [LICENSE](../LICENSE), including the restrictions
+on redistribution; retain all bundled third-party licensing obligations.
+
+Before any public candidate distribution:
+
+- [ ] Build the exact intended commit and pass the build gate.
+- [ ] Verify the runtime JAR and record its SHA-256. Do not ship a sources JAR
+      as an installer or ZIP containing both files.
+- [ ] Complete the manual matrix and document known limitations. Do not call
+      a preview stable or claim hardware/loader/mod combinations not tested.
+- [ ] Check the third-party notices and attribution (including Roboto and
+      the embedded JLayer decoder; package presence alone is not license review).
+- [ ] Ensure download link, metadata version and actual filename match, and
+      describe dependencies plus the changelog. The Modrinth slug was not publicly
+      available at preparation; do not link to a nonexistent listing.
+- [ ] When maintainers authorize publication, use an official public channel
+      (e.g. GitHub Releases with a pre-release marker for test builds, later a
+      verified Modrinth listing). Download anonymously from the actual public
+      page and verify the runtime JAR hash before calling it accessible to everyone.
+      An Actions artifact is a useful CI handoff, not the public distribution hub.
+- [ ] Keep the last tested artifact and a rollback route. Provide issue reporting
+      and installation instructions in RU/EN.
+
+RU: после разрешения авторов публикуйте проверенный runtime-JAR с SHA-256,
+версиями зависимостей и известными ограничениями через официальный канал.
+Проверьте анонимное скачивание. До публикации используйте этот список и
+тестовый артефакт, не называйте его общедоступным стабильным релизом.
