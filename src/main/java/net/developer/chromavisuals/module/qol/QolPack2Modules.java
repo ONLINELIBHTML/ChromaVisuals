@@ -152,24 +152,26 @@ public final class QolPack2Modules {
             }
 
             private double term() {
-                double v = this.factor();
+                double v = this.unary();
                 while (true) {
                     if (this.eat('*')) {
-                        v *= this.factor();
+                        v *= this.unary();
                     } else if (this.eat('/')) {
-                        v /= this.factor();
+                        v /= this.unary();
                     } else if (this.eat('%')) {
-                        v %= this.factor();
+                        v %= this.unary();
                     } else {
                         return v;
                     }
                 }
             }
 
-            private double factor() {
-                double base = this.unary();
+            private double power() {
+                double base = this.primary();
+                // Exponentiation binds more tightly than a unary sign and is right-associative.
+                // Parse the exponent through unary to support a negative exponent (2^-2).
                 if (this.eat('^')) {
-                    return Math.pow(base, this.factor());
+                    return Math.pow(base, this.unary());
                 }
                 return base;
             }
@@ -181,6 +183,10 @@ public final class QolPack2Modules {
                 if (this.eat('+')) {
                     return this.unary();
                 }
+                return this.power();
+            }
+
+            private double primary() {
                 if (this.eat('(')) {
                     double v = this.expr();
                     if (!this.eat(')')) {
