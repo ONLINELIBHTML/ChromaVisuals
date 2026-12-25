@@ -51,12 +51,12 @@ sourceSets {
 
 ['effects.ProfileChecks', 'visuals.PaletteChecks', 'visuals.StudioChecks', 'effects.ParticleChecks',
  'visuals.RuneHaloChecks', 'effects.TrailChecks', 'hud.HudClarityChecks',
- 'effects.NumberSettingChecks', 'assist.AssistChecks', 'visuals.InventoryPhotoChecks', 'hud.HudMediaQaChecks', 'effects.VisualQaChecks',
+ 'effects.NumberSettingChecks', 'assist.AssistChecks', 'visuals.InventoryPhotoChecks', 'visuals.EnderChestStoreChecks', 'hud.HudMediaQaChecks', 'effects.VisualQaChecks',
  'overview.OverviewQaChecks', 'qol.QolQaChecks', 'pvp.PvpQaChecks'].each { suite ->
     def verify = tasks.register(suite.tokenize('.').last(), JavaExec) {
         dependsOn checksClasses
         classpath = sourceSets.checks.runtimeClasspath
-        if (suite == 'effects.ParticleChecks') classpath += sourceSets.main.compileClasspath
+        if (suite in ['effects.ParticleChecks', 'visuals.EnderChestStoreChecks']) classpath += sourceSets.main.compileClasspath
         mainClass = "net.developer.chromavisuals.module.${suite}"
         enableAssertions = true
         javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }

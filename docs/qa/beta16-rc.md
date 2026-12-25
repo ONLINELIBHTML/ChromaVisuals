@@ -1,4 +1,24 @@
-# Beta.16 RC.3 integrated QA / Объединение QA
+# Beta.16 RC.4 integrated QA / Объединение QA
+
+RC.4 stages additional focused corrections on exact RC.3 production baseline `bc1b782afa0334e30a1fdaf1fc182a88e2d6af77` ([RC.3 build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51827904087)). No test-only client fixtures enter the runtime JAR.
+
+| Component | Exact production commit and component build | Actual isolated-client evidence |
+|---|---|---|
+| Ender-chest identity | [715d977b](https://github.com/ONLINELIBHTML/ChromaVisuals/commit/715d977b26f50f77f109401eb15f83f9b476e7d9) · [build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51834000923) | [6/6 stages](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51834107788) on test-only child `3712ee19dbabfe1113c6d70b6c96642eb2ac334b` |
+| HUD notice lanes | [bfceaea7](https://github.com/ONLINELIBHTML/ChromaVisuals/commit/bfceaea78535f97be47bcc256ec4c5e7edc41b24) · [build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51834190488) | [8/8 HUD cases and disconnect](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51834283658) on test-only descendant `6296c74528ef6d0c8f949bc19ddd6b558380a966` |
+| Custom Sky / Iris | [38ebe9f7](https://github.com/ONLINELIBHTML/ChromaVisuals/commit/38ebe9f7655c0261849606ddd588f658c261b5a6) · [build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51834573413) | [Four-profile normal-frame pixels + occlusion + cleanup](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51834676488) on test-only child `267cf197d5bb010645cb3968db1028421bb428ad` |
+
+The two-world test creates two disposable local saves with the same displayed name, captures different exact stacks by opening vanilla ender chests, re-enters both worlds, and compares the original shared history byte-for-byte. New local snapshots are a dedicated ChromaVisuals JSON sidecar in each save root, keyed by player UUID. No absolute paths are serialized and no vanilla save data is changed. Old `world:<name>` records cannot reliably be attributed to any one save and remain untouched by the local code. **Open your ender chest once per local save after upgrading.** Existing remote keys retain their format; remote persistence is covered by Java storage regression, not a live multiplayer session.
+
+HUD placement now avoids the standard right-side vanilla toast lane, watermark and the Dynamic Island when their visible bounds intersect. A notice owned by the island is not drawn again by Notifications; other queued notices still appear. The real HUD fixture checks the narrow viewport, vanilla toast coexistence, duplicate notice pixels, and the existing focused HUD scenarios. Saved custom positions are retained; intentionally crowded manually placed widgets can still overlap.
+
+Custom Sky now gets its own glow pipeline when Iris is loaded, using the optional public sky-program API if present. The general-purpose in-world glow pipeline remains unchanged. Four actual local client profiles (plain Fabric, Sodium 0.9.4, Iris shader off and the tested minimal pack active) compare normal frame pixels for Horizon Glow, Aurora and snowfall; a wall checks occlusion, and disconnect checks resource cleanup. The fix restores previously missing sky effects in the tested active-Iris profile. It does not promise compatibility with arbitrary shader packs.
+
+Regular CI now verifies the versioned runtime JAR plus its matching sources JAR. The sources gate checks the complete tracked main Java/resource tree, permits only the documented exact version-placeholder substitution in fabric.mod.json, rejects missing/extra/changed files, and prints a SHA-256 for the sources artifact. Five added unit tests cover positive, missing, extra, changed and version-expansion cases. The runtime gate remains independent.
+
+The component runs above establish their specific sources, not blanket assurance on arbitrary hardware/modpacks. Consult RC.4's exact normal build and separate post-merge client tests for the combined snapshot. Public-server behavior and measured GPU/low-memory performance remain separate checks.
+
+## Historical RC.3 integration
 
 This release-candidate branch is not the stable release. The exact base is cd131923d8caa492646c46642a42ef34cb3f5edd.
 The six QA component histories are preserved in merge parents:

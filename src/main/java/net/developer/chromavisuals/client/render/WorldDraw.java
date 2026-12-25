@@ -43,6 +43,7 @@ public final class WorldDraw {
         private VertexConsumer lines;
         private VertexConsumer quads;
         private VertexConsumer glow;
+        private VertexConsumer skyGlow;
 
         /** Полупрозрачные линии (с проверкой глубины). */
         public VertexConsumer lines() {
@@ -68,8 +69,16 @@ public final class WorldDraw {
             return this.glow;
         }
 
+        /** Same blending as glow, but with a dedicated sky key under Iris. */
+        public VertexConsumer skyGlow() {
+            if (this.skyGlow == null || active != this.skyGlow) {
+                active = this.skyGlow = this.buffers.getBuffer(skyGlowType());
+            }
+            return this.skyGlow;
+        }
+
         void clearConsumers() {
-            active = lines = quads = glow = null;
+            active = lines = quads = glow = skyGlow = null;
         }
 
         void finish() {
@@ -85,27 +94,40 @@ public final class WorldDraw {
     }
 
     private static RenderType glowType;
+    private static RenderType skyGlowType;
 
     /** Аддитивное свечение: цвет складывается с фоном, туман не применяется, глубина не пишется. */
     public static RenderType glowType() {
-        if (glowType == null) {
-            com.mojang.blaze3d.pipeline.RenderPipeline pipeline = com.mojang.blaze3d.pipeline.RenderPipeline
-                    .builder(net.minecraft.client.renderer.RenderPipelines.MATRICES_PROJECTION_SNIPPET)
-                    .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath("chromavisuals", "pipeline/glow"))
-                    .withVertexShader("core/position_color")
-                    .withFragmentShader("core/position_color")
-                    .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(
-                            com.mojang.blaze3d.pipeline.BlendFunction.LIGHTNING))
-                    .withVertexFormat(com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR,
-                            com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
-                    .withDepthStencilState(new com.mojang.blaze3d.pipeline.DepthStencilState(
-                            com.mojang.blaze3d.platform.CompareOp.LESS_THAN_OR_EQUAL, false))
-                    .withCull(false)
-                    .build();
-            glowType = RenderType.create("chromavisuals_glow",
-                    net.minecraft.client.renderer.rendertype.RenderSetup.builder(pipeline).createRenderSetup());
-        }
+        if (glowType == null) glowType = makeGlowType("glow", false);
         return glowType;
+    }
+
+    private static RenderType skyGlowType() {
+        if (skyGlowType == null) {
+            skyGlowType = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris")
+                    ? makeGlowType("sky_glow", true) : glowType();
+        }
+        return skyGlowType;
+    }
+
+    private static RenderType makeGlowType(String name, boolean sky) {
+        com.mojang.blaze3d.pipeline.RenderPipeline pipeline = com.mojang.blaze3d.pipeline.RenderPipeline
+                .builder(net.minecraft.client.renderer.RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+                .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath("chromavisuals", "pipeline/" + name))
+                .withVertexShader("core/position_color")
+                .withFragmentShader("core/position_color")
+                .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(
+                        com.mojang.blaze3d.pipeline.BlendFunction.LIGHTNING))
+                .withVertexFormat(com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR,
+                        com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
+                .withDepthStencilState(new com.mojang.blaze3d.pipeline.DepthStencilState(
+                        com.mojang.blaze3d.platform.CompareOp.LESS_THAN_OR_EQUAL, false))
+                .withCull(false)
+                .build();
+        // Register only our sky pipeline; other world-space effects are not sky geometry.
+        if (sky) net.developer.chromavisuals.compat.IrisCompat.assignSkyPipeline(pipeline);
+        return RenderType.create("chromavisuals_" + name,
+                net.minecraft.client.renderer.rendertype.RenderSetup.builder(pipeline).createRenderSetup());
     }
 
     private static final Logger LOG = LoggerFactory.getLogger("ChromaVisuals/WorldDraw");

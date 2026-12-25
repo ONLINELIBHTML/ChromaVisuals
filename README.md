@@ -1,20 +1,20 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.16-rc.3** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.16-rc.4** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**Beta.16 RC.3** — кандидат на выпуск после объединения исправлений QA; не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
+**Beta.16 RC.4** — кандидат на выпуск после объединения исправлений QA; не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
 не нужны подписка, лицензионный ключ или отдельная учётная запись ChromaVisuals.
 
 ## Быстрый старт / Quick start
 
 **RU**
 1. Запустите Minecraft Java Edition 26.1.2 с Fabric Loader 0.19.5+ и Java 25.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.16-rc.3.jar` (не `-sources.jar`) в папку `mods`
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.16-rc.4.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
 3. Войдите в одиночный мир и нажмите **J**. На слабом ПК выберите Performance → Optimization → Laptop 4 GB;
    если этого мало, попробуйте Potato. Откройте Studio, выберите Drift, Aurora или Nova, сравните A/B и примените B.
@@ -22,7 +22,7 @@
 **EN**
 This is a free release candidate, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
 1. Use Minecraft Java Edition 26.1.2, Fabric Loader 0.19.5+ and Java 25.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.16-rc.3.jar` (not the sources JAR) to your instance's
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.16-rc.4.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
 3. Enter a single-player world and press **J**. Try Performance → Optimization → Laptop 4 GB (or Potato)
    on low-end systems, then open Studio, choose Drift, Aurora or Nova, compare A/B and Apply B.
@@ -36,10 +36,11 @@ This is a free release candidate, not a stable release. No subscription, license
 ```
 ./gradlew build
 python3 -B scripts/qa/assist_fixture.py
-python3 -B -m unittest discover -s scripts -p 'test_verify_release_jar.py'
+python3 -B -m unittest discover -s scripts -p 'test_verify_*_jar.py'
 python3 -B scripts/verify_release_jar.py
+python3 -B scripts/verify_source_jar.py
 ```
-Требуется JDK 25 и Python 3.11+. CI проверяет точное имя, метаданные, классы и целостность runtime JAR перед выгрузкой артефакта.
+Требуется JDK 25 и Python 3.11+. CI проверяет точное имя, метаданные, классы и целостность runtime JAR, а также содержимое sources JAR и SHA-256 обоих файлов перед выгрузкой.
 
 ## Управление
 - **J** - меню мода (закрывается той же клавишей)
@@ -88,6 +89,15 @@ Aurora добавляет переливы вокруг персонажа и д
 
 В карточках модулей показываются три основные настройки. Нажмите «Все настройки» для полного списка.
 Поиск всегда открывает подробный вид. Для обычных частиц отключите Glow Effects.
+
+## Beta.16 RC.4: дополнения QA / QA refinements
+
+- **Ender Chest Contents:** история одиночного мира привязана к самому сохранению и игроку, а не к отображаемому имени. Два одноимённых мира больше не смешивают содержимое. После обновления **откройте эндер-сундук один раз в каждом локальном мире**. Старый общий `config/chromavisuals/enderchest.json` не импортируется и не удаляется локальной функцией; серверный формат сохранён.
+- **HUD:** Dynamic Island и Notifications не повторяют одну карточку, стандартные уведомления и Watermark учитываются при размещении. Сохранённые позиции пользователя не изменяются. При намеренном плотном ручном размещении виджетов возможны пересечения.
+- **Custom Sky + Iris:** отдельный sky pipeline восстанавливает видимость Horizon Glow и Aurora при активном shader pack в проверенной конфигурации Iris, не затрагивая обычное свечение в мире и перекрытие снегопада блоками.
+- CI проверяет соответствие всех упакованных исходников и ресурсов файлам точного коммита. Пара runtime JAR и sources JAR получает отдельные SHA-256.
+
+RC.4 additionally isolates local ender-chest memory per save and player fixes notice placement and duplicate cards, and restores Horizon Glow/Aurora under the tested active Iris shader pack. Open an ender chest once in each local world after upgrading; ambiguous old records remain in the shared file and are never silently migrated. Saved HUD positions and multiplayer behavior are preserved. Exact component tests and limitations are listed in [the QA report](docs/qa/beta16-rc.md). This is a free candidate, not a stable release.
 
 ## Beta.16 RC.3: проверка работоспособности / QA
 

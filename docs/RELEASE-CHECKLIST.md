@@ -1,6 +1,6 @@
 # ChromaVisuals — release-кандидат / release candidate
 
-Этот чек-лист относится к Minecraft Java Edition **26.1.2** и кандидату beta.16 RC.3.
+Этот чек-лист относится к Minecraft Java Edition **26.1.2** и кандидату beta.16 RC.4.
 Он описывает критерии выпуска, **а не подтверждённые результаты тестов в игре**.
 A build that passes the package checks is not yet a GPU-tested release.
 
@@ -61,8 +61,9 @@ For CI and local developers (Python **3.11+**, JDK 25):
 
     ./gradlew build
     python3 -B scripts/qa/assist_fixture.py
-    python3 -B -m unittest discover -s scripts -p 'test_verify_release_jar.py'
+    python3 -B -m unittest discover -s scripts -p 'test_verify_*_jar.py'
     python3 -B scripts/verify_release_jar.py
+    python3 -B scripts/verify_source_jar.py
 
 Run from the repository root. On Windows use gradlew.bat and the corresponding
 Python 3.11+ command. The verifier defaults to the exact runtime filename
@@ -79,7 +80,9 @@ core Java 25 classes, embedded MP3 decoder, and both declared license files.
 It prints SHA-256 only if all checks pass. It does not launch Minecraft, validate
 every Java instruction or prove compliance with third-party licensing.
 
-RU: команды выше проверяют готовый runtime JAR, а не исходники. После
+Source JAR verification additionally checks every Git-tracked src/main Java file and resource against the source archive, with only the exact documented Gradle mod-version expansion permitted in fabric.mod.json. It rejects missing or unexpected source entries and prints the source archive SHA-256.
+
+RU: команды выше проверяют готовый runtime JAR и соответствие архива исходников рабочему дереву точного коммита. После
 ./gradlew build их нужно запускать **до** выгрузки артефакта в CI. Совпадение
 SHA-256 подтверждает байты, а не работоспособность эффекта на GPU.
 
@@ -189,7 +192,7 @@ on redistribution; retain all bundled third-party licensing obligations.
 Before any public candidate distribution:
 
 - [ ] Build the exact intended commit and pass the build gate.
-- [ ] Verify the runtime JAR and record its SHA-256. Do not ship a sources JAR
+- [ ] Verify the runtime JAR and source archive and record both SHA-256 values. Do not ship a sources JAR
       as an installer or ZIP containing both files.
 - [ ] Complete the manual matrix and document known limitations. Do not call
       a preview stable or claim hardware/loader/mod combinations not tested.

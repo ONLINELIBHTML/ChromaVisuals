@@ -15,6 +15,7 @@
     "ParticleLimitMixin",
     "BackgroundFpsMixin",
     "OverlayTextureAccessor",
+    "ToastManagerAccessor",
     "HandRenderMixin",
     "SwingSpeedMixin",
     "SkyRenderMixin",
