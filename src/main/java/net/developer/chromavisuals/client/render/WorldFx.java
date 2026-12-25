@@ -146,14 +146,9 @@ public final class WorldFx {
             return;
         }
         try {
-            ensureResources(main);
-            copyFrame(main);
             Camera camera = mc.gameRenderer.getMainCamera();
             float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             Quaternionf rot = new Quaternionf(camera.rotation());
-            Matrix4f invProj = new Matrix4f(projection).invert();
-            Matrix4f invViewRot = new Matrix4f().rotation(rot);
-
             // солнце на экране
             float raysStrength = 0f;
             float su = -10f;
@@ -175,9 +170,13 @@ public final class WorldFx {
             }
             boolean raysOn = rays && raysStrength > 0.001f;
             if (!ao && !raysOn && !hz) {
-                return; // солнце не видно, а больше ничего не включено - копия была зря, но кадр цел
+                return; // No visible effect: don't copy the full frame or allocate GPU targets.
             }
 
+            ensureResources(main);
+            copyFrame(main);
+            Matrix4f invProj = new Matrix4f(projection).invert();
+            Matrix4f invViewRot = new Matrix4f().rotation(rot);
             int hazeRgb = hz ? haze.hazeColor(camera, partial) : 0;
             int w = main.width;
             int h = main.height;

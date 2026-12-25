@@ -11,6 +11,8 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -65,13 +67,17 @@ public final class WorldDraw {
         }
 
         void finish() {
-            active = null;
-            end(RenderTypes.debugQuads(), this.quads);
-            if (this.glow != null) end(glowType(), this.glow);
-            end(RenderTypes.linesTranslucent(), this.lines);
-            this.lines = null;
-            this.quads = null;
-            this.glow = null;
+            try {
+                end(RenderTypes.debugQuads(), this.quads);
+                if (this.glow != null) end(glowType(), this.glow);
+                end(RenderTypes.linesTranslucent(), this.lines);
+            } finally {
+                // Never carry a cached consumer or render context over into the next pass.
+                active = lines = quads = glow = null;
+                buffers = null;
+                pose = null;
+                cam = null;
+            }
         }
 
         private void end(RenderType type, VertexConsumer used) {
@@ -105,8 +111,9 @@ public final class WorldDraw {
         return glowType;
     }
 
-    private static final List<Layer> LAYERS = new ArrayList<>();
-    private static final List<Layer> SKY_LAYERS = new ArrayList<>();
+    private static final Logger LOG = LoggerFactory.getLogger("ChromaVisuals/WorldDraw");
+    private static final List<LayerGuard<Frame>> LAYERS = new ArrayList<>();
+    private static final List<LayerGuard<Frame>> SKY_LAYERS = new ArrayList<>();
     private static final Frame FRAME = new Frame();
     private static boolean registered;
     private static boolean skyRegistered;
@@ -128,17 +135,10 @@ public final class WorldDraw {
                 FRAME.buffers = mc.renderBuffers().bufferSource();
                 FRAME.cam = context.levelState().cameraRenderState.pos;
                 FRAME.partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-                for (Layer sky : SKY_LAYERS) {
-                    try {
-                        sky.render(FRAME);
-                    } catch (RuntimeException e) {
-                        // пропускаем слой
-                    }
-                }
-                FRAME.finish();
+                renderLayers(SKY_LAYERS);
             });
         }
-        SKY_LAYERS.add(layer);
+        SKY_LAYERS.add(guard(layer, "sky", SKY_LAYERS.size()));
     }
 
     private WorldDraw() {
@@ -149,7 +149,7 @@ public final class WorldDraw {
             registered = true;
             LevelRenderEvents.END_MAIN.register(WorldDraw::onRender);
         }
-        LAYERS.add(layer);
+        LAYERS.add(guard(layer, "world", LAYERS.size()));
     }
 
     private static void onRender(LevelRenderContext context) {
@@ -169,12 +169,19 @@ public final class WorldDraw {
         FRAME.cam = context.levelState().cameraRenderState.pos;
         FRAME.partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 
-        for (Layer layer : LAYERS) {
-            try {
-                layer.render(FRAME);
-            } catch (RuntimeException e) {
-                // Ошибка одного слоя не должна ломать кадр
-            }
+        renderLayers(LAYERS);
+    }
+
+    private static LayerGuard<Frame> guard(Layer layer, String pass, int index) {
+        String name = pass + "[" + index + "] " + layer.getClass().getName();
+        return new LayerGuard<>(layer::render, (ex, delay) ->
+                LOG.warn("Render layer " + name + " failed; retry in " + delay + "s", ex));
+    }
+
+    private static void renderLayers(List<LayerGuard<Frame>> layers) {
+        long now = System.nanoTime();
+        for (int i = 0; i < layers.size(); i++) {
+            layers.get(i).render(FRAME, now);
         }
         FRAME.finish();
     }
