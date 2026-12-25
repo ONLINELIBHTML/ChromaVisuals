@@ -133,6 +133,7 @@ public final class ChromaUiFunctional implements FabricClientGameTest {
         clickScrolled(e -> card(e,"Fullbright"), e -> new XY(e.x+10,e.y+e.h/2));
         require(!ctx.computeOnClient(client -> module("Fullbright").isEnabled()), "card did not disable Fullbright");
         pass("SEARCH_ALL_ON_PINNED");
+        clickFixed(e -> named(e,"SearchAction"));
         typeIn("search","Fullbright Strength");
         filter(3);
         require(!hasCard("Fullbright"), "Settings-only still renders module cards");
@@ -289,9 +290,7 @@ public final class ChromaUiFunctional implements FabricClientGameTest {
     }
     private void typeIn(String field,String text) {
         clickFixed(e -> e==read(menu(),field));
-        ctx.getInput().holdControl();
-        ctx.getInput().pressKey(GLFW.GLFW_KEY_A);
-        ctx.getInput().releaseControl();
+        require(ctx.computeOnClient(client -> ((TextField)read(menu(),field)).value().isEmpty()), "expected empty input field "+field);
         ctx.getInput().typeChars(text);
         ctx.waitTicks(3);
         require(ctx.computeOnClient(client -> ((TextField)read(menu(),field)).value().equals(text)), "field input mismatch "+field);

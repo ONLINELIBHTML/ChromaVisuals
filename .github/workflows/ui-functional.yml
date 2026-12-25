@@ -49,7 +49,7 @@ jobs:
           for stage in J_OPEN STUDIO_COMPARE_DISCARD STUDIO_APPLY_UNDO STUDIO_STILL SEARCH_ALL_ON_PINNED SEARCH_SETTING_BACK_CLEAR LANG_RU NARROW_NAV_STUDIO LANG_EN PROFILE_SAVE_PREVIEW PROFILE_APPLY_KEEP_KEYS_UNDO PROFILE_APPLY_IMPORT_KEYS_UNDO PROFILE_STALE_FILE PROFILE_INVALID PROFILE_DELETE_CONFIRM J_CLOSE DISCONNECT; do
             grep -F "CV_UI_${stage}_PASS" ui-functional-logs/console.log >/dev/null
           done
-          if grep -E '\\b(WARN|ERROR)\\].*\\(ChromaVisuals(/[^)]*)?\\)|\\[ChromaVisuals\\].*(failed|failure|exception|retry)' ui-functional-logs/console.log; then
+          if grep -E '\b(WARN|ERROR)\].*\(ChromaVisuals(/[^)]*)?\)|\[ChromaVisuals\].*(failed|failure|exception|retry)' ui-functional-logs/console.log; then
             echo 'Unexpected Chroma diagnostic' >&2
             exit 1
           fi
