@@ -10,6 +10,7 @@ import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.developer.chromavisuals.client.render.ModParticles;
 import net.developer.chromavisuals.client.render.WorldDraw;
+import net.developer.chromavisuals.module.visuals.NeonStudioModule;
 import net.minecraft.client.Camera;
 import net.developer.chromavisuals.client.render.GlowFx;
 import net.minecraft.client.Minecraft;
@@ -32,8 +33,8 @@ import java.util.Random;
 public class AmbientMistModule extends Module {
 
     private final ModeSetting type = register(new ModeSetting(
-            "Mist Type", "Squares, diamonds and soft glows are smooth glowing shapes. The rest are particles",
-            new String[]{"Squares", "Diamonds", "Soft Glow", "Mist", "Cloud", "Ash", "Spores", "Starlight"}, 7));
+            "Mist Type", "Glowing shapes, traditional particles, or softly curling Wisps",
+            new String[]{"Squares", "Diamonds", "Soft Glow", "Mist", "Cloud", "Ash", "Spores", "Starlight", "Wisps"}, 7));
     private final ModeSetting colors = register(new ModeSetting(
             "Colors", "Color of the glowing shapes", new String[]{"Accent Color", "Custom", "Rainbow", "Gradient", "Studio"}, 0));
     private final NumberSetting radius = register(new NumberSetting(
@@ -68,20 +69,48 @@ public class AmbientMistModule extends Module {
     private final List<Halo> halos = new ArrayList<>();
     private final Random random = new Random();
     private long lastNanos;
+    private double visualSeconds;
+    private ClientLevel world;
+    private Player owner;
+    private int mode = -1;
+    private double lastX, lastY, lastZ;
 
     public AmbientMistModule() {
         super("Ambient Mist", "Glowing halos floating around you",
                 Category.EFFECTS, false);
         WorldDraw.add(this::render);
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, mc) -> reset());
     }
 
     @Override
     protected void onDisable() {
-        this.halos.clear();
+        reset();
+    }
+
+    private void reset() {
+        halos.clear();
+        lastNanos = 0;
+        visualSeconds = 0;
+        world = null;
+        owner = null;
+        mode = -1;
+    }
+
+    private void sync(ClientLevel level, Player player) {
+        double x = player.getX(), y = player.getY(), z = player.getZ();
+        double dx = x-lastX, dy = y-lastY, dz = z-lastZ;
+        if (world != level || owner != player || mode != type.index() || dx*dx+dy*dy+dz*dz > 64) {
+            reset();
+            world = level;
+            owner = player;
+            mode = type.index();
+        }
+        lastX = x; lastY = y; lastZ = z;
     }
 
     private boolean shapes() {
-        return this.type.index() <= 2 || this.type.index() == 7;
+        return this.type.index() <= 2 || this.type.index() >= 7;
     }
 
     private void respawn(Halo h, Player player, boolean anywhere) {
@@ -105,8 +134,8 @@ public class AmbientMistModule extends Module {
     private int colorOf(Halo h, long now) {
         return switch (this.colors.index()) {
             case 1 -> this.color.argb();
-            case 2 -> 0xFF000000 | Mth.hsvToRgb((h.hue + (now % 8000L) / 8000f) % 1f, 0.6f, 1f);
-            case 4 -> net.developer.chromavisuals.module.visuals.NeonStudioModule.spectrum(h.hue);
+            case 2 -> 0xFF000000 | Mth.hsvToRgb((h.hue + Math.floorMod(now, 8000) / 8000f) % 1f, 0.6f, 1f);
+            case 4 -> NeonStudioModule.spectrum(h.hue);
             case 3 -> UiTheme.lerpColor(this.color.argb(), this.color2.argb(), h.hue);
             default -> UiTheme.accent();
         };
@@ -116,13 +145,19 @@ public class AmbientMistModule extends Module {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         Player player = mc.player;
+        if (!this.isEnabled()) return;
+        if (level == null || player == null) { reset(); return; }
+        sync(level, player);
         long nowNanos = System.nanoTime();
-        float dt = this.lastNanos == 0 ? 0.016f : Math.min(0.1f, (nowNanos - this.lastNanos) / 1e9f);
+        float dt = this.lastNanos == 0 ? 0.016f : Math.max(0f, Math.min(0.1f, (nowNanos - this.lastNanos) / 1e9f));
         this.lastNanos = nowNanos;
-        if (mc.options.hideGui || !this.isEnabled() || !this.shapes() || level == null || player == null) {
-            return;
-        }
-        int want = Math.round(this.density.get()) * (4 + 2 * net.developer.chromavisuals.module.visuals.NeonStudioModule.detailLevel());
+        if (mc.options.hideGui || !this.shapes()) return;
+        if (mc.isPaused()) dt = 0f;
+        visualSeconds += dt;
+
+        int tier = NeonStudioModule.detailLevel();
+        int shape = this.type.index();
+        int want = Math.round(this.density.get()) * (shape == 8 ? 2 + tier : 4 + 2 * tier);
         while (this.halos.size() < want) {
             Halo h = new Halo();
             this.respawn(h, player, true);
@@ -143,10 +178,9 @@ public class AmbientMistModule extends Module {
         float ry = -left.y();
         float rz = -left.z();
         PoseStack.Pose pose = f.pose;
-        long now = System.currentTimeMillis();
+        long now = (long)(visualSeconds * 1000.0);
         double reach = this.radius.get() + 2;
         float base = this.size.get();
-        int shape = this.type.index();
 
         for (Halo h : this.halos) {
             h.age += dt;
@@ -155,27 +189,28 @@ public class AmbientMistModule extends Module {
             h.z += h.vz * dt;
             double dx = h.x - player.getX();
             double dz = h.z - player.getZ();
-            if (h.age > h.life || dx * dx + dz * dz > reach * reach) {
+            double dy = h.y - player.getY();
+            if (h.age > h.life || dx * dx + dz * dz > reach * reach || dy < -2 || dy > this.spread.get()+2) {
                 this.respawn(h, player, false);
             }
         }
         // два прохода: сначала обычная заливка, потом свечение (буферы разных типов нельзя чередовать)
         for (int pass = 0; pass < 2; pass++) {
+            if (shape == 7 && pass == 0) continue;
             VertexConsumer out = pass == 0 ? f.quads() : f.glow();
             VertexConsumer solid = pass == 0 ? out : null;
             VertexConsumer vc = pass == 1 ? out : null;
             for (Halo h : this.halos) {
-                this.drawHalo(h, solid, vc, pose, f, now, base, shape, rx, ry, rz, ux, uy, uz);
+                this.drawHalo(h, solid, vc, pose, f, now, base, shape, tier, rx, ry, rz, ux, uy, uz);
             }
         }
     }
 
     private void drawHalo(Halo h, VertexConsumer solid, VertexConsumer vc, PoseStack.Pose pose, WorldDraw.Frame f, long now,
-                          float base, int shape, float rx, float ry, float rz, float ux, float uy, float uz) {
+                          float base, int shape, int tier, float rx, float ry, float rz, float ux, float uy, float uz) {
         // плавное появление и исчезновение + мерцание
-        float lifeT = h.age / h.life;
-        float fade = Math.min(1f, Math.min(lifeT * 4f, (1f - lifeT) * 4f));
-        float twinkle = 0.75f + 0.25f * Mth.sin(h.phase + now / 400f);
+        float fade = AmbientNatureMesh.lifetime(h.age, h.life);
+        float twinkle = 0.75f + 0.25f * Mth.sin(h.phase + AmbientNatureMesh.clockPhase(now, 2500));
         float alpha = fade * twinkle;
         // у самой камеры фигуры гаснут, чтобы не закрывать обзор
         double camDist = Math.sqrt((h.x - f.cam.x) * (h.x - f.cam.x) + (h.y - f.cam.y) * (h.y - f.cam.y)
@@ -190,9 +225,26 @@ public class AmbientMistModule extends Module {
         float cz = (float) (h.z - f.cam.z);
         float s = base * h.scale;
         float angle = shape == 1 ? Mth.PI / 4f : h.phase + h.age * h.spin;
+        if (shape == 8) {
+            // Small world-space eddies, a comet-like soft tail, and a pale luminous head.
+            float flow = h.phase + h.age*1.2f;
+            cx += Mth.cos(flow)*s*0.48f;
+            cy += Mth.sin(flow*0.8f)*s*0.35f;
+            cz += Mth.sin(flow)*s*0.48f;
+            if (solid != null) {
+                int head = UiTheme.lerpColor(0xFF000000 | rgb, 0xFFF4FDFF, 0.48f);
+                GlowFx.square(solid,pose,cx,cy,cz,s*0.17f,angle+Mth.PI/4f,head,alpha*0.8f,rx,ry,rz,ux,uy,uz);
+            }
+            if (vc != null) {
+                AmbientNatureMesh.wisp(vc,pose,cx,cy,cz,s,angle,flow,rgb,alpha*0.7f,
+                        2+tier,rx,ry,rz,ux,uy,uz);
+                AmbientNatureMesh.halo(vc,pose,cx,cy,cz,s*0.85f,rgb,alpha*0.37f,rx,ry,rz,ux,uy,uz);
+            }
+            return;
+        }
         if (shape == 7) {
             if (vc != null) GlowFx.flare(vc,pose,cx,cy,cz,s,angle,rgb,alpha,rx,ry,rz,ux,uy,uz,false,
-                    net.developer.chromavisuals.module.visuals.NeonStudioModule.detailLevel());
+                    tier);
             return;
         }
         if (shape == 2) {
@@ -235,11 +287,11 @@ public class AmbientMistModule extends Module {
         ClientLevel level = mc.level;
         Player player = mc.player;
 
-        if (level == null || player == null || this.shapes()) {
-            return;
-        }
+        if (level == null || player == null || this.shapes()) return;
+        sync(level, player);
 
-        int count = Math.max(1, Math.round(this.density.get()));
+        int tier = NeonStudioModule.detailLevel();
+        int count = Math.max(1, Math.min(4 << tier, Math.round(this.density.get())));
         double reach = this.radius.get();
         double top = this.spread.get();
 

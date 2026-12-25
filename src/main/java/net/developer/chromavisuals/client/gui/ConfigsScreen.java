@@ -1,15 +1,7 @@
 package net.developer.chromavisuals.client.gui;
 
 import net.developer.chromavisuals.client.ModFont;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.reflect.TypeToken;
 import net.developer.chromavisuals.ModConfig;
-import net.developer.chromavisuals.api.module.KeybindSetting;
-import net.developer.chromavisuals.api.module.Module;
-import net.developer.chromavisuals.api.module.ModuleManager;
-import net.developer.chromavisuals.api.module.Setting;
-import net.developer.chromavisuals.client.ChromaVisualsClient;
 import net.developer.chromavisuals.config.SafeJsonFile;
 import net.developer.chromavisuals.client.gui.components.TextField;
 import net.developer.chromavisuals.client.gui.components.UiElement;
@@ -22,26 +14,17 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.lang.reflect.Type;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.function.Consumer;
 
-/** Профили настроек: сохранить текущий набор, загрузить или удалить сохранённый. */
+/** Full local profiles (distinct from the small visual Studio scene codes). */
 public class ConfigsScreen extends MenuScreenBase {
-
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Type MAP_TYPE = new TypeToken<Map<String, Object>>() {
-    }.getType();
-
     private final Screen parent;
     private final Path configsDir;
     private final List<String> profiles = new ArrayList<>();
@@ -49,30 +32,36 @@ public class ConfigsScreen extends MenuScreenBase {
     private int selected = -1;
     private String nameText = "";
     private TextField nameField;
-    private Widgets.Button deleteButton;
+    private Widgets.Button deleteButton, saveButton, applyButton, undoButton, keysButton;
+    private boolean keepKeys = true;
+
+    private Map<String, Object> preview, previous;
+    private LocalProfiles.Summary summary;
+    private String previewName;
+    private boolean invalidProfile;
 
     private String status = "";
     private int statusColor = UiTheme.TEXT_DIM;
     private float statusTime;
-
-    private long deleteArmedAt;
+    private long deleteArmedAt, saveArmedAt;
+    private String deleteArmedName, saveArmedName;
 
     public ConfigsScreen(Screen parent) {
         super("Configs");
         this.parent = parent;
-        this.configsDir = FabricLoader.getInstance().getConfigDir().resolve("chromavisuals").resolve("configs");
+        this.configsDir = profilesDir();
         this.refreshProfiles();
     }
 
-    @Override
-    protected int preferredWidth() {
-        return 440;
+    private static String tr(String ru, String en) {
+        return ModConfig.descriptionsRussian ? ru : en;
     }
 
     @Override
-    protected int preferredHeight() {
-        return 400;
-    }
+    protected int preferredWidth() { return 440; }
+
+    @Override
+    protected int preferredHeight() { return 400; }
 
     @Override
     protected void build() {
@@ -83,46 +72,66 @@ public class ConfigsScreen extends MenuScreenBase {
 
         int x = this.winX + 16;
         int w = this.winW - 32;
-        int y = this.winY + HEADER_H + 14;
-
-        this.nameField = new TextField("Profile name").maxLength(40)
-                .onChange(text -> this.nameText = text)
+        int y = this.winY + HEADER_H + 8;
+        int saveW = Math.min(106, Math.max(76, w / 3));
+        this.nameField = new TextField(tr("Имя профиля", "Profile name")).maxLength(40)
+                .onChange(text -> { this.nameText = text; this.disarmSave(); })
                 .onEnter(this::onSave);
-        this.addField(this.nameField, x, y, w - 104, 26);
+        this.addField(this.nameField, x, y, w - saveW - 6, 26);
         this.nameField.setValue(this.nameText);
+        this.saveButton = this.addFixed(new Widgets.Button(tr("Сохранить", "Save"), Widgets.Button.PRIMARY, this::onSave),
+                x + w - saveW, y, saveW, 26);
 
-        this.addFixed(new Widgets.Button("Save", Widgets.Button.PRIMARY, this::onSave), x + w - 96, y, 96, 26);
+        int listTop = y + 26 + 6;
+        int buttonsY = this.winY + this.winH - 46;
+        this.scroll.setBounds(x, listTop, w - 8, Math.max(18, buttonsY - 6 - listTop));
 
-        int listTop = y + 26 + 12;
-        int buttonsY = this.winY + this.winH - 24 - 28 - 14;
-        int listH = buttonsY - 10 - listTop;
-
-        this.scroll.setBounds(x, listTop, w - 8, Math.max(40, listH));
-
-        int gap = 8;
-        int bw = (w - gap * 2) / 3;
-        this.addFixed(new Widgets.Button("Load", Widgets.Button.PRIMARY, this::onLoad), x, buttonsY, bw, 28);
-        this.deleteButton = this.addFixed(new Widgets.Button("Delete", Widgets.Button.DANGER, this::onDelete),
-                x + bw + gap, buttonsY, bw, 28);
-        this.addFixed(new Widgets.Button("Refresh", Widgets.Button.NEUTRAL, () -> {
-            this.refreshProfiles();
-            this.fillList();
-        }), x + (bw + gap) * 2, buttonsY, bw, 28);
-
+        int gap = 4, bw = (w - gap * 2) / 3;
+        this.applyButton = this.addFixed(new Widgets.Button(tr("Применить", "Apply"), Widgets.Button.PRIMARY, this::onLoad),
+                x, buttonsY, bw, 24);
+        this.undoButton = this.addFixed(new Widgets.Button(tr("Отмена", "Undo"), Widgets.Button.NEUTRAL, this::onUndo),
+                x + bw + gap, buttonsY, bw, 24);
+        this.deleteButton = this.addFixed(new Widgets.Button(tr("Удалить", "Delete"), Widgets.Button.DANGER, this::onDelete),
+                x + (bw + gap) * 2, buttonsY, bw, 24);
+        this.applyButton.tooltip(tr("Применить выбранный профиль после предпросмотра", "Apply selected profile after preview"));
+        this.undoButton.tooltip(tr("Вернуть состояние до последней загрузки в этом окне", "Restore the settings before the last load in this screen"));
+        this.refreshPreview();
         this.fillList();
+    }
+
+    private String keyLabel() {
+        return this.keepKeys ? tr("Клавиши: свои", "Keys: keep mine") : tr("Клавиши: из файла", "Keys: from profile");
     }
 
     private void fillList() {
         this.scroll.clear();
-        int rowW = this.scroll.w - 8;
+        int rowW = this.scroll.w - 3;
+        int half = (rowW - 6) * 2 / 3;
 
+        this.keysButton = new Widgets.Button(this.keyLabel(), Widgets.Button.NEUTRAL, () -> {
+            this.keepKeys = !this.keepKeys;
+            this.keysButton.setLabel(this.keyLabel());
+        });
+        this.keysButton.size(half, 23);
+        this.keysButton.tooltip(tr("По умолчанию текущие назначения клавиш сохраняются", "Current keybinds are preserved by default"));
+        this.scroll.add(this.keysButton, 0, 0);
+        this.scroll.add(new Widgets.Button(tr("Обновить", "Refresh"), Widgets.Button.NEUTRAL, () -> {
+            this.disarmDelete();
+            this.refreshProfiles();
+            this.refreshPreview();
+            this.fillList();
+        }).size(rowW - half - 6, 23), half + 6, 0);
+
+        var card = new PreviewCard(rowW);
+        this.scroll.add(card, 0, 28);
+        int y = 28 + card.h + 6;
         if (this.profiles.isEmpty()) {
             this.scroll.add(new Widgets.TextBlock(this.font,
-                    "No saved configs yet. Enter a name and press Save.", rowW, UiTheme.TEXT_FAINT), 0, 0);
+                    tr("Нет профилей. Введите имя и сохраните текущие настройки.",
+                            "No local profiles. Enter a name and save the current settings."),
+                    rowW, UiTheme.TEXT_FAINT), 0, y);
             return;
         }
-
-        int y = 0;
         for (int i = 0; i < this.profiles.size(); i++) {
             ProfileRow row = new ProfileRow(i, this.profiles.get(i), rowW);
             this.scroll.add(row, 0, y);
@@ -130,32 +139,53 @@ public class ConfigsScreen extends MenuScreenBase {
         }
     }
 
-    private void refreshProfiles() {
-        String previous = this.selected >= 0 && this.selected < this.profiles.size() ? this.profiles.get(this.selected) : null;
-        this.profiles.clear();
+    private String selectedName() {
+        return this.selected >= 0 && this.selected < this.profiles.size() ? this.profiles.get(this.selected) : null;
+    }
 
-        if (Files.isDirectory(this.configsDir)) {
-            try (var stream = Files.list(this.configsDir)) {
-                stream.filter(p -> p.getFileName().toString().endsWith(".json"))
-                        .map(p -> p.getFileName().toString())
-                        .forEach(this.profiles::add);
-            } catch (IOException ignored) {
-                // Папка недоступна - показываем пустой список.
+    private static String displayName(String name) {
+        return name == null ? "" : name.endsWith(".json") ? name.substring(0, name.length() - 5) : name;
+    }
+
+    private void refreshProfiles() {
+        String old = this.selectedName();
+        this.profiles.clear();
+        for (String name : profileNames()) this.profiles.add(name + ".json");
+        this.selected = old == null ? -1 : this.profiles.indexOf(old);
+        if (this.selected < 0 && !this.profiles.isEmpty()) this.selected = 0;
+    }
+
+    private void refreshPreview() {
+        this.preview = null;
+        this.summary = null;
+        this.invalidProfile = false;
+        this.previewName = this.selectedName();
+        if (this.previewName != null) {
+            try {
+                this.preview = LocalProfiles.read(this.configsDir.resolve(this.previewName));
+                this.summary = LocalProfiles.describe(this.preview);
+            } catch (IOException | RuntimeException e) {
+                this.preview = null;
+                this.invalidProfile = true;
             }
         }
+        if (this.applyButton != null) this.applyButton.enabled = this.preview != null;
+        if (this.undoButton != null) this.undoButton.enabled = this.previous != null;
+        if (this.deleteButton != null) this.deleteButton.enabled = this.previewName != null;
+    }
 
-        this.profiles.sort(String.CASE_INSENSITIVE_ORDER);
-        this.selected = previous != null ? this.profiles.indexOf(previous) : -1;
-
-        if (this.selected < 0 && !this.profiles.isEmpty()) {
-            this.selected = 0;
-        }
+    private String summaryLine() {
+        if (this.invalidProfile) return tr("Неверный или недоступный файл", "Invalid or unreadable file");
+        if (this.summary == null) return tr("Выберите профиль для просмотра", "Select a profile to preview");
+        return tr("Вкл. ", "On ") + this.summary.enabled() + tr(" · Выкл. ", " · Off ") + this.summary.disabled()
+                + tr(" · Настр. ", " · Values ") + this.summary.settings()
+                + tr(" · Кл. ", " · Keys ") + (this.keepKeys ? 0 : this.summary.keys());
     }
 
     private void setStatus(String text, int color) {
         this.status = text;
         this.statusColor = color;
-        this.statusTime = 4f;
+        this.statusTime = 5f;
     }
 
     private void goBack() {
@@ -163,255 +193,215 @@ public class ConfigsScreen extends MenuScreenBase {
     }
 
     @Override
-    protected void onEscape() {
-        this.goBack();
-    }
+    protected void onEscape() { this.goBack(); }
 
     private static String sanitize(String raw) {
         String s = raw.trim();
-
-        if (s.toLowerCase().endsWith(".json")) {
-            s = s.substring(0, s.length() - 5);
-        }
-
+        if (s.toLowerCase(Locale.ROOT).endsWith(".json")) s = s.substring(0, s.length() - 5);
         s = s.replaceAll("[^\\p{L}\\p{N} _.-]", "_");
-
-        while (s.startsWith(".")) {
-            s = s.substring(1);
-        }
-
-        if (s.length() > 40) {
-            s = s.substring(0, 40);
-        }
-
+        while (s.startsWith(".")) s = s.substring(1);
+        if (s.length() > 40) s = s.substring(0, 40);
         return s.trim();
     }
 
     private void onSave() {
         String name = sanitize(this.nameText);
-
         if (name.isEmpty()) {
-            this.setStatus("Enter a profile name", UiTheme.WARNING);
+            this.setStatus(tr("Введите имя профиля", "Enter a profile name"), UiTheme.WARNING);
             return;
         }
-
-        Map<String, Object> data = new LinkedHashMap<>();
-
-        Map<String, Object> modConfig = new LinkedHashMap<>();
-        modConfig.put("hudEnabled", ModConfig.hudEnabled);
-        modConfig.put("hudOpacity", ModConfig.hudOpacity);
-        modConfig.put("hudSyncAccent", ModConfig.hudSyncAccent);
-        modConfig.put("menuAccentR", ModConfig.menuAccentR);
-        modConfig.put("menuAccentG", ModConfig.menuAccentG);
-        modConfig.put("menuAccentB", ModConfig.menuAccentB);
-        modConfig.put("menuAnimationSpeed", ModConfig.menuAnimationSpeed);
-        modConfig.put("menuBackgroundDim", ModConfig.menuBackgroundDim);
-        modConfig.put("menuUiScale", ModConfig.menuUiScale);
-        modConfig.put("autoDeathWaypoint", ModConfig.autoDeathWaypoint);
-        data.put("modConfig", modConfig);
-
-        Map<String, Object> modules = new LinkedHashMap<>();
-        for (Module module : ModuleManager.all()) {
-            Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("enabled", module.isEnabled());
-
-            for (Setting setting : module.settings()) {
-                entry.put(setting.name(), setting.serialize());
-            }
-
-            entry.put("__key", module.keybind().serialize());
-            modules.put(module.name(), entry);
+        String fileName = name + ".json";
+        Path file = this.configsDir.resolve(fileName);
+        long now = System.nanoTime();
+        if (Files.exists(file) && (!fileName.equals(this.saveArmedName) || now - this.saveArmedAt > 5_000_000_000L)) {
+            this.saveArmedName = fileName;
+            this.saveArmedAt = now;
+            this.saveButton.setLabel(tr("Заменить?", "Overwrite?"));
+            this.setStatus(tr("Профиль уже есть. Повторите сохранение для замены.", "Profile exists. Press Save again to replace it."), UiTheme.WARNING);
+            return;
         }
-        data.put("modules", modules);
-
-        Path file = this.configsDir.resolve(name + ".json");
-
-        // Запись атомарная: профиль не может остаться наполовину записанным
-        if (!SafeJsonFile.write(file, GSON.toJson(data))) {
-            this.setStatus("Could not save the profile", UiTheme.DANGER);
+        this.disarmSave();
+        try {
+            if (!SafeJsonFile.write(file, LocalProfiles.json(LocalProfiles.capture()))) {
+                this.setStatus(tr("Не удалось сохранить профиль", "Could not save the profile"), UiTheme.DANGER);
+                return;
+            }
+        } catch (RuntimeException e) {
+            this.setStatus(tr("Не удалось сохранить профиль", "Could not save the profile"), UiTheme.DANGER);
             return;
         }
 
         this.nameText = name;
         this.nameField.setValue(name);
         this.refreshProfiles();
-        this.selected = this.profiles.indexOf(name + ".json");
+        this.selected = this.profiles.indexOf(fileName);
+        this.disarmDelete();
+        this.refreshPreview();
         this.fillList();
-        this.setStatus("Saved: " + name, UiTheme.SUCCESS);
+        this.setStatus(tr("Сохранён: ", "Saved: ") + name, UiTheme.SUCCESS);
     }
 
     private void onLoad() {
-        if (this.selected < 0 || this.selected >= this.profiles.size()) {
-            this.setStatus("Select a profile in the list", UiTheme.WARNING);
+        String name = this.selectedName();
+        if (name == null || this.preview == null) {
+            this.setStatus(tr("Сначала выберите профиль", "Select a profile first"), UiTheme.WARNING);
             return;
         }
+        Map<String, Object> fresh;
+        try {
+            fresh = LocalProfiles.read(this.configsDir.resolve(name));
+        } catch (IOException | RuntimeException e) {
+            this.refreshPreview();
+            this.setStatus(tr("Файл недоступен. Настройки не изменены.", "File unreadable. Settings unchanged."), UiTheme.DANGER);
+            return;
+        }
+        if (!name.equals(this.previewName) || !fresh.equals(this.preview)
+                || !LocalProfiles.describe(fresh).equals(this.summary)) {
+            this.refreshPreview();
+            this.setStatus(tr("Данные изменились, проверьте новый предпросмотр.", "Data changed. Review the updated preview."), UiTheme.WARNING);
+            return;
+        }
+        var result = LocalProfiles.applySafely(fresh, this.keepKeys);
+        if (result.error() != null) {
+            this.refreshPreview();
+            this.setStatus(profileError(result.error()), UiTheme.DANGER);
+            return;
+        }
+        this.previous = result.before();
+        this.refreshPreview();
+        this.setStatus(tr("Применён: ", "Applied: ") + displayName(name)
+                + (this.keepKeys ? tr(" · клавиши сохранены", " · keys kept") : ""), UiTheme.SUCCESS);
+    }
 
-        String fileName = this.profiles.get(this.selected);
-        String error = loadProfile(this.configsDir.resolve(fileName));
-        if (error == null) {
-            this.setStatus("Loaded: " + fileName.replace(".json", ""), UiTheme.SUCCESS);
+    private static String profileError(String error) {
+        return switch (error) {
+            case "Profile failed; previous settings restored" ->
+                    tr("Ошибка загрузки; прежние настройки восстановлены.", error);
+            case "Profile failed; could not restore all settings" ->
+                    tr("Ошибка загрузки; восстановлены не все настройки.", error);
+            default -> tr("Неверный профиль", error);
+        };
+    }
+
+    private void onUndo() {
+        if (this.previous == null) return;
+        var result = LocalProfiles.applySafely(this.previous, false);
+        if (result.error() == null) {
+            this.previous = null;
+            this.refreshPreview();
+            this.setStatus(tr("Прежние настройки восстановлены", "Previous settings restored"), UiTheme.SUCCESS);
         } else {
-            this.setStatus(error, UiTheme.DANGER);
+            this.refreshPreview();
+            this.setStatus(profileError(result.error()), UiTheme.DANGER);
         }
     }
 
-    /** Папка с сохранёнными профилями. */
+    /** Public API kept for the Profile Hotkeys module. */
     public static Path profilesDir() {
         return FabricLoader.getInstance().getConfigDir().resolve("chromavisuals").resolve("configs");
     }
 
-    /** Имена сохранённых профилей (без .json), по алфавиту. */
     public static List<String> profileNames() {
         List<String> names = new ArrayList<>();
         Path dir = profilesDir();
         if (Files.isDirectory(dir)) {
             try (var stream = Files.list(dir)) {
-                stream.map(p -> p.getFileName().toString())
+                stream.filter(Files::isRegularFile).map(p -> p.getFileName().toString())
                         .filter(n -> n.endsWith(".json"))
-                        .map(n -> n.substring(0, n.length() - 5))
+                        .map(n -> displayName(n))
                         .forEach(names::add);
             } catch (IOException ignored) {
-                // папка недоступна
+                // The local folder may be unavailable.
             }
         }
         names.sort(String.CASE_INSENSITIVE_ORDER);
         return names;
     }
 
-    /** Загружает профиль. Возвращает null при успехе или текст ошибки. */
-    @SuppressWarnings("unchecked")
+    /** Hotkeys retain existing behaviour: the saved keybinds are included. */
     public static String loadProfile(Path file) {
-        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            Map<String, Object> data = GSON.fromJson(reader, MAP_TYPE);
-
-            if (data == null) {
-                return "The profile file is empty";
-            }
-
-            Object mc = data.get("modConfig");
-            if (mc instanceof Map<?, ?> raw) {
-                Map<String, Object> m = (Map<String, Object>) raw;
-                setIf(m, "hudEnabled", v -> ModConfig.hudEnabled = (Boolean) v);
-                setIf(m, "hudOpacity", v -> ModConfig.hudOpacity = ((Number) v).floatValue());
-                setIf(m, "hudSyncAccent", v -> ModConfig.hudSyncAccent = (Boolean) v);
-                setIf(m, "menuAccentR", v -> ModConfig.menuAccentR = clampInt(((Number) v).intValue(), 0, 255));
-                setIf(m, "menuAccentG", v -> ModConfig.menuAccentG = clampInt(((Number) v).intValue(), 0, 255));
-                setIf(m, "menuAccentB", v -> ModConfig.menuAccentB = clampInt(((Number) v).intValue(), 0, 255));
-                setIf(m, "menuAnimationSpeed", v -> ModConfig.menuAnimationSpeed = ((Number) v).floatValue());
-                setIf(m, "menuBackgroundDim", v -> ModConfig.menuBackgroundDim = clampInt(((Number) v).intValue(), 0, 255));
-                setIf(m, "menuUiScale", v -> ModConfig.menuUiScale = ((Number) v).floatValue());
-                setIf(m, "autoDeathWaypoint", v -> ModConfig.autoDeathWaypoint = (Boolean) v);
-            }
-
-            Object mods = data.get("modules");
-            if (mods instanceof Map<?, ?> rawMods) {
-                Map<String, Object> modules = (Map<String, Object>) rawMods;
-
-                for (Module module : ModuleManager.all()) {
-                    Object entry = modules.get(module.name());
-
-                    if (!(entry instanceof Map<?, ?> rawEntry)) {
-                        continue;
-                    }
-
-                    Map<String, Object> e = (Map<String, Object>) rawEntry;
-                    Object enabled = e.get("enabled");
-
-                    if (enabled instanceof Boolean b) {
-                        module.setEnabled(b);
-                    }
-
-                    for (Setting setting : module.settings()) {
-                        Object value = e.get(setting.name());
-                        if (value instanceof String s) {
-                            setting.deserialize(s);
-                        }
-                    }
-
-                    Object key = e.get("__key");
-                    if (key instanceof String s) {
-                        KeybindSetting keybind = module.keybind();
-                        keybind.deserialize(s);
-                    }
-                }
-            }
-
-            ChromaVisualsClient.saveAll();
-            return null;
+        try {
+            return LocalProfiles.applySafely(LocalProfiles.read(file), false).error();
         } catch (IOException | RuntimeException e) {
             return "Could not load the profile";
         }
     }
 
-    private static int clampInt(int v, int min, int max) {
-        return Math.max(min, Math.min(max, v));
-    }
-
-    private static void setIf(Map<String, Object> map, String key, Consumer<Object> consumer) {
-        Object value = map.get(key);
-        if (value != null) {
-            consumer.accept(value);
-        }
-    }
-
     private void onDelete() {
-        if (this.selected < 0 || this.selected >= this.profiles.size()) {
-            this.setStatus("Select a profile in the list", UiTheme.WARNING);
-            return;
-        }
-
+        String name = this.selectedName();
+        if (name == null) return;
         long now = System.nanoTime();
-
-        // Двухшаговое удаление: первый клик "взводит" кнопку, второй в течение 3 секунд удаляет
-        if (this.deleteArmedAt == 0L || now - this.deleteArmedAt > 3_000_000_000L) {
+        if (!name.equals(this.deleteArmedName) || now - this.deleteArmedAt > 3_000_000_000L) {
+            this.deleteArmedName = name;
             this.deleteArmedAt = now;
-            this.deleteButton.setLabel("Really delete?");
+            this.deleteButton.setLabel(tr("Точно?", "Really?"));
+            this.setStatus(tr("Нажмите удалить ещё раз.", "Press Delete again."), UiTheme.WARNING);
             return;
         }
-
-        String fileName = this.profiles.get(this.selected);
-
         try {
-            Files.deleteIfExists(this.configsDir.resolve(fileName));
-            this.setStatus("Deleted: " + fileName.replace(".json", ""), UiTheme.TEXT_DIM);
+            Files.deleteIfExists(this.configsDir.resolve(name));
+            this.setStatus(tr("Удалён: ", "Deleted: ") + displayName(name), UiTheme.TEXT_DIM);
         } catch (IOException e) {
-            this.setStatus("Could not delete the file", UiTheme.DANGER);
+            this.setStatus(tr("Не удалось удалить файл", "Could not delete the file"), UiTheme.DANGER);
         }
-
         this.disarmDelete();
+        this.disarmSave();
         this.refreshProfiles();
+        this.refreshPreview();
         this.fillList();
     }
 
     private void disarmDelete() {
         this.deleteArmedAt = 0L;
+        this.deleteArmedName = null;
+        if (this.deleteButton != null) this.deleteButton.setLabel(tr("Удалить", "Delete"));
+    }
 
-        if (this.deleteButton != null) {
-            this.deleteButton.setLabel("Delete");
-        }
+    private void disarmSave() {
+        this.saveArmedAt = 0L;
+        this.saveArmedName = null;
+        if (this.saveButton != null) this.saveButton.setLabel(tr("Сохранить", "Save"));
     }
 
     @Override
     protected void frameUpdate() {
-        if (this.deleteArmedAt != 0L && System.nanoTime() - this.deleteArmedAt > 3_000_000_000L) {
-            this.disarmDelete();
-        }
+        long now = System.nanoTime();
+        if (this.deleteArmedName != null && now - this.deleteArmedAt > 3_000_000_000L) this.disarmDelete();
+        if (this.saveArmedName != null && now - this.saveArmedAt > 5_000_000_000L) this.disarmSave();
     }
 
     @Override
     protected void drawChrome(GuiGraphicsExtractor g, int mouseX, int mouseY, float dt) {
         Font font = this.font;
-        UiTheme.textBold(g, font, "Configurations", this.winX + 44, this.winY + 16, UiTheme.TEXT);
+        UiTheme.textFit(g, font, tr("Локальные профили", "Local profiles"),
+                this.winX + 44, this.winY + 16, this.winW - 88, UiTheme.TEXT);
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H, this.winX + this.winW - 1, this.winY + HEADER_H + 1, 0x1AFFFFFF);
-
-        int fy = this.winY + this.winH - 24;
-
+        int fy = this.winY + this.winH - 16;
         if (this.statusTime > 0f) {
             this.statusTime -= dt;
             UiTheme.textFit(g, font, this.status, this.winX + 16, fy, this.winW - 32, this.statusColor);
         } else {
-            UiTheme.textFit(g, font, "Folder: config/chromavisuals/configs", this.winX + 16, fy, this.winW - 32,
-                    UiTheme.TEXT_FAINT);
+            UiTheme.textFit(g, font, this.summaryLine(), this.winX + 16, fy, this.winW - 32, UiTheme.TEXT_FAINT);
+        }
+    }
+
+    private final class PreviewCard extends UiElement {
+        private PreviewCard(int width) { this.size(width, 62); }
+
+        @Override
+        public void render(GuiGraphicsExtractor g, Font font, float dt) {
+            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, UiTheme.CARD);
+            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 6, UiTheme.BORDER);
+            UiTheme.textFit(g, font, tr("ПРЕДПРОСМОТР · ", "PREVIEW · ") + displayName(previewName),
+                    this.x + 8, this.y + 7, this.w - 16, UiTheme.TEXT);
+            UiTheme.textFit(g, font, summaryLine(), this.x + 8, this.y + 21, this.w - 16,
+                    invalidProfile ? UiTheme.WARNING : UiTheme.TEXT_DIM);
+            UiTheme.textFit(g, font, summary != null && keepKeys
+                            ? tr("Другие клавиши в файле: ", "Different keys in file: ") + summary.keys()
+                            : tr("Выбор не меняет настройки", "Selection does not change settings"),
+                    this.x + 8, this.y + 34, this.w - 16, UiTheme.TEXT_DIM);
+            UiTheme.textFit(g, font, tr("Изменения только после Применить", "Changes only after Apply"),
+                    this.x + 8, this.y + 47, this.w - 16, UiTheme.TEXT_FAINT);
         }
     }
 
@@ -423,51 +413,47 @@ public class ConfigsScreen extends MenuScreenBase {
         private ProfileRow(int index, String fileName, int width) {
             this.index = index;
             this.fileName = fileName;
-            this.size(width, 36);
-
-            String text = "";
+            this.size(width, 33);
+            String date = "";
             try {
                 Path file = ConfigsScreen.this.configsDir.resolve(fileName);
-                long modified = Files.getLastModifiedTime(file).toMillis();
-                text = new SimpleDateFormat("dd.MM.yyyy HH:mm").format(new Date(modified));
-            } catch (IOException ignored) {
-                // Дата недоступна - просто не показываем.
-            }
-            this.info = text;
+                date = new SimpleDateFormat("dd.MM.yyyy HH:mm").format(new Date(Files.getLastModifiedTime(file).toMillis()));
+            } catch (IOException ignored) {}
+            this.info = date;
         }
 
         @Override
         public void render(GuiGraphicsExtractor g, Font font, float dt) {
             boolean selected = this.index == ConfigsScreen.this.selected;
             int fill = UiTheme.lerpColor(UiTheme.CARD, UiTheme.CARD_HOVER, this.hoverAnim);
-
-            if (selected) {
-                fill = UiTheme.lerpColor(fill, UiTheme.accent(), 0.14f);
-            }
-
+            if (selected) fill = UiTheme.lerpColor(fill, UiTheme.accent(), 0.14f);
             UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, fill);
             UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 6,
                     selected ? UiTheme.accent() : UiTheme.lerpColor(UiTheme.BORDER, UiTheme.BORDER_STRONG, this.hoverAnim));
-
-            String name = this.fileName.endsWith(".json") ? this.fileName.substring(0, this.fileName.length() - 5) : this.fileName;
-            int ty = this.y + (this.h - font.lineHeight) / 2 + 1;
+            String name = (selected ? "> " : "") + displayName(this.fileName);
             int infoW = ModFont.width(font, this.info);
-            UiTheme.textFit(g, font, name, this.x + 12, ty, this.w - infoW - 36, selected ? UiTheme.TEXT : UiTheme.TEXT_DIM);
-            UiTheme.text(g, font, this.info, this.x + this.w - 12 - infoW, ty, UiTheme.TEXT_FAINT);
+            int ty = this.y + (this.h - font.lineHeight) / 2 + 1;
+            if (this.w - infoW < 110) {
+                UiTheme.textFit(g, font, name, this.x + 8, this.y + 5, this.w - 16, selected ? UiTheme.TEXT : UiTheme.TEXT_DIM);
+                UiTheme.textFit(g, font, this.info, this.x + 8, this.y + 18, this.w - 16, UiTheme.TEXT_FAINT);
+            } else {
+                UiTheme.textFit(g, font, name, this.x + 8, ty, this.w - infoW - 26, selected ? UiTheme.TEXT : UiTheme.TEXT_DIM);
+                UiTheme.text(g, font, this.info, this.x + this.w - 8 - infoW, ty, UiTheme.TEXT_FAINT);
+            }
         }
 
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
-            if (button != 0) {
-                return false;
-            }
-
+            if (button != 0) return false;
             playClick();
             ConfigsScreen.this.selected = this.index;
             ConfigsScreen.this.disarmDelete();
-            String name = this.fileName.endsWith(".json") ? this.fileName.substring(0, this.fileName.length() - 5) : this.fileName;
+            ConfigsScreen.this.disarmSave();
+            String name = displayName(this.fileName);
             ConfigsScreen.this.nameText = name;
             ConfigsScreen.this.nameField.setValue(name);
+            ConfigsScreen.this.refreshPreview();
+            ConfigsScreen.this.statusTime = 0f;
             return true;
         }
     }

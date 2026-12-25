@@ -1,28 +1,28 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.13-rc.1** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.14-preview.1** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**RC.1** — release candidate для тестирования, не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
+**Beta.14 Preview.1** — предварительная сборка, не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
 не нужны подписка, лицензионный ключ или отдельная учётная запись ChromaVisuals.
 
 ## Быстрый старт / Quick start
 
 **RU**
 1. Запустите Minecraft Java Edition 26.1.2 с Fabric Loader 0.19.5+ и Java 25.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.13-rc.1.jar` (не `-sources.jar`) в папку `mods`
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.14-preview.1.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
 3. Войдите в одиночный мир и нажмите **J**. На слабом ПК выберите Performance → Optimization → Laptop 4 GB;
    если этого мало, попробуйте Potato. Откройте Studio, выберите Drift, Aurora или Nova, сравните A/B и примените B.
 
 **EN**
-This is a free release candidate, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
+This is a free preview, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
 1. Use Minecraft Java Edition 26.1.2, Fabric Loader 0.19.5+ and Java 25.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.13-rc.1.jar` (not the sources JAR) to your instance's
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.14-preview.1.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
 3. Enter a single-player world and press **J**. Try Performance → Optimization → Laptop 4 GB (or Potato)
    on low-end systems, then open Studio, choose Drift, Aurora or Nova, compare A/B and Apply B.
@@ -88,7 +88,34 @@ Aurora добавляет переливы вокруг персонажа и д
 В карточках модулей показываются три основные настройки. Нажмите «Все настройки» для полного списка.
 Поиск всегда открывает подробный вид. Для обычных частиц отключите Glow Effects.
 
-## Что нового в RC.1 / What's new
+## Что нового в beta.14 Preview.1 / What's new
+
+| Функция / Feature | Путь в меню / Menu path |
+|---|---|
+| Плавающий Koi и переработанные Butterfly/Wisp / Floating koi, layered butterfly wings and wisp ribbons | Effects → Motion Art → Companion: Koi / Butterfly / Wisp |
+| Северное сияние с мягкими занавесами / Layered aurora curtains | Visuals → Custom Sky → Aurora |
+| Галактическая полоса мягких звёзд / Galactic star belt | Visuals → Custom Sky → Extra Stars |
+| Светящиеся вихри вокруг игрока / Luminous drifting wisps | Effects → Ambient Mist → Mist Type: Wisps |
+| Сумеречные светлячки с ограниченной детализацией / Bounded twilight fireflies | Effects → Fireflies → Style: Luminous (или/or Vanilla) |
+| Локальные профили: сравнение, применение и отмена / Safe local profile comparison and undo | Studio → Chroma Engine → Local Profiles (также/also Settings → Configs) |
+| Кинематографическая реакция камеры на локальный трек / Gentle cinematic music dolly | Media → Chroma Director → Music Dolly (0–8%, по умолчанию выключено/off by default) |
+
+Локальный профиль можно предварительно сравнить с текущим, не меняя активные настройки; Apply применяет
+изменения, Undo возвращает предыдущее состояние. Клавиши сохраняются по умолчанию, при перезаписи
+профиля Save просит повторное нажатие. Это локальные настройки без аккаунтов и сетевой синхронизации.
+
+Новые косметические компаньоны используют процедурную геометрию с адаптивной детализацией. Они плавно следуют
+за персонажем в третьем лице; это локальная косметика, не игровые сущности. Старые режимы сохранены.
+Music Dolly реагирует на амплитуду локального трека, выключен по умолчанию и не меняет базовую механику камеры.
+
+Северное сияние, звёзды и природные частицы используют ограниченное число элементов на каждом уровне детализации. Светлячки Luminous меняют активность в сумерках и дождь.
+
+Local profiles offer an inspect-before-apply workflow, undo and overwrite confirmation.
+The new sky uses layered aurora curtains and a galaxy-like field with detail-dependent budgets.
+The new companions are local procedural cosmetics, with bounded geometry and adaptive detail. Music Dolly
+is an optional, smooth camera effect linked to the currently playing local track.
+
+## Из ранее интегрированной beta.13 / Previous beta.13 changes
 
 | Функция / Feature | Путь в меню / Menu path |
 |---|---|
@@ -104,7 +131,7 @@ Silk, Runes и Prism меняют геометрию в зависимости �
 повреждённые NaN-значения числовых настроек не должны ломать геометрию; подписка не требуется. Это новые реализации, а не подтверждённое измерениями преимущество перед другими модами.
 На слабых ПК начните с Drift и Laptop 4 GB.
 
-## Приёмка RC / Release candidate checks
+## Приёмка preview / Preview checks
 
 Матрица зависимостей, сценарии и протокол FPS: [RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md).
 Сборка, автотесты и проверка JAR не заменяют проверку Minecraft на реальном GPU.
