@@ -88,7 +88,7 @@ public class CustomSkyModule extends Module {
         }
 
         float radius = 64f;
-        VertexConsumer vc = f.glow();
+        VertexConsumer vc = f.skyGlow();
         PoseStack.Pose pose = f.pose;
         int tier = Math.max(0, Math.min(2, NeonStudioModule.detailLevel()));
         // A monotonic master cycle. The integer harmonics in both effects make its wrap invisible.

@@ -25,6 +25,27 @@ public final class IrisCompat {
 
     private IrisCompat() {}
 
+    /**
+     * Optional Iris public API v0.3+. Called once per private sky pipeline, before first draw.
+     * The POSITION_COLOR format selects the sky vertex-color program. Blend and depth remain
+     * the mod's own. Never assign a vanilla pipeline or the general-purpose world glow pipeline.
+     */
+    public static void assignSkyPipeline(com.mojang.blaze3d.pipeline.RenderPipeline pipeline) {
+        if (api == null || query == null) return; // Iris is optional
+        try {
+            Class<?> type = query.getDeclaringClass();
+            int revision = (int) type.getMethod("getMinorApiRevision").invoke(api);
+            if (revision < 3) return;
+            Class<?> key = Class.forName("net.irisshaders.iris.api.v0.IrisProgram");
+            Object sky = key.getField("SKY_BASIC").get(null);
+            type.getMethod("assignPipeline", com.mojang.blaze3d.pipeline.RenderPipeline.class, key)
+                    .invoke(api, pipeline, sky);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
+            org.slf4j.LoggerFactory.getLogger("ChromaVisuals/IrisCompat").warn(
+                    "Iris sky program could not be assigned; keeping the standard pipeline", unavailable);
+        }
+    }
+
     public static boolean shaderActive() {
         if (query==null) return active;
         long now=System.nanoTime();
