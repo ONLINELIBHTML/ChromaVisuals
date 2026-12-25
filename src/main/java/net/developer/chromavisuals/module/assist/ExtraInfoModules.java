@@ -55,7 +55,7 @@ public final class ExtraInfoModules {
         @Override
         public String line() {
             Minecraft mc = Minecraft.getInstance();
-            return mc.level == null ? null : "Day: " + (mc.level.getDefaultClockTime() / 24000L + 1);
+            return mc.level == null ? null : "Day: " + (AssistReadings.day(mc.level.getDefaultClockTime()) + 1);
         }
     }
 
@@ -75,7 +75,7 @@ public final class ExtraInfoModules {
                 return null;
             }
 
-            int phase = (int) ((mc.level.getDefaultClockTime() / 24000L) % 8L);
+            int phase = AssistReadings.moonPhase(mc.level.getDefaultClockTime());
             return "Moon: " + PHASES[phase];
         }
     }

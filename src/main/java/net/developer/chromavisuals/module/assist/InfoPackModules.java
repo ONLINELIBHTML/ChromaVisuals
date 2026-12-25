@@ -169,8 +169,7 @@ public final class InfoPackModules {
 
     /** Время кадра в миллисекундах: среднее и худшее за последнюю секунду. */
     public static final class FrameTimeModule extends AssistModule {
-        private long last;
-        private float avg = 16f;
+        private float avg;
         private float worst;
         private float worstShown;
         private long worstReset;
@@ -180,20 +179,26 @@ public final class InfoPackModules {
         }
 
         @Override
+        protected void onEnable() {
+            this.avg = 0;
+            this.worst = this.worstShown = 0f;
+            this.worstReset = System.nanoTime();
+        }
+
+        @Override
         public String line() {
             long now = System.nanoTime();
-            if (this.last != 0) {
-                float ms = (now - this.last) / 1_000_000f;
-                this.avg += (ms - this.avg) * 0.05f;
-                this.worst = Math.max(this.worst, ms);
-            }
-            this.last = now;
+            long frame = Minecraft.getInstance().getFrameTimeNs();
+            if (frame <= 0) return null;
+            float ms = frame / 1_000_000f;
+            this.avg = this.avg == 0 ? ms : this.avg + (ms - this.avg) * 0.05f;
+            this.worst = Math.max(this.worst, ms);
             if (now - this.worstReset > 1_000_000_000L) {
                 this.worstShown = this.worst;
                 this.worst = 0f;
                 this.worstReset = now;
             }
-            return String.format(Locale.ROOT, "Frame: %.1f ms (max %.0f)", this.avg, this.worstShown);
+            return String.format(Locale.ROOT, "Frame: %.1f ms (max %.0f)", this.avg, this.worstShown > 0 ? this.worstShown : this.worst);
         }
     }
 
@@ -206,7 +211,8 @@ public final class InfoPackModules {
         @Override
         public String line() {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || mc.getSingleplayerServer() == null) {
+            if (mc.player == null || mc.level == null || mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD
+                    || mc.getSingleplayerServer() == null) {
                 return null;
             }
             long seed = mc.getSingleplayerServer().overworld().getSeed();
@@ -253,7 +259,7 @@ public final class InfoPackModules {
             if (level == null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
                 return null;
             }
-            int phase = (int) ((level.getDefaultClockTime() / 24000L) % 8L);
+            int phase = AssistReadings.moonPhase(level.getDefaultClockTime());
             int days = (8 - phase) % 8;
             return days == 0 ? "Full moon: tonight" : "Full moon in " + days + (days == 1 ? " day" : " days");
         }
@@ -271,7 +277,7 @@ public final class InfoPackModules {
             if (level == null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
                 return null;
             }
-            long t = level.getDefaultClockTime() % 24000L;
+            long t = AssistReadings.timeOfDay(level.getDefaultClockTime());
             if ((t >= 12542 && t <= 23459) || level.isThundering()) {
                 return "Sleep: you can sleep";
             }
@@ -319,6 +325,8 @@ public final class InfoPackModules {
             int y = mc.player.getBlockY();
             int top = mc.level.getMaxY() - y;
             int bottom = y - mc.level.getMinY();
+            if (top < 0) return "Above build limit: " + -top + " bl";
+            if (bottom < 0) return "Below world bottom: " + -bottom + " bl";
             if (top <= 24) {
                 return "Build limit in " + top + " bl";
             }
@@ -331,7 +339,8 @@ public final class InfoPackModules {
 
     /** Сколько здоровья снял ваш последний удар. */
     public static final class LastHitModule extends AssistModule {
-        private LivingEntity target;
+        private java.lang.ref.WeakReference<LivingEntity> target = new java.lang.ref.WeakReference<>(null);
+        private java.lang.ref.WeakReference<Object> hitConnection = new java.lang.ref.WeakReference<>(null);
         private float before;
         private int wait;
         private float last = -1f;
@@ -340,7 +349,8 @@ public final class InfoPackModules {
         public LastHitModule() {
             super("Last Hit Damage", "Damage of your last hit", Category.PVP, false);
             CombatTracker.onHit((t, crit) -> {
-                this.target = t;
+                if (!this.isEnabled()) return;
+                this.target = new java.lang.ref.WeakReference<>(t);
                 this.before = t.getHealth() + t.getAbsorptionAmount();
                 this.wait = 4;
             });
@@ -348,20 +358,30 @@ public final class InfoPackModules {
 
         @Override
         public void onTick() {
-            if (this.target != null && --this.wait <= 0) {
-                float after = this.target.isDeadOrDying() ? 0f : this.target.getHealth() + this.target.getAbsorptionAmount();
+            LivingEntity t = this.target.get();
+            if (t != null && t.level() != Minecraft.getInstance().level) { this.target.clear(); return; }
+            if (t != null && --this.wait <= 0) {
+                float after = t.isDeadOrDying() ? 0f : t.getHealth() + t.getAbsorptionAmount();
                 float diff = this.before - after;
                 if (diff > 0.01f) {
                     this.last = diff;
+                    this.hitConnection = new java.lang.ref.WeakReference<>(Minecraft.getInstance().getConnection());
                     this.shownAt = System.currentTimeMillis();
                 }
-                this.target = null;
+                this.target.clear();
             }
         }
 
         @Override
+        protected void onDisable() {
+            this.target.clear();
+            this.last = -1;
+        }
+
+        @Override
         public String line() {
-            if (this.last < 0 || System.currentTimeMillis() - this.shownAt > 10_000L) {
+            if (this.last < 0 || this.hitConnection.get() != Minecraft.getInstance().getConnection()
+                    || System.currentTimeMillis() - this.shownAt > 10_000L) {
                 return null;
             }
             return String.format(Locale.ROOT, "Last hit: %.1f ❤", this.last / 2f);
@@ -371,18 +391,26 @@ public final class InfoPackModules {
     /** Сервер не отвечает: сколько секунд нет пакетов времени. */
     public static final class ServerLagModule extends AssistModule {
         public static volatile long lastTimePacket;
+        private final ServerCadence cadence = new ServerCadence();
 
         public ServerLagModule() {
             super("Server Lag", "Warns when the server freezes", Category.PERFORMANCE, false);
         }
 
         @Override
+        protected void onEnable() { cadence.reset(); }
+
+        @Override
+        public void onTick() {
+            Minecraft mc = Minecraft.getInstance();
+            cadence.poll(mc.getConnection(), System.nanoTime(), lastTimePacket, mc.isPaused());
+        }
+
+        @Override
         public String line() {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.level == null || lastTimePacket == 0) {
-                return null;
-            }
-            float silent = (System.nanoTime() - lastTimePacket) / 1e9f;
+            if (mc.level == null || mc.isPaused()) return null;
+            double silent = cadence.silence(System.nanoTime());
             return silent > 2.5f ? String.format(Locale.ROOT, "Server lag: %.1fs", silent) : null;
         }
 

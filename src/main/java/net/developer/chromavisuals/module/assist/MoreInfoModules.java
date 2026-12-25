@@ -34,10 +34,10 @@ public final class MoreInfoModules {
                 return null;
             }
             if (mc.level.dimension() == Level.NETHER) {
-                return "Overworld: " + Math.round(p.getX() * 8) + ", " + Math.round(p.getZ() * 8);
+                return "Overworld: " + AssistReadings.portalBlock(p.getX(), 8) + ", " + AssistReadings.portalBlock(p.getZ(), 8);
             }
             if (mc.level.dimension() == Level.OVERWORLD) {
-                return "Nether: " + Math.round(p.getX() / 8) + ", " + Math.round(p.getZ() / 8);
+                return "Nether: " + AssistReadings.portalBlock(p.getX(), 0.125) + ", " + AssistReadings.portalBlock(p.getZ(), 0.125);
             }
             return null;
         }
@@ -55,7 +55,7 @@ public final class MoreInfoModules {
             if (mc.level == null || mc.level.dimension() != Level.OVERWORLD) {
                 return null;
             }
-            long t = mc.level.getDefaultClockTime() % 24000L;
+            long t = AssistReadings.timeOfDay(mc.level.getDefaultClockTime());
             // ночь для мобов: 13000..23000
             if (t < 13000) {
                 return "Night in: " + format((13000 - t) / 20);
@@ -81,12 +81,12 @@ public final class MoreInfoModules {
 
         @Override
         protected void onEnable() {
-            this.started = System.currentTimeMillis();
+            this.started = System.nanoTime();
         }
 
         @Override
         public String line() {
-            long ms = System.currentTimeMillis() - this.started;
+            long ms = (System.nanoTime() - this.started) / 1_000_000L;
             long s = ms / 1000;
             return String.format(Locale.ROOT, "Stopwatch: %d:%02d.%d", s / 60, s % 60, (ms % 1000) / 100);
         }

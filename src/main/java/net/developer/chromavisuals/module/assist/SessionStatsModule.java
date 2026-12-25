@@ -4,6 +4,7 @@ import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
 import net.developer.chromavisuals.module.pvp.CombatTracker;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -28,17 +29,27 @@ public class SessionStatsModule extends AssistModule {
     private double distance;
     private Vec3 lastPos;
     private boolean wasDead;
-    private Object connection;
+    private java.lang.ref.WeakReference<LocalPlayer> sampledPlayer = new java.lang.ref.WeakReference<>(null);
+    private String sampledDimension;
+    private java.lang.ref.WeakReference<Object> connection = new java.lang.ref.WeakReference<>(null);
 
     public SessionStatsModule() {
         super("Session Stats", "Kills, deaths and blocks this session", Category.PLAYER, false);
         CombatTracker.onKill(victim -> {
+            if (!syncSession(Minecraft.getInstance())) return;
             this.kills++;
             if (victim instanceof Player) {
                 this.playerKills++;
             }
         });
-        ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> this.blocks++);
+        ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
+            if (syncSession(Minecraft.getInstance())) this.blocks++;
+        });
+        // Hits and mined blocks are already observed while hidden. Match that
+        // behavior for distance/deaths, so enabling a panel doesn't change its totals.
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (!isEnabled()) onTick();
+        });
     }
 
     private void reset() {
@@ -48,19 +59,30 @@ public class SessionStatsModule extends AssistModule {
         this.blocks = 0;
         this.distance = 0;
         this.lastPos = null;
-        CombatTracker.resetSession();
+        this.wasDead = false;
+        this.sampledDimension = null;
+    }
+
+    private boolean syncSession(Minecraft mc) {
+        Object current = mc.getConnection();
+        if (current == null) return false;
+        if (current != this.connection.get()) {
+            this.connection = new java.lang.ref.WeakReference<>(current);
+            this.reset();
+        }
+        return true;
     }
 
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
-        if (p == null) {
-            return;
-        }
-        if (mc.getConnection() != this.connection) {
-            this.connection = mc.getConnection();
-            this.reset();
+        if (p == null || !syncSession(mc)) return;
+        String dimension = p.level().dimension().identifier().toString();
+        if (this.sampledPlayer.get() != p || !dimension.equals(this.sampledDimension)) {
+            this.lastPos = null;
+            this.sampledPlayer = new java.lang.ref.WeakReference<>(p);
+            this.sampledDimension = dimension;
         }
         boolean dead = p.isDeadOrDying();
         if (dead && !this.wasDead) {
