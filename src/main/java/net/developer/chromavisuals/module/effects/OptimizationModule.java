@@ -3,6 +3,7 @@ package net.developer.chromavisuals.module.effects;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
+import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
 import net.developer.chromavisuals.api.module.ModeSetting;
@@ -10,6 +11,7 @@ import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.compat.SodiumCompat;
 import net.developer.chromavisuals.config.SafeJsonFile;
+import net.developer.chromavisuals.module.qol.QolPackModules;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -64,7 +66,7 @@ public class OptimizationModule extends Module {
     }
 
     public final NumberSetting targetFps = register(new NumberSetting(
-            "Target FPS", "Adaptive mode tries to keep the frame rate around this value", 20, 240, 5, 60, " fps"));
+            "Target FPS", "Use a target no higher than your FPS cap; Battery saver limits the target to 30", 20, 240, 5, 60, " fps"));
     public final NumberSetting minRender = register(new NumberSetting(
             "Min Render Distance", "Adaptive mode never goes below this render distance", 2, 16, 1, 6, " chunks"));
 
@@ -90,10 +92,12 @@ public class OptimizationModule extends Module {
     private Set<String> appliedProtected = Set.of();
     private int ticks;
     private Adaptive controller = new Adaptive();
-    private long lastSample;
     private int spawned;
-    private Pressure pressure=new Pressure();
-    private long pressureAt;
+    private Pressure pressure = new Pressure();
+    private Object sampleWorld;
+    private boolean sampling;
+    private int sampledTarget;
+    private long sampleAt;
 
     private int particleLimit() {
         int limit=profile().particles;
@@ -145,15 +149,39 @@ public class OptimizationModule extends Module {
 
     public String summary() {
         PerformanceProfile p = profile();
-        boolean ru = net.developer.chromavisuals.ModConfig.descriptionsRussian;
-        String line = p.label + "  ·  " + p.chunks + (ru ? " чанков" : " chunks");
-        if (budgetFx.get()) line += "  ·  " + particleLimit() + (ru ? " частиц/тик" : " FX/tick");
+        boolean ru = ModConfig.descriptionsRussian;
+        String line = (isEnabled() ? (ru ? "Пределы: " : "Caps: ") : (ru ? "Выключено · " : "Off · "))
+                + p.label + "  ·  " + p.chunks + (ru ? " чанков" : " chunks");
+        if (!isEnabled()) return line;
+        if (p == ADAPTIVE && applied && adaptiveDistance > 0) {
+            line += (ru ? "  ·  Сейчас " : "  ·  Now ") + adaptiveDistance;
+        }
+        if (budgetFx.get()) {
+            line += "  ·  " + particleLimit() + (ru ? " частиц/тик" : " FX/tick");
+            if (pressure.stage() > 0) {
+                line += ru ? "  ·  Снижено под нагрузкой" : "  ·  Reduced under load";
+            }
+        }
         if (p.detail == 0 && skipFx.get()) line += ru ? "  ·  Без постобработки" : "  ·  No post FX";
-        return (ru ? "Пределы: " : "Caps: ") + line;
+        if (p == ADAPTIVE && ModConfig.battery) {
+            line += ru ? "  ·  Экономия: цель ≤30 FPS" : "  ·  Battery: target ≤30 FPS";
+        }
+        if (Runtime.getRuntime().maxMemory() <= 2304L * 1024 * 1024 && p != LAPTOP && p != POTATO) {
+            line += ru ? "  ·  Мало памяти Java: попробуй Laptop 4 GB" : "  ·  Low Java heap: try Laptop 4 GB";
+        } else if (p == LAPTOP && pressure.stage() == 2 && budgetFx.get()) {
+            line += ru ? "  ·  Если всё ещё тормозит: попробуй Potato" : "  ·  Still slow? Try Potato";
+        }
+        return line;
     }
 
     public int layoutKey() {
-        return mode.index() * 4 + (budgetFx.get() ? 2 : 0) + (skipFx.get() ? 1 : 0);
+        int key = mode.index() * 8 + (budgetFx.get() ? 4 : 0) + (skipFx.get() ? 2 : 0)
+                + (isEnabled() ? 1 : 0);
+        if (!isEnabled()) return key;
+        key = key * 3 + (budgetFx.get() ? pressure.stage() : 0);
+        key = key * 3 + (budgetFx.get() ? detail() : 0);
+        key = key * 32 + (profile() == ADAPTIVE && applied ? Math.max(0, adaptiveDistance) : 0);
+        return key * 2 + (ModConfig.battery ? 1 : 0);
     }
 
     private float limit(NumberSetting slider, int cap) {
@@ -462,7 +490,10 @@ public class OptimizationModule extends Module {
         if (this.appliedMode != mode) {
             this.adaptiveDistance = -1;
             this.controller = new Adaptive();
-            this.lastSample = 0;
+            this.pressure = new Pressure();
+            this.sampleWorld = null;
+            this.sampling = false;
+            this.sampleAt = 0;
         }
         Set<String> keep = protectedKeys();
 
@@ -527,6 +558,8 @@ public class OptimizationModule extends Module {
         this.originals.clear();
         this.applied = false;
         this.appliedMode = -1;
+        this.sampling = false;
+        this.sampleWorld = null;
         SafeJsonFile.write(backupPath(), "{}"); // копия больше не нужна
     }
 
@@ -571,42 +604,59 @@ public class OptimizationModule extends Module {
 
         int current = this.mode.index();
         this.ticks++;
-        long stamp=System.nanoTime();
-        if (current!=this.appliedMode || !applied) {
-            pressure=new Pressure();
-            pressureAt=0;
-        }
-        if (stamp>=pressureAt && mc.screen==null && mc.isWindowActive() && !mc.isPaused()) {
-            var runtime=Runtime.getRuntime();
-            pressure.sample(mc.getFps(),runtime.totalMemory()-runtime.freeMemory(),runtime.maxMemory());
-            pressureAt=stamp+1_000_000_000L;
-        }
-
-
         if (!this.applied || this.appliedMode != current || this.appliedSodium != this.sodium.get()
                 || (this.ticks % 10 == 0 && !protectedKeys().equals(this.appliedProtected))) {
             this.apply(mc.options, current);
         }
 
-        if (applied && profile() == ADAPTIVE) {
-            this.adapt(mc);
-        }
+        if (applied && isEnabled()) this.samplePerformance(mc, System.nanoTime());
     }
 
-    private void adapt(Minecraft mc) {
-        long now = System.nanoTime();
-        if (!mc.isWindowActive() || mc.screen != null || mc.getFps() <= 0) {
-            lastSample = now;
+    private void samplePerformance(Minecraft mc, long now) {
+        int fps = mc.getFps();
+        int target = Math.round(targetFps.get());
+        if (ModConfig.battery) target = Math.min(target, 30);
+        // A background/paused/menu or intentionally AFK-limited frame rate
+        // must not drive quality down as if the computer were overloaded.
+        boolean eligible = mc.player != null && mc.level != null && mc.isWindowActive()
+                && mc.screen == null && !mc.isPaused() && fps > 0
+                && QolPackModules.AfkFpsModule.limit() <= 0;
+        if (!eligible) {
+            if (sampling) {
+                pressure.interrupt();
+                controller.interrupt();
+            }
+            sampling = false;
+            if (mc.level == null) sampleWorld = null;
             return;
         }
-        if (lastSample != 0 && now - lastSample < 1_000_000_000L) return;
-        lastSample = now;
+
+        if (!sampling || sampleWorld != mc.level || sampledTarget != target) {
+            sampling = true;
+            sampleWorld = mc.level;
+            sampledTarget = target;
+            pressure.interrupt();
+            controller.interrupt();
+            // The reported FPS still contains frames from the previous context.
+            // Give the current scene/cap time to settle before collecting evidence.
+            sampleAt = now + 2_000_000_000L;
+            return;
+        }
+        if (now < sampleAt) return;
+        sampleAt = now + 1_000_000_000L;
+
+        var runtime = Runtime.getRuntime();
+        pressure.sample(fps, runtime.totalMemory() - runtime.freeMemory(), runtime.maxMemory(),
+                profile() == ADAPTIVE ? target : 28);
+        if (profile() == ADAPTIVE) this.adapt(mc, fps, target);
+    }
+
+    private void adapt(Minecraft mc, int fps, int target) {
         var option = mc.options.renderDistance();
         Object original = original("renderDistance", option);
         int cap = Math.min(ADAPTIVE.chunks, original instanceof Integer i ? i : option.get());
-        int distance = controller.sample(mc.getFps(), Math.round(targetFps.get()), option.get(),
-                Math.round(minRender.get()), cap);
+        int distance = controller.sample(fps, target, option.get(), Math.round(minRender.get()), cap);
         if (distance != option.get()) option.set(distance);
-        adaptiveDistance = distance;
+        adaptiveDistance = option.get();
     }
 }
