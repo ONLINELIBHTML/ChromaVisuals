@@ -42,7 +42,7 @@ public final class ChromaClientSmoke implements FabricClientGameTest {
 
         // Fabric's own disposable integrated world, never a public server.
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
-            world.getClientWorld().waitForChunksRender();
+            world.getClientLevel().waitForChunksRender();
             context.waitFor(client -> client.level != null && client.player != null && client.screen == null, 300);
             context.waitTicks(20);
             screenshot(context, "cv-world");
