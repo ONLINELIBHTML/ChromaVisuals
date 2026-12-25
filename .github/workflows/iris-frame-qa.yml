@@ -1,4 +1,4 @@
-name: Sky-only mapping: effect pixels, occlusion and disconnect
+name: "Sky-only mapping: effect pixels, occlusion and disconnect"
 on:
   push:
     branches:
