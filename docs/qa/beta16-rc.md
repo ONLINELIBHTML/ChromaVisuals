@@ -1,4 +1,4 @@
-# Beta.16 RC.1 integrated QA / Объединение QA
+# Beta.16 RC.2 integrated QA / Объединение QA
 
 This release-candidate branch is not the stable release. The exact base is cd131923d8caa492646c46642a42ef34cb3f5edd.
 The six QA component histories are preserved in merge parents:
@@ -27,6 +27,19 @@ rules and measured performance are separate acceptance criteria. See
 [release checklist](../RELEASE-CHECKLIST.md).
 
 [Information QA matrix](assist-beta16.md).
+
+## RC.1 → RC.2: real-client disconnect crash
+
+RC.1 `b2ecdb9a3846bb9912ae5005f99c21a78c45e702` passed the
+[build and package gates](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51823722886)
+(17 Gradle regression entry points, 721 fixture assertions, 13 package verifier
+unit tests). The subsequent [actual-client smoke (FAIL)](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51824293004) on a test-only descendant of RC.1 revealed a native crash on leaving
+the world: the disconnect hook could run on a Netty IO thread and called GPU
+resource cleanup from there. The review also identified similar disconnect-time
+thread risks in the hand shader and world-render buffer cleanup. RC.2 carries
+the production fixes and requires the
+same build gates plus a fresh actual-client smoke on its exact source snapshot.
+The synthetic/headless gates alone cannot establish this result.
 
 ## Residual risks / Остаточные риски
 
