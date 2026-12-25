@@ -4,6 +4,7 @@ import net.developer.chromavisuals.client.gui.StudioBoard;
 
 public final class StudioChecks {
     public static void main(String[] args) {
+        checkWingGeometry();
         assert NeonPalette.slot(null)==0;
         assert NeonPalette.slot("mc.funtime.su:25565")==1;
         assert NeonPalette.slot("play.holyworld.me")==2;
@@ -46,5 +47,36 @@ public final class StudioChecks {
             assert b.hit(width,0)==-1;
             assert b.hit(width/2,b.height())==-1;
         }
+    }
+
+    private static void checkWingGeometry() {
+        int[] perWing = {44, 80, 116};
+        assert PrismWingMesh.forTier(-1) == PrismWingMesh.forTier(0);
+        assert PrismWingMesh.forTier(3) == PrismWingMesh.forTier(2);
+        for (int tier = 0; tier < perWing.length; tier++) {
+            var mesh = PrismWingMesh.forTier(tier);
+            assert mesh.vertexCount() == perWing[tier];
+            float farTip = 0;
+            for (int i = 0; i < mesh.vertexCount(); i++) {
+                var v = mesh.vertex(i);
+                assert Float.isFinite(v.out()) && Float.isFinite(v.up()) && Float.isFinite(v.back());
+                assert v.band() >= 0 && v.band() < PrismWingMesh.BANDS;
+                assert v.shade() >= 0 && v.shade() < PrismWingMesh.SHADES;
+                farTip = Math.max(farTip, v.out());
+            }
+            // Same outer span on every tier: low detail removes facets, not the silhouette.
+            assert Math.abs(farTip - 1.23f) < 0.001f;
+            for (int i = 0; i < mesh.vertexCount(); i += 4) {
+                assert area2(mesh.vertex(i), mesh.vertex(i + 1), mesh.vertex(i + 2)) > 1e-9f;
+                assert area2(mesh.vertex(i), mesh.vertex(i + 2), mesh.vertex(i + 3)) > 1e-9f;
+            }
+        }
+    }
+
+    private static float area2(PrismWingMesh.Vertex a, PrismWingMesh.Vertex b, PrismWingMesh.Vertex c) {
+        float x = b.out() - a.out(), y = b.up() - a.up(), z = b.back() - a.back();
+        float u = c.out() - a.out(), v = c.up() - a.up(), w = c.back() - a.back();
+        float i = y * w - z * v, j = z * u - x * w, k = x * v - y * u;
+        return i * i + j * j + k * k;
     }
 }

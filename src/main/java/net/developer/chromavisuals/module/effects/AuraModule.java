@@ -1,6 +1,9 @@
 package net.developer.chromavisuals.module.effects;
 
 import net.developer.chromavisuals.client.render.LightMesh;
+import net.developer.chromavisuals.client.gui.components.UiTheme;
+import net.developer.chromavisuals.client.render.WorldDraw;
+import net.developer.chromavisuals.module.visuals.PrismWingMesh;
 import net.developer.chromavisuals.module.visuals.NeonStudioModule;
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
@@ -32,6 +35,9 @@ public final class AuraModule extends Module {
     private final ModeSetting finish = register(new ModeSetting("Aura Finish", "Light ribbons or classic particles",
             new String[]{"Particles", "Silk", "Jewels"}, 1));
     private float angle;
+    private final int[] wingPalette = new int[PrismWingMesh.BANDS * PrismWingMesh.SHADES];
+    private boolean haveWingPalette;
+    private int wingFrom, wingTo;
 
     public AuraModule() {
         super("Aura", "Particle aura around you", Category.EFFECTS, false);
@@ -52,6 +58,10 @@ public final class AuraModule extends Module {
                 : color.argb() == 0xFFAA5AFF ? NeonStudioModule.spectrum(0) : color.argb();
         int second = rainbow.get() ? net.developer.chromavisuals.client.render.WorldDraw.chroma(1,0.4f,255)
                 : NeonStudioModule.spectrum(1);
+        if (shape.index() == 4 && finish.index() == 1) {
+            renderSilkWings(f, p, x, y + h * 0.68f, z, r, spin, primary, second);
+            return;
+        }
         if (shape.index()>=5) {
             int count=shape.index()==5?3:6+NeonStudioModule.detailLevel()*3;
             for (int i=0;i<count;i++) {
@@ -100,6 +110,44 @@ public final class AuraModule extends Module {
             float tip = finish.index() == 1 ? a+1.75f : a;
             LightMesh.crystal(f, x+r*(float)Math.cos(tip),cy+slope/2,z+r*(float)Math.sin(tip),
                     0.047f, i%2==0 ? primary : second);
+        }
+    }
+
+    private void renderSilkWings(WorldDraw.Frame f, LocalPlayer p, float x, float y, float z,
+                                 float span, float spin, int from, int to) {
+        var mesh = PrismWingMesh.forTier(NeonStudioModule.detailLevel());
+        refreshWingPalette(from, to);
+        // Body yaw (not look direction): turning the head alone must not swivel the wings.
+        float yaw = (p.yBodyRotO + f.partial * Mth.wrapDegrees(p.yBodyRot - p.yBodyRotO)) * 0.017453293f;
+        float cy = (float)Math.cos(yaw), sy = (float)Math.sin(yaw);
+        float flap = (float)Math.sin(spin * 0.62f);
+        float sweep = 0.45f + 0.19f * flap;
+        float cs = (float)Math.cos(sweep), sn = (float)Math.sin(sweep);
+        var buffer = f.glow();
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < mesh.vertexCount(); i++) {
+                var v = mesh.vertex(i);
+                float out = side * (0.12f + span * (cs * v.out() - sn * v.back()));
+                float back = 0.26f + span * (sn * v.out() + cs * v.back());
+                float lift = span * (v.up() + 0.095f * flap * v.out() * v.out());
+                buffer.addVertex(f.pose, x + out * cy + back * sy, y + lift, z + out * sy - back * cy)
+                        .setColor(wingPalette[v.band() * PrismWingMesh.SHADES + v.shade()]);
+            }
+        }
+    }
+
+    private void refreshWingPalette(int from, int to) {
+        if (haveWingPalette && wingFrom == from && wingTo == to) return;
+        wingFrom = from;
+        wingTo = to;
+        haveWingPalette = true;
+        for (int i = 0; i < PrismWingMesh.BANDS; i++) {
+            int c = UiTheme.lerpColor(from, to, i / (float)(PrismWingMesh.BANDS - 1));
+            int ix = i * PrismWingMesh.SHADES;
+            wingPalette[ix] = UiTheme.withAlpha(c, 0.07f);
+            wingPalette[ix + 1] = UiTheme.withAlpha(c, 0.32f);
+            wingPalette[ix + 2] = UiTheme.withAlpha(c, 0.76f);
+            wingPalette[ix + 3] = UiTheme.lerpColor(c, (c & 0xFF000000) | 0xFFFFFF, 0.36f);
         }
     }
 
