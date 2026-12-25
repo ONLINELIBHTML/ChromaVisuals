@@ -80,6 +80,11 @@ public final class HandShaderModule extends Module {
                 });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, client) -> client.execute(() -> releaseDisconnected(handler)));
+        // ModuleManager stops ticking at the title screen. Iris may finish a
+        // hand render after the disconnect event; always retire its owned texture
+        // on an ordinary client tick, even when module ticks are no longer running.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
+                this::cleanupTick);
     }
 
     public static boolean active() {
@@ -132,12 +137,20 @@ public final class HandShaderModule extends Module {
         restore();
     }
 
-    private void observeSession(Minecraft client) {
+    private void cleanupTick(Minecraft client) {
+        if (session.active() || texture!=null || luminance!=null) observeSession(client);
+    }
+
+    private boolean observeSession(Minecraft client) {
         RenderSystem.assertOnRenderThread();
-        if (session.observe(client.getConnection(), client.level)) {
+        boolean retire=session.observeConnected(client.getConnection(), client.player==null ? null : client.level);
+        // A disconnected handler cannot become active again via a late render.
+        // Also dispose any orphaned texture when no client-world owner remains.
+        if (retire || (!session.active() && (texture!=null || luminance!=null))) {
             restore();
             nextRetry=0;
         }
+        return session.active();
     }
 
     private void releaseDisconnected(Object handler) {
@@ -257,8 +270,7 @@ public final class HandShaderModule extends Module {
         HandShaderModule m=INSTANCE;
         if (m==null) return;
         Minecraft mc=Minecraft.getInstance();
-        m.observeSession(mc);
-        if (mc.level==null || mc.player==null || !m.isEnabled() || !m.recolor.get()) {
+        if (!m.observeSession(mc) || !m.isEnabled() || !m.recolor.get()) {
             if (m.texture!=null || m.luminance!=null) m.restore();
             return;
         }

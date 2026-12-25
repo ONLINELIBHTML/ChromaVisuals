@@ -91,15 +91,16 @@ Aurora добавляет переливы вокруг персонажа и д
 
 ## Beta.16 RC.3: проверка работоспособности / QA
 
-Дополнительные функциональные запуски после RC.2 выявили ещё пять узких проблем.
+Дополнительные функциональные запуски после RC.2 выявили ещё шесть узких проблем.
 В RC.3 исправлены хранение состояния информационных панелей после отключения,
 приоритет математических операций калькулятора, положение HUD-полос на краях экрана,
-очистка рендера при позднем вызове Sodium, а также вмещение локализованных подписей 
+очистка рендера при позднем вызове Sodium, освобождение ресурса подсветки руки при активном Iris,
+а также вмещение локализованных подписей 
 в Studio на узком экране. Настройки игрока, оформление и доступность мода бесплатно сохранены.
 
-Further functional testing after RC.2 found five focused issues. RC.3 fixes
+Further functional testing after RC.2 found six focused issues. RC.3 fixes
 Assist HUD session retirement, calculator power precedence, viewport bounds for
-status bars, late Sodium world-render callbacks, and compact localized Studio labels.
+status bars, late Sodium world-render callbacks, active-Iris hand-glint teardown, and compact localized Studio labels.
 It remains a free release candidate; the exact build and live validation evidence
 is recorded separately.
 

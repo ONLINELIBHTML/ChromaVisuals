@@ -52,13 +52,14 @@ real local packets and delayed heartbeats, dimension transfer, long item names,
 HUD viewport, and death/rejoin. It also observed two stale panel handles after
 disconnect, prompting the additional session cleanup.
 
-Five focused production fixes are merged in RC.3. Their source parents are:
+Six focused production fixes are merged in RC.3. Their source parents are:
 
 - Assist HUD: `c2a8666e300acded42ab142bdff04d801f0ed8df`
 - Calculator: `e6054566f912dcd6c1619a64a20f6adc8a0be914`
 - Status HUD bars: `02790254520320d8dc875aa8fe6920cc8d7ae17b`
 - Sodium compatibility: `718ca623a5d5e460e893b7373b4b23048f4274c6`
 - Studio localization: `72e2832da5e61ec883bc57895c1134c792967bc3`
+- Iris-active hand resources: `00fa5371a133384d2237c1ecbdfe02d04708415f`
 
 Independent test-only descendants
 exercise the final production snapshot and are not packaged in the runtime JAR.
@@ -70,6 +71,7 @@ exercise the final production snapshot and are not packaged in the runtime JAR.
 | Status HUD bars | Keep the drawn rectangle and editor hit bounds within the viewport without changing saved coordinates |
 | Sodium compatibility | Ignore late world callbacks for an already retired renderer session |
 | Studio localization | Keep expanded RU/EN strings within narrow control bounds |
+| Iris-active hand rendering | Retire glint resources when a delayed render callback follows disconnect, even with an active Iris shader pack |
 
 Actual test runs are valid only for their exact code snapshot. Remaining cases
 requiring a real second multiplayer client, arbitrary hardware, OS integrations,
