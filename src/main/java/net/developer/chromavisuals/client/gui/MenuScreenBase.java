@@ -110,6 +110,9 @@ public abstract class MenuScreenBase extends Screen {
         this.rebuildRequested = true;
     }
 
+    private float contentAlpha=1;
+    protected void revealContent() { contentAlpha=0.28f; }
+
     @Override
     protected void init() {
         this.fixed.clear();
@@ -298,7 +301,11 @@ public abstract class MenuScreenBase extends Screen {
 
             this.drawChrome(g, mouseX, mouseY, dt);
 
+            float previousFade=UiTheme.fade;
+            contentAlpha=Math.min(1,contentAlpha+dt*5.5f);
+            UiTheme.fade*=contentAlpha*(2-contentAlpha);
             this.scroll.render(g, this.font, dt);
+            UiTheme.fade=previousFade;
 
             for (UiElement e : this.fixed) {
                 if (e.visible) {

@@ -120,7 +120,7 @@ public final class NatureAmbienceModules {
 
     /** След за вашими стрелами, трезубцами, снежками и жемчугом. */
     public static final class ProjectileTrailsModule extends Module {
-        private static final String[] STYLES = {"Rainbow", "Flame", "Soul Fire", "End Rod", "Hearts", "Sparks", "Studio"};
+        private static final String[] STYLES = {"Rainbow", "Flame", "Soul Fire", "End Rod", "Hearts", "Sparks", "Studio", "Helix"};
         private final ModeSetting style = register(new ModeSetting("Style", "What the trail is made of", STYLES, 0));
         private final Random random = new Random();
         private int ticks;
@@ -136,12 +136,14 @@ public final class NatureAmbienceModules {
                 return;
             }
             this.ticks++;
+            int detail=net.developer.chromavisuals.module.visuals.NeonStudioModule.detailLevel();
+            int budget=8<<detail;
             for (Entity e : mc.level.entitiesForRendering()) {
                 if (!(e instanceof Projectile proj) || proj.getOwner() != mc.player) {
                     continue;
                 }
                 Vec3 v = e.getDeltaMovement();
-                if (v.lengthSqr() < 0.01 || e.distanceToSqr(mc.player) > 96 * 96) {
+                if (v.lengthSqr() < 0.01 || e.distanceToSqr(mc.player) > (32<<detail)*(32<<detail)) {
                     continue; // воткнулась или далеко
                 }
                 ParticleOptions particle = switch (this.style.index()) {
@@ -150,12 +152,18 @@ public final class NatureAmbienceModules {
                     case 3 -> ParticleTypes.END_ROD;
                     case 4 -> ParticleTypes.HEART;
                     case 5 -> ParticleTypes.ELECTRIC_SPARK;
-                    case 6 -> new DustParticleOptions(net.developer.chromavisuals.module.visuals.NeonStudioModule.spectrum(0.5f+0.5f*(float)Math.sin(ticks*0.4)) & 0xFFFFFF, 1f);
+                    case 6,7 -> new DustParticleOptions(net.developer.chromavisuals.module.visuals.NeonStudioModule.spectrum(0.5f+0.5f*(float)Math.sin(ticks*0.4)) & 0xFFFFFF, 1f);
                     default -> new DustParticleOptions(Mth.hsvToRgb((this.ticks * 7 % 360) / 360f, 0.85f, 1f), 1.0f);
                 };
                 int steps = Math.min(2 + net.developer.chromavisuals.module.visuals.NeonStudioModule.detailLevel(), 1 + (int)(v.length()*2));
                 for (int i = 0; i < steps; i++) {
                     double k = i / (double)steps;
+                    if (budget--<=0) return;
+                    if (style.index()==7) {
+                        double a=(ticks-k)*1.3, dx=Math.cos(a)*0.13,dz=Math.sin(a)*0.13;
+                        ModParticles.spawn(particle,e.getX()-v.x*k+dx,e.getY()-v.y*k+dz,e.getZ()-v.z*k-dx,0,0,0);
+                        continue;
+                    }
                     ModParticles.spawn(particle, e.getX() - v.x * k, e.getY() - v.y * k, e.getZ() - v.z * k,
                             (this.random.nextDouble() - 0.5) * 0.01, 0, (this.random.nextDouble() - 0.5) * 0.01);
                 }

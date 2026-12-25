@@ -27,6 +27,7 @@ public class CustomSkyModule extends Module {
     private final BooleanSetting customColor = register(new BooleanSetting("Custom Sky Color",
             "Tint the sky with your color; day and night brightness are kept", true));
     private final ColorSetting skyColor = register(new ColorSetting("Sky Color", "Color of the sky", 96, 140, 255, 255));
+    private final BooleanSetting twilight = register(new BooleanSetting("Studio Sunset","Shift the horizon through the Studio gradient",false));
     private final BooleanSetting customSunset = register(new BooleanSetting("Custom Sunset", "Your own sunrise and sunset color", false));
     private final ColorSetting sunsetColor = register(new ColorSetting("Sunset Color", "Sunrise and sunset glow", 255, 110, 150, 200));
     private final BooleanSetting aurora = register(new BooleanSetting("Aurora", "Northern lights at night", true));
@@ -59,9 +60,10 @@ public class CustomSkyModule extends Module {
             float max = Math.max(1, Math.max(ARGB.red(c), Math.max(ARGB.green(c), ARGB.blue(c)))) / 255f;
             state.skyColor = ARGB.color(ARGB.alpha(vanilla), ARGB.scaleRGB(c, Math.min(2f, bright / max)));
         }
-        if (this.customSunset.get() && ARGB.alpha(state.sunriseAndSunsetColor) > 0) {
+        if ((twilight.get() || this.customSunset.get()) && ARGB.alpha(state.sunriseAndSunsetColor) > 0) {
             int a = Math.min(ARGB.alpha(state.sunriseAndSunsetColor), this.sunsetColor.a());
-            state.sunriseAndSunsetColor = ARGB.color(a, this.sunsetColor.argb());
+            int tint=twilight.get()?NeonStudioModule.spectrum(ARGB.alpha(state.sunriseAndSunsetColor)/255f):this.sunsetColor.argb();
+            state.sunriseAndSunsetColor = ARGB.color(a,tint);
         }
     }
 
@@ -139,6 +141,7 @@ public class CustomSkyModule extends Module {
             }
         }
 
+        count=Math.min(count,256<<NeonStudioModule.detailLevel());
         for (int i = 0; i < count; i++) {
             float dx = this.starDirs[i * 4], dy = this.starDirs[i * 4 + 1], dz = this.starDirs[i * 4 + 2];
             float seed = this.starDirs[i * 4 + 3];
@@ -171,8 +174,8 @@ public class CustomSkyModule extends Module {
         float strength = this.auroraStrength.get() / 100f * night;
         int ca = this.auroraA.argb();
         int cb = this.auroraB.argb();
-        int bands = 3;
-        int seg = 72;
+        int bands = 1+NeonStudioModule.detailLevel();
+        int seg = 24*bands;
         for (int b = 0; b < bands; b++) {
             float phase = b * 1.7f;
             float dist = r * (0.75f + b * 0.08f);

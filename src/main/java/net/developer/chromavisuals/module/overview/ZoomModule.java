@@ -106,8 +106,7 @@ public class ZoomModule extends Module {
     /** Когда последний раз крутили колёсико (для подписи силы). */
     private long scrolledAt;
 
-    private boolean cinematicOn;
-    private boolean savedSmooth;
+    private static boolean cinematicOn, directorOn, savedSmooth;
     private boolean hudHidden;
     private boolean soundIn;
 
@@ -194,17 +193,27 @@ public class ZoomModule extends Module {
         mc.getSoundManager().play(SimpleSoundInstance.forUI(in ? SoundEvents.SPYGLASS_USE : SoundEvents.SPYGLASS_STOP_USING, 1f, 1f));
     }
 
-    private void setCinematic(Minecraft mc, boolean on) {
-        if (on == this.cinematicOn) {
-            return;
-        }
-        if (on) {
-            this.savedSmooth = mc.options.smoothCamera;
-            mc.options.smoothCamera = true;
-        } else {
-            mc.options.smoothCamera = this.savedSmooth;
-        }
-        this.cinematicOn = on;
+    public static void director(boolean active) {
+        updateSmoothing(Minecraft.getInstance(),cinematicOn,active);
+    }
+
+    private void setCinematic(Minecraft mc,boolean active) {
+        updateSmoothing(mc,active,directorOn);
+    }
+
+    private static void updateSmoothing(Minecraft mc,boolean zoom,boolean director) {
+        boolean before=cinematicOn || directorOn;
+        cinematicOn=zoom;
+        directorOn=director;
+        if (before==(zoom || director)) return;
+        if (!before) {
+            savedSmooth=mc.options.smoothCamera;
+            mc.options.smoothCamera=true;
+        } else mc.options.smoothCamera=savedSmooth;
+    }
+
+    public static void leaveWorld() {
+        updateSmoothing(Minecraft.getInstance(),false,false);
     }
 
     @Override

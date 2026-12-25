@@ -487,6 +487,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         net.developer.chromavisuals.module.effects.OptimizationModule.clientTick(client);
 
         if (client.player == null) {
+            if (lastConnection!=null) net.developer.chromavisuals.module.overview.ZoomModule.leaveWorld();
             if (lastConnection!=null) net.developer.chromavisuals.client.gui.StudioPanel.connection(false);
             lastConnection = null;
             return;

@@ -166,9 +166,9 @@ public class TargetHudModule extends Module implements HudDraggable {
             UiTheme.rrect(g,barX,barY,barW,5,2,UiTheme.withAlpha(0x44FFFFFF,appear));
             for (int i=0;i<steps;i++) {
                 int left=barX+barW*i/steps;
-                int right=Math.min(end,barX+barW*(i+1)/steps-(style.index()==2?1:0));
+                int segmentEnd=Math.min(end,barX+barW*(i+1)/steps-(style.index()==2?1:0));
                 int c=net.developer.chromavisuals.module.visuals.NeonStudioModule.spectrum(i/(float)(steps-1));
-                if (right>left) UiTheme.fill(g,left,barY,right,barY+5,UiTheme.withAlpha(c,appear));
+                if (segmentEnd>left) UiTheme.fill(g,left,barY,segmentEnd,barY+5,UiTheme.withAlpha(c,appear));
             }
         }
         if (absorption > 0f) {

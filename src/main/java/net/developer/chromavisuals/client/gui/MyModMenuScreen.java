@@ -163,6 +163,7 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void selectTab(int position) {
+        revealContent();
         ModConfig.currentTab = this.categories.get(position).ordinal();
         this.openModule = null;
         this.searchText = "";
@@ -172,6 +173,7 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void openModuleView(Module module) {
+        revealContent();
         ModConfig.recent.remove(module.name());
         ModConfig.recent.add(0,module.name());
         while (ModConfig.recent.size()>3) ModConfig.recent.removeLast();
@@ -182,6 +184,7 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void closeModuleView() {
+        revealContent();
         this.openModule = null;
         this.scroll.resetScroll();
         this.rebuildContent();
@@ -792,6 +795,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             case "Ground Aura" -> List.of("Style", "Color Mode", "Radius");
             case "Ambient Mist" -> List.of("Mist Type", "Colors", "Density");
             case "Optimization" -> List.of("Mode", "Target FPS", "Min Render Distance", "Limit Visual FX", "Skip Heavy Passes");
+            case "Motion Art" -> List.of("Companion","Season","Sword Trails");
             case "Neon Studio" -> List.of("Neon Palette", "Halo Style", "Neon Detail");
             default -> List.of("Style", "Mode", "Shape", "Color", "Size", "Speed", "Amount", "Scale");
         };
@@ -1068,7 +1072,8 @@ public class MyModMenuScreen extends MenuScreenBase {
             int dot = category == Category.STUDIO ? 0xFF53F3D0 : DOTS[Math.floorMod(this.index - 1, DOTS.length)];
             UiTheme.rrect(g, this.x + 8, this.y + this.h / 2 - 2, 4, 4, 2, dot);
             int iconColor = selected ? UiTheme.accentLight() : color;
-            Widgets.drawCategoryIcon(g, category, this.x + 24, this.y + this.h / 2, iconColor);
+            int lift=Math.round(this.hoverAnim*(float)Math.sin(System.nanoTime()/1.6e8));
+            Widgets.drawCategoryIcon(g, category, this.x + 24, this.y + this.h / 2-lift, iconColor);
             UiTheme.textFit(g, font, net.developer.chromavisuals.Translations.ui(category.displayName()), this.x + 36, ty, this.w - 40 - badgeW, color);
         }
 

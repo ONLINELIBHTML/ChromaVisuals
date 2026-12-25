@@ -4,7 +4,7 @@ import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
-import net.minecraft.client.Minecraft;
+import net.developer.chromavisuals.module.overview.ZoomModule;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -15,26 +15,15 @@ public final class DirectorModule extends Module {
     private final BooleanSetting smooth=register(new BooleanSetting("Smooth Camera","Ease mouse movement",true));
     private long last;
     private float amount;
-    private boolean old,owned;
     public DirectorModule(){
         super("Chroma Director","Smooth camera, dolly and cinema bars",Category.MEDIA,false);
         instance=this;
     }
     @Override public void onTick(){
-        if (!smooth.get()) { restore(); return; }
-        if (!owned) {
-            var o=Minecraft.getInstance().options;
-            old=o.smoothCamera;
-            o.smoothCamera=true;
-            owned=true;
-        }
+        ZoomModule.director(smooth.get());
     }
-    private void restore(){
-        if (owned) Minecraft.getInstance().options.smoothCamera=old;
-        owned=false;
-    }
-    @Override protected void onDisable(){ restore(); }
-    @Override public void onClientStopping(){ restore(); }
+    @Override protected void onDisable(){ ZoomModule.director(false); }
+    @Override public void onClientStopping(){ ZoomModule.director(false); }
     public static float lens(float original){
         var d=instance;
         if (d==null) return original;

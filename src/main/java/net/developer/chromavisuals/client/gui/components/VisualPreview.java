@@ -28,7 +28,7 @@ public final class VisualPreview extends UiElement {
 
     /** Функции, у которых есть превью. */
     private static final Set<String> SUPPORTED = Set.of("China Hat", "Aura", "Ground Aura", "Ambient Mist", "Trails",
-            "Elytra Trail", "Projectile Trails", "Jump Effect", "Landing Effect", "Chroma Cape");
+            "Elytra Trail", "Projectile Trails", "Jump Effect", "Landing Effect", "Chroma Cape","Motion Art","Neon Studio");
 
     /** Пока true, модель в превью поворачивается спиной (виден плащ). Читает миксин InventoryScreen. */
     public static boolean showBack;
@@ -188,6 +188,32 @@ public final class VisualPreview extends UiElement {
                     this.chinaHat(g, m, cx, fy, s);
                 }
             }
+            case "Neon Studio" -> {
+                if (back && bool(m,"Jump Halo",true)) {
+                    float t=time%1f;
+                    float r=num(m,"Halo Radius",1.35f)*s*t*(2-t);
+                    ellipseOutline(g,cx,fy,r,r*0.26f,UiTheme.withAlpha(NeonStudioModule.spectrum(t),1-t));
+                    int style=mode(m,"Halo Style");
+                    for (int i=0;i<18 && style>0;i++) {
+                        double a=i*0.3491+time*3;
+                        float d=style==4?(1+i%6)/6f:style==3?0.78f:0.9f;
+                        dot(g,cx+(int)(r*d*Math.cos(a)),fy+(int)(r*d*0.26*Math.sin(a))-(style==2?i%3*3:0),
+                                1-t,NeonStudioModule.spectrum(i/18f));
+                    }
+                }
+            }
+            case "Motion Art" -> {
+                if (back && bool(m,"Footprints",true)) for (int i=0;i<5;i++)
+                    dot(g,cx-(int)(i*s*0.26f),fy+i%2*4,1-i*0.18f,NeonStudioModule.spectrum(i*0.2f));
+                int pet=mode(m,"Companion");
+                if (!back && pet!=0) {
+                    int x=cx+(int)(s*0.78), y=fy-(int)(s*(1.6+0.1*Math.sin(time*3)));
+                    dot(g,x,y,1,NeonStudioModule.spectrum(0));
+                    if (pet==1) for (int k : new int[]{-1,1})
+                        line(g,x,y,x+k*5,y-(int)(5*Math.sin(time*12)),NeonStudioModule.spectrum(1));
+                    else ellipseOutline(g,x,y,6,3,NeonStudioModule.spectrum(1));
+                }
+            }
             case "Aura" -> this.aura(g, m, cx, fy, s, back);
             case "Ground Aura" -> {
                 if (back) {
@@ -277,7 +303,7 @@ public final class VisualPreview extends UiElement {
         boolean rb = bool(m, "Rainbow", false);
         float r = num(m, "Radius", 0.8f) * s;
         float spd = num(m, "Speed", 1f);
-        int n = 16;
+        int n = shape==5?3:16;
         for (int i = 0; i < n; i++) {
             float a = this.time * 1.6f * spd + i * (float) (Math.PI * 2 / n);
             float depth = (float) Math.sin(a);
@@ -288,11 +314,16 @@ public final class VisualPreview extends UiElement {
             float py = switch (shape) {
                 case 1 -> fy - 2.05f * s + depth * r * 0.15f;
                 case 2 -> fy - ((i / (float) n + this.time * 0.25f * spd) % 1f) * 2f * s;
-                case 3 -> fy - 1.0f * s + (float) Math.sin(a * 2) * s * 0.4f;
+                case 3,5,6 -> fy - 1.0f * s + (float) Math.sin(a * 2) * s * 0.4f;
                 case 4 -> fy - 1.3f * s - Math.abs((float) Math.cos(a)) * s * 0.4f;
                 default -> fy - 1.0f * s + depth * r * 0.2f;
             };
             int col = rb ? rainbow(this.time * 0.2f + i / (float) n) : c;
+            if (shape==5) ellipseOutline(g,Math.round(px),Math.round(py),5,2,NeonStudioModule.spectrum(1));
+            if (shape==6) {
+                double next=a+Math.PI*2/n;
+                line(g,Math.round(px),Math.round(py),cx+(int)(Math.cos(next)*r),fy-(int)(s*(1-Math.sin(next*2)*0.4)),NeonStudioModule.spectrum(1));
+            }
             dot(g, Math.round(px), Math.round(py), back ? 0.55f : 1f, col);
         }
     }
@@ -380,8 +411,10 @@ public final class VisualPreview extends UiElement {
                 default -> c1;
             };
             float a = bright * (1f - t) * 0.75f;
-            if (mode(m,"Style") == 2) {
+            if (mode(m,"Style") >= 2) {
                 int off = Math.round(th * 0.36f * (float)Math.sin(this.time*4 - t*9));
+                if (mode(m,"Style")==3) off=(int)(th*0.3*Math.sin(px*983.124));
+                if (mode(m,"Style")==4) off=(int)(th*0.25*Math.sin(time*2-t*5));
                 dot(g, px, fy - Math.round(startH + th*0.75f) + off, a, col);
                 dot(g, px, fy - Math.round(startH + th*0.75f) - off, a, cm == 4 ? NeonStudioModule.spectrum(1-t) : col);
                 continue;
