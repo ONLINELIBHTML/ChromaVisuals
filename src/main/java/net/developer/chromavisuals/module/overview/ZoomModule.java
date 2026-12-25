@@ -213,6 +213,8 @@ public class ZoomModule extends Module {
     }
 
     public static void leaveWorld() {
+        ZoomModule m = INSTANCE;
+        if (m != null) m.onDisable();
         updateSmoothing(Minecraft.getInstance(),false,false);
     }
 
@@ -222,6 +224,11 @@ public class ZoomModule extends Module {
         this.normalOn = false;
         this.farOn = false;
         this.progress = 0f;
+        this.farWasDown = false;
+        this.goingIn = false;
+        this.lastFrame = 0;
+        this.scrolledAt = 0;
+        this.lnShown = 0;
         this.current = 1f;
         this.amount = 0f;
         this.soundIn = false;

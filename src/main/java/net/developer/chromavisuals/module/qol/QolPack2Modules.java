@@ -108,9 +108,8 @@ public final class QolPack2Modules {
         }
 
         private static String format(double v) {
-            if (Double.isNaN(v) || Double.isInfinite(v)) {
-                return "∞";
-            }
+            if (Double.isNaN(v)) return "undefined";
+            if (Double.isInfinite(v)) return v < 0 ? "-∞" : "∞";
             return new BigDecimal(v).setScale(6, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
         }
 
@@ -229,6 +228,7 @@ public final class QolPack2Modules {
     public static final class DeathScreenshotModule extends Module {
         private boolean wasDead;
         private int delay = -1;
+        private Object world, owner;
         private final net.developer.chromavisuals.api.module.FolderSetting folder = register(
                 new net.developer.chromavisuals.api.module.FolderSetting("Save Folder",
                         "Where death screenshots are saved",
@@ -238,15 +238,27 @@ public final class QolPack2Modules {
             super("Death Screenshot", "Screenshot when you die", Category.OVERVIEW, false);
         }
 
+        @Override protected void onDisable() {
+            world = owner = null;
+            wasDead = false;
+            delay = -1;
+        }
+
         @Override
         public void onTick() {
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer p = mc.player;
-            if (p == null) {
-                this.wasDead = false;
+            if (p == null || mc.level == null) {
+                this.onDisable();
                 return;
             }
             boolean dead = p.isDeadOrDying();
+            if (world != mc.level || owner != p) {
+                world = mc.level;
+                owner = p;
+                wasDead = dead;
+                delay = -1;
+            }
             if (dead && !this.wasDead) {
                 // через 2 тика, чтобы на снимке был экран смерти
                 this.delay = 2;
@@ -315,6 +327,8 @@ public final class QolPack2Modules {
     public static final class ShareTrackModule extends Module {
         private final ModeSetting source = register(new ModeSetting("Source", "Which player to follow", new String[]{"YouTube Music", "Spotify", "Yandex Music", "Any"}, 3));
         private int wait;
+        private Object connection;
+        private boolean borrowed;
 
         public ShareTrackModule() {
             super("Share Track", "Key: send the current song to chat", Category.MEDIA, false);
@@ -322,17 +336,29 @@ public final class QolPack2Modules {
 
         @Override
         protected void onEnable() {
+            this.connection = Minecraft.getInstance().getConnection();
+            if (connection == null) {
+                this.setEnabled(false);
+                return;
+            }
             MediaSession.acquire();
+            borrowed = true;
             this.wait = 60;
         }
 
         @Override
         protected void onDisable() {
-            MediaSession.release();
+            if (borrowed) MediaSession.release();
+            borrowed = false;
+            connection = null;
         }
 
         @Override
         public void onTick() {
+            if (connection != Minecraft.getInstance().getConnection()) {
+                this.setEnabled(false);
+                return;
+            }
             MediaSession.Track t = MediaSession.pick(this.source.index());
             if (t != null && t.title() != null && !t.title().isBlank()) {
                 String text = "♫ " + (t.artist() == null || t.artist().isBlank() ? t.title() : t.artist() + " - " + t.title());
@@ -351,15 +377,27 @@ public final class QolPack2Modules {
                 new net.developer.chromavisuals.api.module.NumberSetting("Threshold", "Warn when ping goes above this", 100, 1000, 25, 250, " ms"));
         private boolean warned;
         private int timer;
+        private Object connection;
 
         public PingAlertModule() {
             super("Ping Alert", "Alert when your ping spikes", Category.PERFORMANCE, false);
         }
 
+        @Override protected void onDisable() {
+            connection = null;
+            warned = false;
+            timer = 0;
+        }
+
         @Override
         public void onTick() {
             Minecraft mc = Minecraft.getInstance();
-            if (++this.timer < 20 || mc.getConnection() == null || mc.player == null || mc.isLocalServer()) {
+            if (connection != mc.getConnection()) {
+                connection = mc.getConnection();
+                warned = false;
+                timer = 0;
+            }
+            if (mc.getConnection() == null || mc.player == null || mc.isLocalServer() || ++this.timer < 20) {
                 return;
             }
             this.timer = 0;
@@ -380,14 +418,24 @@ public final class QolPack2Modules {
     /** Уведомление о начале нового игрового дня. */
     public static final class NewDayToastModule extends Module {
         private long lastDay = -1;
+        private Object world;
 
         public NewDayToastModule() {
             super("New Day Toast", "Day number every morning", Category.WORLD, false);
         }
 
+        @Override protected void onDisable() {
+            world = null;
+            lastDay = -1;
+        }
+
         @Override
         public void onTick() {
             Minecraft mc = Minecraft.getInstance();
+            if (world != mc.level) {
+                world = mc.level;
+                lastDay = -1;
+            }
             if (mc.level == null || mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
                 this.lastDay = -1;
                 return;

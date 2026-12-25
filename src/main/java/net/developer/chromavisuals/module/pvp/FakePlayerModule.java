@@ -10,6 +10,7 @@ import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.api.module.TextSetting;
 import net.developer.chromavisuals.client.ActionKey;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -126,12 +127,18 @@ public class FakePlayerModule extends Module {
         super("Fake Player", "Training dummy. In single player it is a real player: vanilla knockback, spear, mace, "
                 + "wind charges, crystals, you can push it. On servers only you see it", Category.PVP, false);
         instance = this;
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            clearPendingDummy();
+            this.fake = null;
+            this.deadForGood = false;
+        });
     }
 
     // ---- настоящий игрок в одиночной игре (поля трогает и поток сервера)
     private volatile DummyServerPlayer serverDummy;
     private volatile UUID serverUuid;
     private volatile boolean spawnPending;
+    private volatile long spawnEpoch;
     private volatile boolean deadForGood;
     private volatile int serverTotems;
     private volatile boolean hadTotem;
@@ -179,9 +186,22 @@ public class FakePlayerModule extends Module {
         this.deadForGood = false;
     }
 
-    private void removeServerDummy() {
+    private synchronized DummyServerPlayer clearPendingDummy() {
+        this.spawnEpoch++;
+        this.spawnPending = false;
         DummyServerPlayer d = this.serverDummy;
         this.serverDummy = null;
+        this.serverUuid = null;
+        return d;
+    }
+
+    @Override public void onClientStopping() {
+        clearPendingDummy();
+        this.fake = null;
+    }
+
+    private void removeServerDummy() {
+        DummyServerPlayer d = clearPendingDummy();
         if (d != null) {
             net.minecraft.server.MinecraftServer server = d.level().getServer();
             if (server != null) {
@@ -203,7 +223,8 @@ public class FakePlayerModule extends Module {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer me = mc.player;
         if (mc.level == null || me == null) {
-            this.serverDummy = null;
+            clearPendingDummy();
+            this.fake = null;
             this.deadForGood = false;
             return;
         }
@@ -233,9 +254,9 @@ public class FakePlayerModule extends Module {
             this.velocity = Vec3.ZERO;
         }
         RemotePlayer f = this.fake;
-        if (!this.name.get().equals(f.getGameProfile().name()) || !gearKey().equals(this.gearKey)) {
+        if (!dummyName().equals(f.getGameProfile().name()) || !gearKey().equals(this.gearKey)) {
             // имя хранится в профиле, его не поменять на лету - пересоздаём
-            if (!this.name.get().equals(f.getGameProfile().name())) {
+            if (!dummyName().equals(f.getGameProfile().name())) {
                 Vec3 pos = f.position();
                 remove();
                 spawn(mc, me);
@@ -333,10 +354,14 @@ public class FakePlayerModule extends Module {
         return me.position().add(look.x * 3, 0, look.z * 3);
     }
 
+    private String dummyName() {
+        return DummyName.normalized(this.name.get());
+    }
+
     private void spawn(Minecraft mc, LocalPlayer me) {
         ClientLevel level = mc.level;
-        String n = this.name.get().isBlank() ? "Dummy" : this.name.get().trim();
-        UUID id = UUID.nameUUIDFromBytes(("chromavisuals-dummy:" + n).getBytes());
+        String n = dummyName();
+        UUID id = UUID.nameUUIDFromBytes(("chromavisuals-dummy:" + n).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         RemotePlayer f = new RemotePlayer(level, new GameProfile(id, n));
         f.setId(FAKE_ID);
         this.home = spawnPos(me);
@@ -408,7 +433,7 @@ public class FakePlayerModule extends Module {
     private void tickServerMode(Minecraft mc, LocalPlayer me, IntegratedServer server) {
         this.hostUuid = me.getUUID();
         DummyServerPlayer d = this.serverDummy;
-        String wantName = this.name.get().isBlank() ? "Dummy" : this.name.get().trim();
+        String wantName = dummyName();
         if (d != null && (d.isRemoved() || !d.getGameProfile().name().equals(wantName)
                 || d.level().dimension() != me.level().dimension())) {
             // сменили имя или измерение - пересоздаём рядом с вами
@@ -420,6 +445,7 @@ public class FakePlayerModule extends Module {
                 return;
             }
             this.spawnPending = true;
+            long requestEpoch = this.spawnEpoch;
             Vec3 pos = spawnPos(me);
             float yaw = me.getYRot() + 180f;
             net.minecraft.resources.ResourceKey<Level> dim = me.level().dimension();
@@ -427,21 +453,34 @@ public class FakePlayerModule extends Module {
             String n = wantName;
             server.execute(() -> {
                 try {
+                    if (requestEpoch != this.spawnEpoch) return;
                     ServerLevel level = server.getLevel(dim);
                     if (level == null || server.getPlayerList().getPlayer(id) != null) {
                         return;
                     }
-                    this.serverUuid = id;
                     this.home = pos;
                     this.serverTotems = (int) this.totems.get();
                     this.hadTotem = false;
                     this.serverGear = "";
-                    this.serverDummy = DummyServerPlayer.spawn(server, level, new GameProfile(id, n), new ServerBrain(),
+                    DummyServerPlayer created = DummyServerPlayer.spawn(server, level, new GameProfile(id, n), new ServerBrain(),
                             pos.x, pos.y, pos.z, yaw);
+                    boolean stale;
+                    synchronized (this) {
+                        stale = requestEpoch != this.spawnEpoch;
+                        if (!stale) {
+                            this.serverDummy = created;
+                            this.serverUuid = id;
+                        }
+                    }
+                    // A disable/disconnect while the integrated server was spawning
+                    // must not leave a new dummy in the world.
+                    if (stale) created.removeFromWorld();
                 } catch (RuntimeException e) {
                     org.slf4j.LoggerFactory.getLogger("chromavisuals").warn("Fake Player could not join the world", e);
                 } finally {
-                    this.spawnPending = false;
+                    synchronized (this) {
+                        if (requestEpoch == this.spawnEpoch) this.spawnPending = false;
+                    }
                 }
             });
             return;

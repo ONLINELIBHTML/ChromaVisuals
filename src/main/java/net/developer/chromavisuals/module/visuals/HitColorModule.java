@@ -22,8 +22,6 @@ import net.minecraft.world.entity.LivingEntity;
  */
 public class HitColorModule extends Module {
 
-    private static final int VANILLA = 0xB2FF0000;
-
     private final ModeSetting colorMode = register(new ModeSetting("Color Mode",
             "Static color or a rainbow that changes over time", new String[]{"Static", "Chroma"}, 0));
     private final ColorSetting color = register(new ColorSetting("Color", "Color of the hurt flash", 120, 80, 255, 180));
@@ -31,7 +29,11 @@ public class HitColorModule extends Module {
             "Small sparks of the same color fly out of a hurt mob", true));
     private final NumberSetting sparkCount = register(new NumberSetting("Spark Count", "Sparks per hit", 2, 30, 1, 10, ""));
 
-    private int applied = VANILLA;
+    private DynamicTexture activeTexture;
+    private NativeImage activeImage;
+    private int[] originalPixels;
+    private int appliedColor;
+    private boolean colorApplied;
 
     public HitColorModule() {
         super("Hit Color", "Hurt mobs flash in your color",
@@ -46,7 +48,8 @@ public class HitColorModule extends Module {
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
-        this.apply(mc, this.currentColor());
+        int argb = this.currentColor();
+        this.apply(mc, argb);
 
         if (!this.sparks.get() || mc.level == null || mc.player == null) {
             return;
@@ -54,8 +57,9 @@ public class HitColorModule extends Module {
 
         for (Entity e : mc.level.entitiesForRendering()) {
             if (e instanceof LivingEntity living && living.hurtTime == living.hurtDuration - 1 && living.hurtDuration > 0
-                    && e.distanceToSqr(mc.player) < 48 * 48 && !e.isInvisibleTo(mc.player)) {
-                int rgb = this.currentColor() & 0xFFFFFF;
+                    && e.distanceToSqr(mc.player) < 48 * 48
+                    && net.developer.chromavisuals.client.LegitVisibility.canSee(e)) {
+                int rgb = argb & 0xFFFFFF;
                 DustParticleOptions dust = new DustParticleOptions(rgb, 0.9f);
                 int n = Math.round(this.sparkCount.get());
                 for (int i = 0; i < n; i++) {
@@ -69,34 +73,65 @@ public class HitColorModule extends Module {
     }
 
     @Override
-    protected void onDisable() {
-        this.apply(Minecraft.getInstance(), VANILLA);
-    }
+    protected void onDisable() { restore(); }
 
     @Override
-    public void onClientStopping() {
-        this.apply(Minecraft.getInstance(), VANILLA);
-    }
+    public void onClientStopping() { restore(); }
 
     private void apply(Minecraft mc, int argb) {
-        if (argb == this.applied || mc.gameRenderer == null) {
-            return;
-        }
+        if (mc.gameRenderer == null) return;
         try {
             DynamicTexture texture = ((OverlayTextureAccessor) mc.gameRenderer.overlayTexture()).chromavisuals$texture();
-            NativeImage pixels = texture.getPixels();
-            if (pixels == null) {
-                return;
+            if (texture != activeTexture) {
+                restore();
+                activeTexture = texture;
             }
-            for (int y = 0; y < 8; y++) {
-                for (int x = 0; x < 16; x++) {
-                    pixels.setPixel(x, y, argb);
+            if (texture == null) return;
+            NativeImage pixels = texture.getPixels();
+            if (pixels == null || pixels.getWidth() < 16 || pixels.getHeight() < 8) return;
+            if (activeImage != pixels) {
+                activeImage = pixels;
+                originalPixels = null;
+                colorApplied = false;
+            }
+            if (colorApplied && appliedColor == argb) return;
+            if (originalPixels == null) {
+                int[] snapshot = new int[16 * 8];
+                for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) {
+                    snapshot[y * 16 + x] = pixels.getPixel(x, y);
                 }
+                originalPixels = snapshot;
+            }
+            colorApplied = false;
+            for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) {
+                pixels.setPixel(x, y, argb);
             }
             texture.upload();
-            this.applied = argb;
+            appliedColor = argb;
+            colorApplied = true;
         } catch (RuntimeException ignored) {
-            // Текстура ещё не создана - попробуем на следующем тике
+            // Texture may have been replaced by a resource reload; retry on the next tick.
+        }
+    }
+
+    private void restore() {
+        try {
+            if (activeTexture != null && originalPixels != null) {
+                NativeImage pixels = activeTexture.getPixels();
+                if (pixels != null && pixels == activeImage && pixels.getWidth() >= 16 && pixels.getHeight() >= 8) {
+                    for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) {
+                        pixels.setPixel(x, y, originalPixels[y * 16 + x]);
+                    }
+                    activeTexture.upload();
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // An already-disposed texture no longer affects the renderer.
+        } finally {
+            activeTexture = null;
+            activeImage = null;
+            originalPixels = null;
+            colorApplied = false;
         }
     }
 }

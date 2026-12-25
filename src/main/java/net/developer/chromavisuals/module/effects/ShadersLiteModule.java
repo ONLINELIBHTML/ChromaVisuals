@@ -90,7 +90,8 @@ public class ShadersLiteModule extends Module {
     }
 
     public boolean gradeEnabled() {
-        return this.filter.index() != 0 || Math.abs(this.contrast.get() - 1f) > 0.01f
+        if (this.filter.index() != 0) return this.filterStrength.get() > 0f;
+        return Math.abs(this.contrast.get() - 1f) > 0.01f
                 || Math.abs(this.saturation.get() - 1f) > 0.01f || Math.abs(this.brightness.get() - 1f) > 0.01f;
     }
 

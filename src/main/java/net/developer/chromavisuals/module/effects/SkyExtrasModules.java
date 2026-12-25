@@ -8,6 +8,7 @@ import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.client.mixin.LevelWeatherAccessor;
 import net.developer.chromavisuals.client.render.WorldDraw;
+import net.developer.chromavisuals.module.visuals.NeonStudioModule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.Level;
@@ -24,7 +25,7 @@ public final class SkyExtrasModules {
     }
 
     private static float dayTime(ClientLevel level) {
-        return level.getDefaultClockTime() % 24000L;
+        return Math.floorMod(level.getDefaultClockTime(), 24000L);
     }
 
     /** Радуга напротив солнца, когда кончается дождь. */
@@ -36,8 +37,9 @@ public final class SkyExtrasModules {
         private final NumberSetting duration = register(new NumberSetting("Duration", "How long it stays after the rain", 30, 300, 10, 120, "s"));
         private final NumberSetting brightness = register(new NumberSetting("Brightness", "How bright it is", 10, 100, 5, 45, "%"));
 
-        private boolean wasRaining;
-        private long rainEnded = -1;
+        private boolean wasRaining, ended;
+        private long rainEnded;
+        private ClientLevel world;
 
         public RainbowModule() {
             super("Rainbow", "Rainbow after the rain", Category.EFFECTS, false);
@@ -47,18 +49,24 @@ public final class SkyExtrasModules {
         @Override
         public void onTick() {
             ClientLevel level = Minecraft.getInstance().level;
-            if (level == null) {
+            if (level == null || level.dimension() != Level.OVERWORLD) { reset(); return; }
+            boolean raining = ((LevelWeatherAccessor) level).chromavisuals$rainLevel() > 0.2f;
+            if (world != level) {
+                reset(); world = level; wasRaining = raining;
                 return;
             }
-            boolean raining = ((LevelWeatherAccessor) level).chromavisuals$rainLevel() > 0.2f;
-            if (this.wasRaining && !raining) {
-                this.rainEnded = System.currentTimeMillis();
+            if (wasRaining && !raining) {
+                rainEnded = System.nanoTime();
+                ended = true;
             }
-            if (raining) {
-                this.rainEnded = -1;
-            }
-            this.wasRaining = raining;
+            if (raining) ended = false;
+            wasRaining = raining;
         }
+
+        @Override
+        protected void onDisable() { reset(); }
+
+        private void reset() { world = null; wasRaining = ended = false; }
 
         private float strength(ClientLevel level) {
             float t = dayTime(level);
@@ -69,11 +77,11 @@ public final class SkyExtrasModules {
                 return 1f;
             }
             float rain = ((LevelWeatherAccessor) level).chromavisuals$rainLevel();
-            if (this.rainEnded < 0) {
+            if (!ended || world != level) {
                 // дождь стихает: радуга понемногу проявляется
                 return rain < 0.6f && rain > 0f ? (0.6f - rain) / 0.6f : 0f;
             }
-            float age = (System.currentTimeMillis() - this.rainEnded) / 1000f;
+            float age = Math.max(0f, (System.nanoTime() - rainEnded) / 1e9f);
             float life = this.duration.get();
             if (age > life) {
                 return 0f;
@@ -98,7 +106,7 @@ public final class SkyExtrasModules {
             Vector3f v = new Vector3f(anti).cross(u).normalize();
             VertexConsumer vc = f.glow();
             PoseStack.Pose pose = f.pose;
-            int segments = 96;
+            int segments = switch (NeonStudioModule.detailLevel()) { case 0 -> 32; case 1 -> 64; default -> 96; };
             float bandWidth = (float) Math.toRadians(1.6);
             float inner = (float) Math.toRadians(42) - bandWidth * BANDS.length;
             for (int b = 0; b < BANDS.length; b++) {
@@ -138,12 +146,12 @@ public final class SkyExtrasModules {
 
     /** Падающие звёзды ночью при ясном небе. */
     public static final class ShootingStarsModule extends Module {
-        private static final float RADIUS = 70f;
-
         private final NumberSetting frequency = register(new NumberSetting("Frequency", "How often stars fall", 1, 10, 1, 4, ""));
 
-        private final List<float[]> stars = new ArrayList<>();
+        private record Star(float sx, float sy, float sz, float dx, float dy, float dz, long born) {}
+        private final List<Star> stars = new ArrayList<>();
         private final Random random = new Random();
+        private ClientLevel world;
 
         public ShootingStarsModule() {
             super("Shooting Stars", "Shooting stars at night", Category.EFFECTS, false);
@@ -151,56 +159,59 @@ public final class SkyExtrasModules {
         }
 
         @Override
+        protected void onDisable() { stars.clear(); world = null; }
+
+        @Override
         public void onTick() {
             ClientLevel level = Minecraft.getInstance().level;
+            if (level != world) {
+                stars.clear(); world = level;
+            }
             if (level == null || level.dimension() != Level.OVERWORLD) {
-                this.stars.clear();
+                stars.clear();
                 return;
             }
+            long now = System.nanoTime();
+            stars.removeIf(s -> now - s.born >= 1_100_000_000L || now - s.born < 0);
+            int cap = 2 + 2 * NeonStudioModule.detailLevel();
+            while (stars.size() > cap) stars.remove(0);
+            if (stars.size() >= cap) return;
             float t = dayTime(level);
             boolean night = t > 13000 && t < 23000;
             boolean clear = ((LevelWeatherAccessor) level).chromavisuals$rainLevel() < 0.2f;
-            if (night && clear && this.random.nextFloat() < this.frequency.get() * 0.006f) {
-                double yaw = this.random.nextDouble() * Math.PI * 2;
-                double pitch = Math.toRadians(25 + this.random.nextDouble() * 45);
-                double heading = this.random.nextDouble() * Math.PI * 2;
-                // x, y, z старта; направление движения; время рождения
-                float sx = (float) (Math.cos(yaw) * Math.cos(pitch));
-                float sy = (float) Math.sin(pitch);
-                float sz = (float) (Math.sin(yaw) * Math.cos(pitch));
-                float dx = (float) Math.cos(heading) * 0.8f;
-                float dy = -0.45f;
-                float dz = (float) Math.sin(heading) * 0.8f;
-                this.stars.add(new float[]{sx, sy, sz, dx, dy, dz, System.currentTimeMillis() % 1_000_000L});
+            if (night && clear && random.nextFloat() < frequency.get() * 0.006f) {
+                double yaw = random.nextDouble() * Math.PI * 2;
+                double pitch = Math.toRadians(25 + random.nextDouble() * 45);
+                double heading = random.nextDouble() * Math.PI * 2;
+                float sx = (float)(Math.cos(yaw) * Math.cos(pitch));
+                float sy = (float)Math.sin(pitch);
+                float sz = (float)(Math.sin(yaw) * Math.cos(pitch));
+                float dx = (float)Math.cos(heading) * 0.8f;
+                float dz = (float)Math.sin(heading) * 0.8f;
+                stars.add(new Star(sx, sy, sz, dx, -0.45f, dz, now));
             }
         }
 
         private void render(WorldDraw.Frame f) {
-            if (!this.isEnabled() || this.stars.isEmpty()) {
-                return;
-            }
-            VertexConsumer vc = f.glow();
-            long now = System.currentTimeMillis() % 1_000_000L;
-            this.stars.removeIf(s -> now - (long) s[6] > 1100 || now < s[6]);
-            for (float[] s : this.stars) {
-                float age = (now - s[6]) / 1000f;
-                float head = Math.min(1f, age / 0.7f) * 0.35f;
-                float tail = Math.max(0f, head - 0.18f);
-                float fade = age < 0.7f ? 1f : Math.max(0f, 1f - (age - 0.7f) / 0.4f);
-                Vector3f h = point(s, head);
-                Vector3f tl = point(s, tail);
-                Vector3f side = new Vector3f(h).sub(tl).cross(h).normalize().mul(0.35f);
-                int headCol = (Math.round(240 * fade) << 24) | 0xFFFFFF;
+            Minecraft mc = Minecraft.getInstance();
+            if (!isEnabled() || world == null || mc.level != world || stars.isEmpty()) return;
+            long now = System.nanoTime();
+            VertexConsumer vc = null;
+            int limit = Math.min(stars.size(), 2 + 2 * NeonStudioModule.detailLevel());
+            for (int i = stars.size() - 1; i >= stars.size() - limit; i--) {
+                Star s = stars.get(i);
+                float age = (now - s.born) / 1e9f;
+                var trail = ShootingStarPath.sample(s.sx, s.sy, s.sz, s.dx, s.dy, s.dz, age);
+                if (trail == null) continue;
+                if (vc == null) vc = f.glow();
+                var h = trail.head(); var tl = trail.tail(); var side = trail.side();
+                int headCol = (Math.round(240 * trail.fade()) << 24) | 0xFFFFFF;
                 int tailCol = 0x00A0C8FF;
-                vc.addVertex(f.pose, tl.x, tl.y, tl.z).setColor(tailCol);
-                vc.addVertex(f.pose, h.x - side.x, h.y - side.y, h.z - side.z).setColor(headCol);
-                vc.addVertex(f.pose, h.x + side.x, h.y + side.y, h.z + side.z).setColor(headCol);
-                vc.addVertex(f.pose, tl.x, tl.y, tl.z).setColor(tailCol);
+                vc.addVertex(f.pose, tl.x(), tl.y(), tl.z()).setColor(tailCol);
+                vc.addVertex(f.pose, h.x() - side.x(), h.y() - side.y(), h.z() - side.z()).setColor(headCol);
+                vc.addVertex(f.pose, h.x() + side.x(), h.y() + side.y(), h.z() + side.z()).setColor(headCol);
+                vc.addVertex(f.pose, tl.x(), tl.y(), tl.z()).setColor(tailCol);
             }
-        }
-
-        private static Vector3f point(float[] s, float k) {
-            return new Vector3f(s[0] + s[3] * k, s[1] + s[4] * k, s[2] + s[5] * k).normalize().mul(RADIUS);
         }
     }
 }

@@ -52,9 +52,7 @@ public final class QolPackModules {
             super("Reconnect Button", "Reconnect button after a kick", Category.OVERVIEW, false);
             ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
                 ServerData server = mc.getCurrentServer();
-                if (server != null && !server.isRealm()) {
-                    this.last = server;
-                }
+                this.last = server != null && !server.isRealm() ? server : null;
             });
             ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
                 if (!this.isEnabled() || !(screen instanceof DisconnectedScreen) || this.last == null) {
@@ -68,7 +66,7 @@ public final class QolPackModules {
                 Screens.getWidgets(screen).add(this.button);
                 ScreenEvents.afterTick(screen).register(s -> {
                     int delay = Math.round(this.autoDelay.get());
-                    if (this.button == null || delay <= 0) {
+                    if (!this.isEnabled() || this.button == null || delay <= 0) {
                         return;
                     }
                     this.button.setMessage(Component.literal(this.label(mc)));
@@ -90,7 +88,13 @@ public final class QolPackModules {
             return text;
         }
 
+        @Override protected void onDisable() {
+            if (this.button != null) this.button.active = false;
+            this.button = null;
+        }
+
         private void connect(Minecraft mc) {
+            if (!this.isEnabled() || this.button == null) return;
             ServerData data = this.last;
             this.button = null;
             if (data == null) {
@@ -201,6 +205,10 @@ public final class QolPackModules {
             instance = this;
         }
 
+        @Override protected void onEnable() {
+            this.lastActive = System.currentTimeMillis();
+        }
+
         @Override
         public void onTick() {
             Minecraft mc = Minecraft.getInstance();
@@ -273,15 +281,19 @@ public final class QolPackModules {
         }
 
         private static void apply(float g) {
-            for (SoundSource s : SoundSource.values()) {
-                Minecraft.getInstance().getSoundManager().updateCategoryVolume(s, g);
-            }
+            Minecraft mc = Minecraft.getInstance();
+            // Attenuate only the actual master output, without replacing the
+            // player's configured master or per-category slider values.
+            float base = mc.options.getSoundSourceVolume(SoundSource.MASTER);
+            mc.getSoundManager().updateCategoryVolume(SoundSource.MASTER, base * g);
         }
     }
 
     /** Окно без рамки на весь экран: быстрый Alt+Tab, как у оконного режима. */
     public static final class BorderlessWindowModule extends Module {
         private int[] saved;
+        private boolean originalFullscreen;
+        private int originalDecorated;
 
         public BorderlessWindowModule() {
             super("Borderless Window", "Borderless fullscreen", Category.PERFORMANCE, false);
@@ -290,11 +302,13 @@ public final class QolPackModules {
         @Override
         protected void onEnable() {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.getWindow().isFullscreen()) {
+            long h = mc.getWindow().handle();
+            originalFullscreen = mc.getWindow().isFullscreen();
+            originalDecorated = GLFW.glfwGetWindowAttrib(h, GLFW.GLFW_DECORATED);
+            if (originalFullscreen) {
                 mc.getWindow().toggleFullScreen();
                 mc.options.fullscreen().set(false);
             }
-            long h = mc.getWindow().handle();
             int[] x = new int[1];
             int[] y = new int[1];
             int[] w = new int[1];
@@ -321,6 +335,7 @@ public final class QolPackModules {
             }
             GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
             if (mode == null) {
+                this.setEnabled(false);
                 return;
             }
             int[] mx = new int[1];
@@ -332,13 +347,22 @@ public final class QolPackModules {
         }
 
         @Override
-        protected void onDisable() {
-            long h = Minecraft.getInstance().getWindow().handle();
-            GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_DECORATED, GLFW.GLFW_TRUE);
-            if (this.saved != null) {
-                GLFW.glfwSetWindowPos(h, this.saved[0], Math.max(30, this.saved[1]));
-                GLFW.glfwSetWindowSize(h, this.saved[2], this.saved[3]);
+        protected void onDisable() { restoreWindow(); }
+
+        @Override public void onClientStopping() { restoreWindow(); }
+
+        private void restoreWindow() {
+            if (saved == null) return;
+            Minecraft mc = Minecraft.getInstance();
+            long h = mc.getWindow().handle();
+            GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_DECORATED, originalDecorated);
+            GLFW.glfwSetWindowPos(h, saved[0], saved[1]);
+            GLFW.glfwSetWindowSize(h, saved[2], saved[3]);
+            if (originalFullscreen && !mc.getWindow().isFullscreen()) {
+                mc.getWindow().toggleFullScreen();
+                mc.options.fullscreen().set(true);
             }
+            saved = null;
         }
     }
 
@@ -413,7 +437,8 @@ public final class QolPackModules {
         @Override
         protected void onEnable() {
             // встроенный плеер управляется напрямую
-            if (net.developer.chromavisuals.media.player.MusicPlayer.current() != null) {
+            if (MediaKeyRouting.localPlayback(this.vk)
+                    && net.developer.chromavisuals.media.player.MusicPlayer.current() != null) {
                 switch (this.vk) {
                     case 0xB0 -> net.developer.chromavisuals.media.player.MusicPlayer.next();
                     case 0xB1 -> net.developer.chromavisuals.media.player.MusicPlayer.previous();

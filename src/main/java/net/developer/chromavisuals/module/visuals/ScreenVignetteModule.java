@@ -30,8 +30,9 @@ public class ScreenVignetteModule extends Module {
         }
 
         float maxHealth = client.player.getMaxHealth();
-        if (maxHealth <= 0) return;
+        if (!Float.isFinite(maxHealth) || maxHealth <= 0) return;
         float healthFrac = client.player.getHealth() / maxHealth;
+        if (!Float.isFinite(healthFrac)) return;
         float threshold = this.triggerHealthFraction.get();
 
         if (healthFrac >= threshold) {

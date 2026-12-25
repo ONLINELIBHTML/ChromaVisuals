@@ -29,6 +29,7 @@ public class RulerModule extends Module {
     private final ColorSetting color = register(new ColorSetting("Color", "Color of the measuring box", 255, 200, 60, 255));
     private BlockPos a;
     private BlockPos b;
+    private Object world;
     private final double[] proj = new double[3];
 
     public RulerModule() {
@@ -38,6 +39,11 @@ public class RulerModule extends Module {
 
     @Override
     protected void onDisable() {
+        this.clearPoints();
+        this.world = null;
+    }
+
+    private void clearPoints() {
         this.a = null;
         this.b = null;
     }
@@ -49,6 +55,12 @@ public class RulerModule extends Module {
 
     @Override
     public void onTick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (this.world != mc.level) {
+            this.world = mc.level;
+            clearPoints();
+        }
+        if (mc.level == null || mc.player == null) return;
         if (ActionKey.pressed(this.pointKey)) {
             BlockPos pos = this.looked();
             if (pos != null) {
@@ -67,7 +79,7 @@ public class RulerModule extends Module {
     }
 
     private void render(Frame f) {
-        if (this.isEnabled() && this.a != null) {
+        if (this.isEnabled() && this.a != null && this.world == Minecraft.getInstance().level) {
             BlockPos e = this.end();
             if (e == null) {
                 e = this.a;
@@ -93,7 +105,7 @@ public class RulerModule extends Module {
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (this.a != null && !mc.options.hideGui && ModConfig.hudEnabled && WorldProjector.begin(mc)) {
+        if (this.a != null && this.world == mc.level && !mc.options.hideGui && ModConfig.hudEnabled && WorldProjector.begin(mc)) {
             BlockPos e = this.end();
             if (e == null) {
                 e = this.a;

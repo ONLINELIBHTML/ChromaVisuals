@@ -18,7 +18,7 @@ public class JumpEffectModule extends Module {
     public final ModeSetting particleType = register(new ModeSetting("Particle Type", "Particle type for the jump effect", new String[]{"Cloud", "Dust", "Smoke"}, 0));
 
     private boolean wasOnGround;
-    private int playerId;
+    private Object owner, world;
     private double lastY;
 
     public JumpEffectModule() {
@@ -26,7 +26,9 @@ public class JumpEffectModule extends Module {
     }
 
     @Override
-    protected void onDisable() { wasOnGround = false; }
+    protected void onDisable() { reset(); }
+
+    private void reset() { wasOnGround = false; owner = world = null; }
 
     @Override
     public void onTick() {
@@ -34,13 +36,17 @@ public class JumpEffectModule extends Module {
         var level = Minecraft.getInstance().level;
 
         if (player == null || level == null) {
+            reset();
             return;
         }
 
         boolean onGround = player.onGround();
-        if (playerId != System.identityHashCode(player)) {
-            playerId = System.identityHashCode(player);
-            wasOnGround = false;
+        if (owner != player || world != level) {
+            reset();
+            owner = player; world = level;
+            wasOnGround = onGround;
+            lastY = player.getY();
+            return;
         }
 
         if (this.wasOnGround && !onGround && player.getY() - lastY > 0.12 && player.getY() - lastY < 1.5

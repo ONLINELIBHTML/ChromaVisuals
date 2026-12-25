@@ -55,7 +55,7 @@ public final class WinterRenderer {
         WinterModule module = WinterModule.INSTANCE;
         Minecraft mc = Minecraft.getInstance();
 
-        if (module == null || !module.isEnabled() || mc.level == null || mc.player == null) {
+        if (module == null || !module.isEnabled() || mc.level == null || mc.player == null || !module.tracks(mc.level)) {
             return;
         }
 

@@ -78,46 +78,48 @@ public class WaypointListScreen extends MenuScreenBase {
 
         int x = this.winX + 16;
         int w = this.winW - 32;
-        int y = this.winY + HEADER_H + 14;
-
-        int buttonW = 132;
-        int cancelW = 76;
+        boolean compact = w < 460;
+        int y = this.winY + HEADER_H + (compact ? 6 : 14);
+        int rowH = compact ? 22 : 26;
+        int buttonW = compact ? Math.min(94, w / 3) : 132;
+        int cancelW = compact ? Math.min(64, w / 4) : 76;
+        int gap = compact ? 4 : 8;
 
         this.nameField = new TextField("Waypoint name (optional)").maxLength(32)
                 .onChange(text -> this.nameText = text)
                 .onEnter(this::onAddOrRename);
-        this.addField(this.nameField, x, y, w - buttonW - cancelW - 16, 26);
+        this.addField(this.nameField, x, y, w - buttonW - cancelW - gap * 2, rowH);
         this.nameField.setValue(this.nameText);
 
         this.addButton = this.addFixed(new Widgets.Button("", Widgets.Button.PRIMARY, this::onAddOrRename),
-                x + w - buttonW - cancelW - 8, y, buttonW, 26);
+                x + w - buttonW - cancelW - gap, y, buttonW, rowH);
         this.cancelButton = this.addFixed(new Widgets.Button("Cancel", Widgets.Button.NEUTRAL, this::cancelRename),
-                x + w - cancelW, y, cancelW, 26);
+                x + w - cancelW, y, cancelW, rowH);
 
-        // Вторая строка: метка по координатам
-        int cy = y + 26 + 8;
-        int gap = 8;
-        int dimW = 118;
-        int addW = 118;
-        int fw = Math.max(40, (w - dimW - addW - gap * 4) / 3);
-
+        int cy = y + rowH + gap;
+        int dimW = compact ? (w-gap)/2 : 118;
+        int addW = compact ? w-gap-dimW : 118;
+        int fw = compact ? (w-gap*2)/3 : Math.max(40, (w-dimW-addW-gap*4)/3);
         this.coordX = this.coordField("X", x, cy, fw, text -> this.coordXText = text, this.coordXText);
         this.coordY = this.coordField("Y", x + fw + gap, cy, fw, text -> this.coordYText = text, this.coordYText);
         this.coordZ = this.coordField("Z", x + (fw + gap) * 2, cy, fw, text -> this.coordZText = text, this.coordZText);
 
+        int actionY = compact ? cy + 28 + gap : cy;
+        int actionX = compact ? x : x + (fw + gap) * 3;
+        int actionH = compact ? 22 : 28;
         this.dimButton = this.addFixed(new Widgets.Button("", Widgets.Button.NEUTRAL, () -> {
             this.dimIndex = (this.dimIndex + 1) % DIM_LABELS.length;
             this.refreshButtons();
-        }), x + (fw + gap) * 3, cy, dimW, 28);
+        }), actionX, actionY, dimW, actionH);
         this.dimButton.tooltip("Which world to create the waypoint in. Current world means the one you are in now");
         this.addCoordButton = this.addFixed(new Widgets.Button("Add point", Widgets.Button.PRIMARY,
-                this::onAddByCoordinates), x + w - addW, cy, addW, 28);
+                this::onAddByCoordinates), x + w - addW, actionY, addW, actionH);
 
         this.refreshButtons();
 
-        int listTop = cy + 28 + 12;
+        int listTop = actionY + actionH + (compact ? 6 : 12);
         int listH = this.winY + this.winH - 30 - listTop;
-        this.scroll.setBounds(x, listTop, w - 8, Math.max(40, listH));
+        this.scroll.setBounds(x, listTop, w - 8, Math.max(18, listH));
 
         this.fillList();
     }

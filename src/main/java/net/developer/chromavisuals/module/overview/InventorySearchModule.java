@@ -39,7 +39,7 @@ public class InventorySearchModule extends Module {
             if (!this.isEnabled() || !(screen instanceof AbstractContainerScreen<?> cs) || screen instanceof CreativeModeInventoryScreen) {
                 return;
             }
-            this.query = "";
+            resetBox();
             this.owner = cs;
             this.box = new EditBox(mc.font, 0, 0, 100, 12, Component.literal("Search"));
             this.box.setHint(Component.literal("Search..."));
@@ -48,7 +48,7 @@ public class InventorySearchModule extends Module {
             layout(cs);
             Screens.getWidgets(screen).add(this.box);
             ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> {
-                if (this.box == null || !this.box.isFocused()) {
+                if (!this.isEnabled() || this.owner != s || this.box == null || !this.box.isFocused()) {
                     return true;
                 }
                 if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
@@ -63,13 +63,25 @@ public class InventorySearchModule extends Module {
                 this.box.keyPressed(event);
                 return false;
             });
+            ScreenEvents.remove(screen).register(s -> {
+                if (this.owner == s) resetBox();
+            });
         });
     }
 
-    @Override
-    protected void onDisable() {
+    private void resetBox() {
+        if (this.box != null) {
+            this.box.setFocused(false);
+            this.box.visible = false;
+            if (owner != null && owner.getFocused() == box) owner.setFocused(null);
+        }
+        this.box = null;
+        this.owner = null;
         this.query = "";
     }
+
+    @Override
+    protected void onDisable() { resetBox(); }
 
     public static void layout(AbstractContainerScreen<?> screen) {
         InventorySearchModule m = INSTANCE;
@@ -86,7 +98,8 @@ public class InventorySearchModule extends Module {
 
     public static void drawOverlay(GuiGraphicsExtractor g, Slot slot) {
         InventorySearchModule m = INSTANCE;
-        if (m == null || !m.isEnabled() || m.query.isEmpty()) {
+        if (m == null || !m.isEnabled() || m.query.isEmpty()
+                || net.minecraft.client.Minecraft.getInstance().screen != m.owner) {
             return;
         }
         if (slot.hasItem() && matches(slot.getItem(), m.query)) {

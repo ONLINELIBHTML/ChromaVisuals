@@ -9,8 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 
-import java.util.Locale;
-
 /**
  * Chat Notify: подсвечивает в сообщениях ваш ник и ваши слова (только сами слова) и играет звук.
  * Друзья добавляются в поле "Friends" на странице функции (ники через запятую).
@@ -65,11 +63,8 @@ public class ChatNotifyModule extends Module {
         }
         String name = mc.player.getGameProfile().name();
         String full = contents.getString();
-        String lower = full.toLowerCase(Locale.ROOT);
-        if (lower.length() != full.length()) {
-            // редкие буквы меняют длину при смене регистра, тогда позиции бы съехали
-            lower = full;
-        }
+        // Match case-insensitively in the original text, retaining component offsets.
+        String lower = full;
         int off = timeEnd(lower);
         // Ищем только в сообщениях игроков: "<Ник> текст", "[Ник] текст", "Ранг Ник: текст".
         // Ответы команд вроде "Teleported Ник to ..." не подсвечиваются.
@@ -79,7 +74,7 @@ public class ChatNotifyModule extends Module {
         }
         int bodyStart = off + sep;
         String sender = lower.substring(off, bodyStart);
-        String me = name.toLowerCase(Locale.ROOT);
+        String me = name;
         if (containsWord(sender, me) && !m.mine.get()) {
             return contents;
         }
@@ -138,24 +133,17 @@ public class ChatNotifyModule extends Module {
 
     private static void markList(java.util.List<int[]> marks, String lower, int from, int to, String list, int rgb) {
         for (String w : list.split("[,;]")) {
-            markWords(marks, lower, from, to, w.trim().toLowerCase(Locale.ROOT), rgb);
+            markWords(marks, lower, from, to, w.trim(), rgb);
         }
     }
 
     /** Отмечает каждое вхождение слова целиком (не кусок другого слова) в промежутке [from, to). */
     private static void markWords(java.util.List<int[]> marks, String text, int from, int to, String word, int rgb) {
-        if (word.isEmpty()) {
-            return;
-        }
-        int i = text.indexOf(word, from);
-        while (i >= 0 && i + word.length() <= to) {
+        int i = ChatAuditSupport.findWord(text, word, from, to);
+        while (i >= 0) {
             int end = i + word.length();
-            boolean startOk = i == 0 || !Character.isLetterOrDigit(text.charAt(i - 1));
-            boolean endOk = end >= text.length() || !Character.isLetterOrDigit(text.charAt(end));
-            if (startOk && endOk && !overlaps(marks, i, end)) {
-                marks.add(new int[]{i, end, rgb});
-            }
-            i = text.indexOf(word, i + 1);
+            if (!overlaps(marks, i, end)) marks.add(new int[]{i, end, rgb});
+            i = ChatAuditSupport.findWord(text, word, end, to);
         }
     }
 
@@ -201,16 +189,6 @@ public class ChatNotifyModule extends Module {
     }
 
     private static boolean containsWord(String text, String word) {
-        int i = text.indexOf(word);
-        while (i >= 0) {
-            boolean startOk = i == 0 || !Character.isLetterOrDigit(text.charAt(i - 1));
-            int end = i + word.length();
-            boolean endOk = end >= text.length() || !Character.isLetterOrDigit(text.charAt(end));
-            if (startOk && endOk) {
-                return true;
-            }
-            i = text.indexOf(word, i + 1);
-        }
-        return false;
+        return ChatAuditSupport.findWord(text, word, 0, text.length()) >= 0;
     }
 }

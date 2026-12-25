@@ -59,12 +59,12 @@ public class TntTimerModule extends Module {
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (this.visible.isEmpty() || mc.options.hideGui || !ModConfig.hudEnabled || !WorldProjector.begin(mc)) {
+        if (mc.player == null || mc.level == null || this.visible.isEmpty() || mc.options.hideGui || !ModConfig.hudEnabled || !WorldProjector.begin(mc)) {
             return;
         }
         float partial = deltaTracker.getGameTimeDeltaPartialTick(false);
         for (PrimedTnt e : this.visible) {
-            if (e.isRemoved()) {
+            if (e.isRemoved() || e.level() != mc.level) {
                 continue;
             }
             double x = e.xo + (e.getX() - e.xo) * partial;
@@ -85,11 +85,14 @@ public class TntTimerModule extends Module {
             int w = ModFont.width(mc.font, text);
             var pose = g.pose();
             pose.pushMatrix();
-            pose.translate((float) this.proj[0], (float) this.proj[1]);
-            pose.scale(scale, scale);
-            UiTheme.rrect(g, -w / 2 - 3, -6, w + 6, 12, 3, 0x90101018);
-            ModFont.draw(g, mc.font, text, -w / 2, -4, color, false);
-            pose.popMatrix();
+            try {
+                pose.translate((float) this.proj[0], (float) this.proj[1]);
+                pose.scale(scale, scale);
+                UiTheme.rrect(g, -w / 2 - 3, -6, w + 6, 12, 3, 0x90101018);
+                ModFont.draw(g, mc.font, text, -w / 2, -4, color, false);
+            } finally {
+                pose.popMatrix();
+            }
         }
     }
 }

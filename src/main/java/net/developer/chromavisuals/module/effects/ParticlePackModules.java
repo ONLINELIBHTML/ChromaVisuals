@@ -85,11 +85,13 @@ public final class ParticlePackModules {
             Minecraft mc = Minecraft.getInstance();
             ClientLevel level = mc.level;
             LocalPlayer p = mc.player;
-            if (level == null || p == null || p.isUnderWater() || ++this.timer < 50) {
+            if (level == null || p == null || p.isUnderWater()) { this.timer = 0; return; }
+            if (Math.min(++this.timer, 50) < 50) {
                 return;
             }
             BlockPos pos = p.blockPosition();
             if (!level.getBiome(pos).value().coldEnoughToSnow(pos, level.getSeaLevel())) {
+                this.timer = 50;
                 return;
             }
             this.timer = RANDOM.nextInt(15);
@@ -100,11 +102,14 @@ public final class ParticlePackModules {
                         look.x * 0.03 + (RANDOM.nextDouble() - 0.5) * 0.01, 0.005, look.z * 0.03 + (RANDOM.nextDouble() - 0.5) * 0.01);
             }
         }
-    }
 
+        @Override
+        protected void onDisable() { timer = 0; }
+    }
     /** Капли воды с персонажа после купания. */
     public static final class WetDripsModule extends Module {
         private int wetTicks;
+        private Object owner, world;
 
         public WetDripsModule() {
             super("Wet Drips", "Water drips off you after swimming", Category.EFFECTS, false);
@@ -112,10 +117,12 @@ public final class ParticlePackModules {
 
         @Override
         public void onTick() {
-            LocalPlayer p = Minecraft.getInstance().player;
-            if (p == null) {
-                return;
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer p = mc.player;
+            if (p != owner || mc.level != world) {
+                wetTicks = 0; owner = p; world = mc.level;
             }
+            if (p == null || mc.level == null) return;
             if (p.isInWater()) {
                 this.wetTicks = 160;
                 return;
@@ -131,8 +138,10 @@ public final class ParticlePackModules {
                 ModParticles.spawn(ParticleTypes.FALLING_WATER, x, y, z, 0, 0, 0);
             }
         }
-    }
 
+        @Override
+        protected void onDisable() { wetTicks = 0; owner = world = null; }
+    }
     /** Пыльца над цветами днём. */
     public static final class PollenModule extends Module {
         private final NumberSetting density = register(new NumberSetting("Density", "How much pollen", 1, 10, 1, 4, ""));
@@ -176,9 +185,8 @@ public final class ParticlePackModules {
         @Override
         public void onTick() {
             LocalPlayer p = Minecraft.getInstance().player;
-            if (p == null || !p.isUnderWater() || ++this.timer < 30) {
-                return;
-            }
+            if (p == null || !p.isUnderWater()) { timer = 0; return; }
+            if (++timer < 30) return;
             this.timer = RANDOM.nextInt(10);
             Vec3 mouth = p.getEyePosition().add(p.getViewVector(1f).scale(0.4)).add(0, -0.1, 0);
             int n = 2 + RANDOM.nextInt(3);
@@ -187,8 +195,10 @@ public final class ParticlePackModules {
                         mouth.z + (RANDOM.nextDouble() - 0.5) * 0.1, 0, 0.08 + RANDOM.nextDouble() * 0.05, 0);
             }
         }
-    }
 
+        @Override
+        protected void onDisable() { timer = 0; }
+    }
     /** Вспышка частиц при установке блока. */
     public static final class PlaceEffectsModule extends Module {
         private final ModeSetting style = register(new ModeSetting("Style", "Look of the effect", new String[]{"Sparkles", "Green", "Cloud", "Rainbow"}, 0));
@@ -238,7 +248,9 @@ public final class ParticlePackModules {
                 BlockState s = level.getBlockState(pos);
                 boolean torch = s.is(Blocks.TORCH) || s.is(Blocks.WALL_TORCH) || s.is(Blocks.SOUL_TORCH) || s.is(Blocks.SOUL_WALL_TORCH);
                 boolean lantern = s.is(Blocks.LANTERN) || s.is(Blocks.SOUL_LANTERN);
-                boolean fire = s.is(BlockTags.CAMPFIRES);
+                boolean fire = s.is(BlockTags.CAMPFIRES)
+                        && s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT)
+                        && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT);
                 if (!torch && !lantern && !fire) {
                     continue;
                 }
@@ -289,6 +301,7 @@ public final class ParticlePackModules {
     public static final class BigSplashModule extends Module {
         private boolean wasInWater = true;
         private double lastFallSpeed;
+        private Object owner, world;
 
         public BigSplashModule() {
             super("Big Splash", "Big splash when falling into water", Category.EFFECTS, false);
@@ -296,11 +309,16 @@ public final class ParticlePackModules {
 
         @Override
         public void onTick() {
-            LocalPlayer p = Minecraft.getInstance().player;
-            if (p == null) {
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer p = mc.player;
+            if (p == null || mc.level == null) { reset(); return; }
+            boolean in = p.isInWater();
+            if (p != owner || mc.level != world) {
+                owner = p; world = mc.level;
+                wasInWater = in;
+                lastFallSpeed = p.getDeltaMovement().y;
                 return;
             }
-            boolean in = p.isInWater();
             if (in && !this.wasInWater && this.lastFallSpeed < -0.35) {
                 int n = (int) Math.min(60, 20 + -this.lastFallSpeed * 30);
                 for (int i = 0; i < n; i++) {
@@ -314,8 +332,12 @@ public final class ParticlePackModules {
             this.wasInWater = in;
             this.lastFallSpeed = p.getDeltaMovement().y;
         }
-    }
 
+        @Override
+        protected void onDisable() { reset(); }
+
+        private void reset() { owner = world = null; wasInWater = true; lastFallSpeed = 0; }
+    }
     /** Звёздочки при критическом ударе. */
     public static final class CritStarsModule extends Module {
         public CritStarsModule() {
@@ -338,6 +360,7 @@ public final class ParticlePackModules {
     public static final class LevelUpEffectModule extends Module {
         private final BooleanSetting sound = register(new BooleanSetting("Sound", "Play a chime on every new level", true));
         private int lastLevel = -1;
+        private Object owner, world;
 
         public LevelUpEffectModule() {
             super("Level Up Effect", "Sparkles when you level up", Category.EFFECTS, false);
@@ -345,11 +368,12 @@ public final class ParticlePackModules {
 
         @Override
         public void onTick() {
-            LocalPlayer p = Minecraft.getInstance().player;
-            if (p == null) {
-                this.lastLevel = -1;
-                return;
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer p = mc.player;
+            if (p != owner || mc.level != world) {
+                lastLevel = -1; owner = p; world = mc.level;
             }
+            if (p == null || mc.level == null || !p.isAlive()) { lastLevel = -1; return; }
             int level = p.experienceLevel;
             if (this.lastLevel >= 0 && level > this.lastLevel) {
                 for (int i = 0; i < 36; i++) {
@@ -364,5 +388,8 @@ public final class ParticlePackModules {
             }
             this.lastLevel = level;
         }
+
+        @Override
+        protected void onDisable() { lastLevel = -1; owner = world = null; }
     }
 }

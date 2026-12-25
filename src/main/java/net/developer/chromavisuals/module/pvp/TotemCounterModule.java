@@ -37,6 +37,7 @@ public class TotemCounterModule extends AssistModule {
         if (m == null || !m.isEnabled() || !(entity instanceof Player player)) {
             return;
         }
+        if (mc.level == null || player.level() != mc.level) return;
         if (player == mc.player && !m.self.get()) {
             return;
         }
@@ -44,6 +45,7 @@ public class TotemCounterModule extends AssistModule {
         if (player != mc.player && !net.developer.chromavisuals.client.LegitVisibility.canSee(player)) {
             return;
         }
+        m.syncWorld(mc);
         String name = player.getName().getString();
         int count = m.pops.merge(name, 1, Integer::sum);
         m.pops.remove(name);
@@ -55,13 +57,22 @@ public class TotemCounterModule extends AssistModule {
         }
     }
 
-    @Override
-    public void onTick() {
-        Minecraft mc = Minecraft.getInstance();
+    private void syncWorld(Minecraft mc) {
         if (mc.level != this.world) {
             this.world = mc.level;
             this.pops.clear();
         }
+    }
+
+    @Override protected void onDisable() {
+        this.world = null;
+        this.pops.clear();
+    }
+
+    @Override
+    public void onTick() {
+        Minecraft mc = Minecraft.getInstance();
+        syncWorld(mc);
         // Погибший игрок начинает счёт заново
         if (mc.level != null) {
             for (Player p : mc.level.players()) {
@@ -74,6 +85,7 @@ public class TotemCounterModule extends AssistModule {
 
     @Override
     public void collectLines(List<String> out) {
+        syncWorld(Minecraft.getInstance());
         if (this.pops.isEmpty()) {
             out.add("Totems: -");
             return;

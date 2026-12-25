@@ -117,6 +117,8 @@ public final class GroundAuraModule extends Module {
         if (r <= 0.01f || alpha <= 0.01f) {
             return;
         }
+        // A pulse can start at a radius smaller than its fixed band width.
+        w = Math.min(w, r * 0.8f);
         int seg = LightMesh.segments();
         for (int i = 0; i < seg; i++) {
             float a0 = (float) (i * Math.PI * 2 / seg);

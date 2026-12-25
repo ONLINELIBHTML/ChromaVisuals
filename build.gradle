@@ -51,7 +51,8 @@ sourceSets {
 
 ['effects.ProfileChecks', 'visuals.PaletteChecks', 'visuals.StudioChecks', 'effects.ParticleChecks',
  'visuals.RuneHaloChecks', 'effects.TrailChecks', 'hud.HudClarityChecks',
- 'effects.NumberSettingChecks', 'assist.AssistChecks', 'visuals.InventoryPhotoChecks', 'hud.HudMediaQaChecks'].each { suite ->
+ 'effects.NumberSettingChecks', 'assist.AssistChecks', 'visuals.InventoryPhotoChecks', 'hud.HudMediaQaChecks', 'effects.VisualQaChecks',
+ 'overview.OverviewQaChecks', 'qol.QolQaChecks', 'pvp.PvpQaChecks'].each { suite ->
     def verify = tasks.register(suite.tokenize('.').last(), JavaExec) {
         dependsOn checksClasses
         classpath = sourceSets.checks.runtimeClasspath

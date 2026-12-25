@@ -16,14 +16,36 @@ public class CombatTimerModule extends AssistModule {
 
     private long lastCombat;
     private int lastHurtTime;
+    private Object world, owner;
 
     public CombatTimerModule() {
         super("Combat Timer", "How long you are still in combat", Category.PVP, false);
-        CombatTracker.onHit((target, crit) -> this.lastCombat = System.currentTimeMillis());
+        CombatTracker.onHit((target, crit) -> {
+            if (!this.isEnabled()) return;
+            syncWorld();
+            this.lastCombat = System.currentTimeMillis();
+        });
+    }
+
+    private void syncWorld() {
+        Minecraft mc = Minecraft.getInstance();
+        if (world != mc.level || owner != mc.player) {
+            world = mc.level;
+            owner = mc.player;
+            lastCombat = 0;
+            lastHurtTime = 0;
+        }
+    }
+
+    @Override protected void onDisable() {
+        world = owner = null;
+        lastCombat = 0;
+        lastHurtTime = 0;
     }
 
     @Override
     public void onTick() {
+        syncWorld();
         LocalPlayer p = Minecraft.getInstance().player;
         if (p == null) {
             return;
@@ -42,6 +64,7 @@ public class CombatTimerModule extends AssistModule {
 
     @Override
     public String line() {
+        syncWorld();
         long left = Math.round(this.length.get() * 1000) - (System.currentTimeMillis() - this.lastCombat);
         if (this.lastCombat == 0 || left <= 0) {
             return null;

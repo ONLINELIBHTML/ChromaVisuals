@@ -1,22 +1,34 @@
 package net.developer.chromavisuals.module.visuals;
 
-final class LandingTracker {
-    private double top;
-    private boolean tracking;
+/** Tracks one real airborne phase; reset at world/owner changes or teleport discontinuities. */
+public final class LandingTracker {
+    private double top, last;
+    private boolean tracking, airborne;
 
-    void reset() {
+    public void reset() {
         tracking = false;
+        airborne = false;
     }
 
-    double sample(double y, boolean grounded, boolean suspended) {
-        if (suspended || !tracking) {
-            top = y;
-            tracking = !suspended;
+    public double sample(double y, boolean grounded, boolean suspended) {
+        if (!Double.isFinite(y) || suspended) {
+            reset();
             return 0;
         }
-        top = Math.max(top,y);
-        if (!grounded) return 0;
-        double drop = top - y;
+        if (!tracking || Math.abs(y - last) > 8) {
+            top = last = y;
+            tracking = true;
+            airborne = !grounded;
+            return 0;
+        }
+        last = y;
+        if (!grounded) {
+            if (!airborne) airborne = true;
+            top = Math.max(top, y);
+            return 0;
+        }
+        double drop = airborne ? Math.max(0, top - y) : 0;
+        airborne = false;
         top = y;
         return drop;
     }

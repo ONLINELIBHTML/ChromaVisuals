@@ -14,6 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
 /**
  * Свои текстуры мечей. Мод рисует их сам (32x32, см. SwordArt, без чужих ассетов),
@@ -27,7 +29,8 @@ public class CustomSwordsModule extends Module {
 
     private static final String PACK_DIR = "ChromaVisuals Swords";
     private static final String PACK_ID = "file/" + PACK_DIR;
-    private static final long APPLY_DELAY_MS = 1200;
+    private static final long APPLY_DELAY = 1_200_000_000L;
+    private static final long RETRY_DELAY = 5_000_000_000L;
 
     private final ModeSetting style = register(new ModeSetting(
             "Style", "Shape of the sword", SwordArt.STYLES, 0));
@@ -54,9 +57,17 @@ public class CustomSwordsModule extends Module {
     private String pendingKey = null;
     private long pendingAt;
     private String status = "";
+    private long generation;
+    private boolean applying, startupChecked;
 
     public CustomSwordsModule() {
         super("Custom Swords", "Your own sword textures in hand and in the inventory", Category.VISUALS, false);
+        // Reconcile our generated pack after a crash or a config change while Minecraft was closed.
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (startupChecked || mc.options == null || mc.getResourcePackRepository() == null) return;
+            startupChecked = true;
+            if (!isEnabled()) removePack(mc, true);
+        });
     }
 
     /** Настройки для экрана выбора меча. target: 0 все мечи, 1 алмазный, 2 незеритовый. */
@@ -86,79 +97,123 @@ public class CustomSwordsModule extends Module {
 
     @Override
     protected void onEnable() {
-        this.appliedKey = "";
-        this.pendingKey = null;
+        generation++;
+        applying = false;
+        appliedKey = "";
+        pendingKey = null;
+        status = "";
     }
 
     @Override
     protected void onDisable() {
-        this.pendingKey = null;
-        this.appliedKey = "";
-        // onTick больше не придёт, снимаем пак сразу
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.options != null && (mc.level != null || mc.screen != null)) {
-            setPackSelected(mc, false);
-        }
-        this.status = "";
+        generation++;
+        applying = false;
+        pendingKey = null;
+        appliedKey = "";
+        status = "";
+        removePack(Minecraft.getInstance(), true);
+    }
+
+    @Override
+    public void onClientStopping() {
+        generation++;
+        applying = false;
+        // Persist the unselected pack without starting a resource reload while the client closes.
+        removePack(Minecraft.getInstance(), false);
     }
 
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof net.developer.chromavisuals.client.gui.SwordPickerScreen) {
-            // пока выбирают меч, ресурсы не перезагружаем: всё применится после закрытия экрана
+        if (applying || mc.options == null || mc.screen instanceof net.developer.chromavisuals.client.gui.SwordPickerScreen) {
             return;
         }
         String key = key();
-        if (key.equals(this.appliedKey)) {
+        if (key.equals(appliedKey)) {
+            pendingKey = null;
             return;
         }
-        long now = System.currentTimeMillis();
-        if (!key.equals(this.pendingKey)) {
-            this.pendingKey = key;
-            // первый запуск без задержки, при смене настроек ждём, пока пользователь доклацает
-            this.pendingAt = this.appliedKey.isEmpty() ? now : now + APPLY_DELAY_MS;
+        long now = System.nanoTime();
+        if (!key.equals(pendingKey)) {
+            pendingKey = key;
+            pendingAt = appliedKey.isEmpty() ? now : now + APPLY_DELAY;
             return;
         }
-        if (now < this.pendingAt) {
-            return;
-        }
-        this.appliedKey = key;
-        this.pendingKey = null;
-        apply(mc, key);
+        if (now - pendingAt < 0) return;
+
+        pendingKey = null;
+        applying = true;
+        long job = ++generation;
+        apply(mc, key, job);
     }
 
     private String key() {
-        return this.style.index() + ":" + this.palette.index() + ":" + this.tierGuard.get() + ":" + this.outline.get() + ":" + this.ribbon.get() + ":" + this.resolution.index()
+        return "2:" + this.style.index() + ":" + this.palette.index() + ":" + this.tierGuard.get() + ":" + this.outline.get() + ":" + this.ribbon.get() + ":" + this.resolution.index()
                 + ":" + this.diamondStyle.index() + ":" + this.diamondPalette.index() + ":" + this.netheriteStyle.index() + ":" + this.netheritePalette.index();
     }
 
-    private void apply(Minecraft mc, String key) {
-        Path dir = mc.getResourcePackDirectory().resolve(PACK_DIR);
-        Path stamp = dir.resolve("chromavisuals.txt");
-        boolean sameFiles = false;
+    private boolean filesMatch(Path dir, String key) {
         try {
-            sameFiles = Files.exists(stamp) && key.equals(Files.readString(stamp, StandardCharsets.UTF_8).trim());
-        } catch (IOException ignored) {
-        }
-        boolean selected = mc.getResourcePackRepository().getSelectedIds().contains(PACK_ID);
-        if (sameFiles && selected) {
-            this.status = "Active";
-            return;
-        }
-        try {
-            writePack(dir, key);
+            if (!Files.isRegularFile(dir.resolve("pack.mcmeta"))
+                    || !key.equals(Files.readString(dir.resolve("chromavisuals.txt"), StandardCharsets.UTF_8).trim())) return false;
+            Path textures = dir.resolve("assets/minecraft/textures/item");
+            for (String material : SwordArt.MATERIALS) {
+                if (!Files.isRegularFile(textures.resolve(material + "_sword.png"))) return false;
+            }
+            return true;
         } catch (IOException e) {
-            this.status = "Could not write the pack: " + e.getMessage();
-            return;
+            return false;
         }
-        setPackSelected(mc, true);
-        this.status = "Active";
+    }
+
+    private void apply(Minecraft mc, String key, long job) {
+        try {
+            Path dir = mc.getResourcePackDirectory().resolve(PACK_DIR);
+            if (!filesMatch(dir, key)) writePack(dir, key);
+            status = "Reloading textures...";
+            setPackSelected(mc, true, true).whenComplete((unused, failure) -> mc.execute(() -> {
+                if (job != generation || !isEnabled()) return;
+                if (failure == null) {
+                    appliedKey = key;
+                    applying = false;
+                    status = "Active";
+                } else {
+                    retry(job, key, "Could not reload the sword pack: " + failure.getMessage());
+                }
+            }));
+        } catch (IOException | RuntimeException e) {
+            retry(job, key, "Could not apply the sword pack: " + e.getMessage());
+        }
+    }
+
+    private void retry(long job, String key, String error) {
+        if (job != generation || !isEnabled()) return;
+        applying = false;
+        status = error;
+        pendingKey = key;
+        pendingAt = System.nanoTime() + RETRY_DELAY;
+    }
+
+    private void removePack(Minecraft mc, boolean reload) {
+        if (mc.options == null || mc.getResourcePackRepository() == null) return;
+        try {
+            long job = generation;
+            CompletableFuture<Void> result = setPackSelected(mc, false, reload);
+            if (reload) result.whenComplete((unused, failure) -> {
+                if (failure != null) mc.execute(() -> {
+                    if (job == generation && !isEnabled()) status = "Could not reload after removing the sword pack";
+                });
+            });
+        } catch (RuntimeException e) {
+            status = "Could not remove the sword pack: " + e.getMessage();
+        }
     }
 
     private void writePack(Path dir, String key) throws IOException {
         Path tex = dir.resolve("assets/minecraft/textures/item");
         Files.createDirectories(tex);
+        // Invalidate the old stamp before changing textures. A partial write must never count as complete.
+        Files.deleteIfExists(dir.resolve("chromavisuals.txt"));
         Files.writeString(dir.resolve("pack.mcmeta"),
                 "{\n  \"pack\": {\n    \"description\": \"Swords drawn by ChromaVisuals\",\n"
                         + "    \"min_format\": 84,\n    \"max_format\": 999\n  }\n}\n", StandardCharsets.UTF_8);
@@ -203,28 +258,24 @@ public class CustomSwordsModule extends Module {
         }
     }
 
-    /** Подключить или убрать пак и перезагрузить ресурсы (как F3+T). */
-    private void setPackSelected(Minecraft mc, boolean on) {
+    /** Update only our generated pack, leaving every other resource pack in its original order. */
+    private CompletableFuture<Void> setPackSelected(Minecraft mc, boolean on, boolean reload) {
         PackRepository repo = mc.getResourcePackRepository();
-        repo.reload();
+        if (on) repo.reload();
         List<String> ids = new ArrayList<>(repo.getSelectedIds());
         boolean has = ids.contains(PACK_ID);
         if (on) {
+            if (!repo.isAvailable(PACK_ID)) throw new IllegalStateException("The game did not pick up the pack folder");
             ids.remove(PACK_ID);
-            // в конец списка = самый верхний приоритет
             ids.add(PACK_ID);
         } else if (!has) {
-            return;
+            return CompletableFuture.completedFuture(null);
         } else {
             ids.remove(PACK_ID);
-        }
-        if (on && !repo.isAvailable(PACK_ID)) {
-            this.status = "The game did not pick up the pack folder";
-            return;
         }
         repo.setSelected(ids);
         mc.options.updateResourcePacks(repo);
         mc.options.save();
-        mc.reloadResourcePacks();
+        return reload ? mc.reloadResourcePacks() : CompletableFuture.completedFuture(null);
     }
 }

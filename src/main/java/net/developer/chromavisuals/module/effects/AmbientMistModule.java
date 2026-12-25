@@ -219,7 +219,10 @@ public class AmbientMistModule extends Module {
         if (alpha <= 0.01f) {
             return;
         }
-        int rgb = this.colorOf(h, now) & 0xFFFFFF;
+        int argb = this.colorOf(h, now);
+        alpha *= (argb >>> 24) / 255f;
+        if (alpha <= 0.01f) return;
+        int rgb = argb & 0xFFFFFF;
         float cx = (float) (h.x - f.cam.x);
         float cy = (float) (h.y - f.cam.y);
         float cz = (float) (h.z - f.cam.z);

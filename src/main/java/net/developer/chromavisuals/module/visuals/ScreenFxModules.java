@@ -167,6 +167,7 @@ public final class ScreenFxModules {
             long now = System.nanoTime();
             float dt = clock.step(now);
             double speed = p.getDeltaMovement().length() * 20.0;
+            if (!Double.isFinite(speed)) { intensity = 0; return; }
             float target = (float)Mth.clamp((speed - minSpeed.get()) / minSpeed.get(), 0, 1);
             intensity = ScreenFxPolish.approach(intensity, target, dt, target > intensity ? 7 : 5);
             if (intensity < 0.02f) return;

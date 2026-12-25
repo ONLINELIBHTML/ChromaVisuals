@@ -5,6 +5,7 @@ import net.developer.chromavisuals.api.module.KeybindSetting;
 import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 
@@ -43,11 +44,13 @@ public class FreeLookModule extends Module {
     private float yawOffset;
     private float pitchOffset;
     private long lastNanos;
+    private Object world, owner;
 
     public FreeLookModule() {
         super("Free Look", "Look around without turning while the key is used",
                 Category.OVERVIEW, false, KeybindSetting.NONE);
         INSTANCE = this;
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> resetView());
     }
 
     private boolean active;
@@ -64,6 +67,7 @@ public class FreeLookModule extends Module {
 
     @Override
     public void onActivationKey(boolean down) {
+        syncWorld();
         if (this.activation.index() == 0) {
             this.setActive(down);
         } else if (down) {
@@ -88,6 +92,28 @@ public class FreeLookModule extends Module {
         this.setActive(false);
     }
 
+    @Override public void onClientStopping() { resetView(); }
+
+    @Override public void onTick() { syncWorld(); }
+
+    private void syncWorld() {
+        Minecraft mc = Minecraft.getInstance();
+        if (world != mc.level || owner != mc.player) {
+            resetView();
+            world = mc.level;
+            owner = mc.player;
+        }
+    }
+
+    private void resetView() {
+        setActive(false);
+        yawOffset = pitchOffset = 0f;
+        lastNanos = 0;
+        previousView = null;
+        world = owner = null;
+        externalHold = false;
+    }
+
     private void activate() {
         // Камера стартует ровно по направлению тела
         this.yawOffset = 0f;
@@ -105,7 +131,11 @@ public class FreeLookModule extends Module {
     private void deactivate() {
         // возвращаем вид, который был до Free Look
         if (this.previousView != null) {
-            Minecraft.getInstance().options.setCameraType(this.previousView);
+            var options = Minecraft.getInstance().options;
+            // Do not overwrite a view the player manually changed with F5.
+            if (options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_BACK) {
+                options.setCameraType(this.previousView);
+            }
             this.previousView = null;
         }
     }

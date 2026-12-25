@@ -116,7 +116,8 @@ public class TrailsModule extends Module {
 
     private boolean eligible(Player player, Player local, int radius) {
         return player != null && !player.isSpectator() && !player.isInvisibleTo(local)
-                && (player == local || player.distanceToSqr(local) <= radius * radius);
+                && (player == local || player.distanceToSqr(local) <= radius * radius
+                && net.developer.chromavisuals.client.LegitVisibility.canSee(player));
     }
 
     private boolean prismStyle() {
@@ -319,7 +320,7 @@ public class TrailsModule extends Module {
     }
 
     private static void vertex(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, int rgb, float alpha) {
-        int a = Math.max(0, Math.min(255, Math.round(alpha * 255)));
+        int a = Math.max(0, Math.min(255, Math.round(alpha * (rgb >>> 24))));
         vc.addVertex(pose, x, y, z).setColor((a << 24) | (rgb & 0xFFFFFF));
     }
 

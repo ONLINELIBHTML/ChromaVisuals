@@ -19,7 +19,8 @@ public class LandingEffectModule extends Module {
     private final NumberSetting minFallDistance = register(new NumberSetting("Min Fall Height", "From what fall height the effect appears", 0.5f, 10f, 0.5f, 1.5f, " bl."));
 
     private final LandingTracker tracker = new LandingTracker();
-    private int playerId;
+    private Object owner, world;
+    private net.minecraft.world.phys.Vec3 lastPosition;
 
     public LandingEffectModule() {
         super("Landing Effect", "Particles when you land", Category.EFFECTS, false);
@@ -31,13 +32,16 @@ public class LandingEffectModule extends Module {
         var level = Minecraft.getInstance().level;
 
         if (player == null || level == null) {
+            reset();
             return;
         }
 
-        if (playerId != System.identityHashCode(player)) {
-            playerId = System.identityHashCode(player);
+        var position = player.position();
+        if (owner != player || world != level || lastPosition == null || position.distanceToSqr(lastPosition) > 64) {
             tracker.reset();
+            owner = player; world = level;
         }
+        lastPosition = position;
         double fallDist = tracker.sample(player.getY(), player.onGround(), player.isInWater() ||
                 player.getAbilities().flying || player.isPassenger() || player.isSpectator() || player.isFallFlying());
         if (fallDist >= this.minFallDistance.get()) {
@@ -60,5 +64,7 @@ public class LandingEffectModule extends Module {
     }
 
     @Override
-    protected void onDisable() { tracker.reset(); }
+    protected void onDisable() { reset(); }
+
+    private void reset() { tracker.reset(); owner = world = lastPosition = null; }
 }

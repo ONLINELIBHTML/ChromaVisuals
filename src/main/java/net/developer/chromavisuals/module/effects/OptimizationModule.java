@@ -221,7 +221,7 @@ public class OptimizationModule extends Module {
 
         Minecraft mc = Minecraft.getInstance();
 
-        if (entity == mc.getCameraEntity() || entity == mc.player || entity.hasPassenger(mc.player)) {
+        if (mc.player == null || entity == mc.getCameraEntity() || entity == mc.player || entity.hasPassenger(mc.player)) {
             return false;
         }
 
@@ -417,9 +417,14 @@ public class OptimizationModule extends Module {
             return Integer.valueOf(text);
         }
         if (current instanceof Double) {
-            return Double.valueOf(text);
+            double value = Double.parseDouble(text);
+            if (!Double.isFinite(value)) throw new NumberFormatException("Non-finite option backup");
+            return value;
         }
         if (current instanceof Boolean) {
+            if (!"true".equalsIgnoreCase(text) && !"false".equalsIgnoreCase(text)) {
+                throw new IllegalArgumentException("Invalid boolean option backup");
+            }
             return Boolean.valueOf(text);
         }
         if (current instanceof Enum<?> e) {
@@ -520,7 +525,10 @@ public class OptimizationModule extends Module {
         Map<String, String> wanted = this.sodium.get() ? SodiumCompat.targets(level) : Map.of();
 
         for (String key : sodiumKeys()) {
-            String value = wanted.containsKey(key) && !keep.contains(key) ? wanted.get(key) : this.originals.get(key);
+            // Never change a setting whose original value was unavailable when the durable backup was made.
+            String saved = this.originals.get(key);
+            if (saved == null) continue;
+            String value = wanted.containsKey(key) && !keep.contains(key) ? wanted.get(key) : saved;
             if (value != null) {
                 SodiumCompat.set(key, value);
             }

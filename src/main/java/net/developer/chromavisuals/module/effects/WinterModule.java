@@ -20,6 +20,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
@@ -91,9 +93,10 @@ public class WinterModule extends Module {
         public final boolean left;
         public final int born;
         public final int life;
+        final long patchKey;
         public int light = 0xF000F0;
 
-        Print(double x, double y, double z, float yaw, boolean left, int born, int life) {
+        Print(double x, double y, double z, float yaw, boolean left, int born, int life, long patchKey) {
             this.x = x;
             this.y = y;
             this.z = z;
@@ -101,6 +104,7 @@ public class WinterModule extends Module {
             this.left = left;
             this.born = born;
             this.life = life;
+            this.patchKey = patchKey;
         }
     }
 
@@ -111,6 +115,7 @@ public class WinterModule extends Module {
     private final Deque<Print> prints = new ArrayDeque<>();
     private final Map<UUID, Vec3> lastPrint = new HashMap<>();
     private final Map<UUID, Boolean> leftFoot = new HashMap<>();
+    private final Set<UUID> printOwners = new HashSet<>();
     private ClientLevel trackedLevel;
     private int ticks;
 
@@ -123,6 +128,7 @@ public class WinterModule extends Module {
     @Override
     protected void onDisable() {
         this.clear();
+        trackedLevel = null;
     }
 
     private void clear() {
@@ -132,7 +138,10 @@ public class WinterModule extends Module {
         this.prints.clear();
         this.lastPrint.clear();
         this.leftFoot.clear();
+        this.printOwners.clear();
     }
+
+    public boolean tracks(ClientLevel level) { return level != null && level == trackedLevel; }
 
     // ---- данные для рендерера ----
 
@@ -208,6 +217,8 @@ public class WinterModule extends Module {
         Player self = mc.player;
 
         if (level == null || self == null) {
+            if (trackedLevel != null) clear();
+            trackedLevel = null;
             return;
         }
 
@@ -231,14 +242,13 @@ public class WinterModule extends Module {
             // покров выключили в настройках - убираем его сразу
             this.patches.clear();
             this.patchList.clear();
+            this.prints.clear();
             this.validateCursor = 0;
         }
-        if (!this.footprints.get() && !this.prints.isEmpty()) {
-            this.prints.clear();
-        }
-
-        if (this.footprints.get()) {
+        if (this.footprints.get() && this.groundSnow.get()) {
             this.leaveFootprints(level, self);
+        } else {
+            prints.clear(); lastPrint.clear(); leftFoot.clear(); printOwners.clear();
         }
 
         this.expirePrints(level);
@@ -330,7 +340,8 @@ public class WinterModule extends Module {
             long ddx = self == null ? 0 : patch.x - self.getBlockX();
             long ddz = self == null ? 0 : patch.z - self.getBlockZ();
             // далёкий снег убираем: раньше он копился и оставался до перезапуска
-            if (ddx * ddx + ddz * ddz > keepSq || !canHoldSnow(level, above)) {
+            if (ddx * ddx + ddz * ddz > keepSq || !canHoldSnow(level, above)
+                    || Math.abs(surfaceTop(level, above) - patch.top) > 0.01f) {
                 this.removePatchAt(this.validateCursor); // на этом месте теперь другой участок - курсор не двигаем
                 continue;
             }
@@ -345,8 +356,11 @@ public class WinterModule extends Module {
     }
 
     private void leaveFootprints(ClientLevel level, Player self) {
+        printOwners.clear();
+        float range = snowRadius.get() + 6;
         for (Player player : level.players()) {
-            if (player != self && !this.otherFootprints.get()) {
+            if (player != self && (!this.otherFootprints.get() || player.distanceToSqr(self) > range * range
+                    || !net.developer.chromavisuals.client.LegitVisibility.canSee(player))) {
                 continue;
             }
 
@@ -356,11 +370,13 @@ public class WinterModule extends Module {
             }
 
             UUID id = player.getUUID();
+            printOwners.add(id);
             Vec3 now = player.position();
             Vec3 last = this.lastPrint.get(id);
 
-            if (last == null) {
+            if (last == null || now.distanceToSqr(last) > 36) {
                 this.lastPrint.put(id, now);
+                this.leftFoot.remove(id);
                 continue;
             }
 
@@ -388,7 +404,7 @@ public class WinterModule extends Module {
             }
 
             Print print = new Print(fx, patch.top, fz, player.getYRot(), left, this.ticks,
-                    Math.round(this.lifetime.get() * 20f));
+                    Math.round(this.lifetime.get() * 20f), keyOf(patch));
             print.light = patch.light;
             this.prints.addLast(print);
 
@@ -401,22 +417,12 @@ public class WinterModule extends Module {
                         (this.random.nextDouble() - 0.5) * 0.04, 0.02, (this.random.nextDouble() - 0.5) * 0.04);
             }
         }
+        lastPrint.keySet().retainAll(printOwners);
+        leftFoot.keySet().retainAll(printOwners);
     }
 
     private void expirePrints(ClientLevel level) {
-        while (!this.prints.isEmpty()) {
-            Print first = this.prints.peekFirst();
-
-            if (this.ticks - first.born < first.life) {
-                break;
-            }
-
-            this.prints.removeFirst();
-        }
-
-        if (this.lastPrint.size() > 64 && this.ticks % 400 == 0) {
-            this.lastPrint.clear();
-            this.leftFoot.clear();
-        }
+        // Lifetimes can change between prints; an expired later print must not wait behind an older one.
+        prints.removeIf(print -> ticks - print.born >= print.life || !patches.containsKey(print.patchKey));
     }
 }
