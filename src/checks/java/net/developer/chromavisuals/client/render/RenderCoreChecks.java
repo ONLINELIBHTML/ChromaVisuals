@@ -116,7 +116,9 @@ public final class RenderCoreChecks {
         String handShader="net/developer/chromavisuals/module/visuals/HandShaderModule";
         call(handShader,"restore","com/mojang/blaze3d/systems/RenderSystem.assertOnRenderThread()");
         call(handShader,"releaseDisconnected",RENDER+"RenderSessionOwner.disconnect(");
-        call(handShader,"observeSession",RENDER+"RenderSessionOwner.observe(");
+        call(handShader,"observeSession",RENDER+"RenderSessionOwner.observeConnected(");
+        call(handShader,"cleanupTick",handShader+".observeSession(");
+        call(handShader,"onTick",handShader+".observeSession(");
         call(handShader,"updateGlint",handShader+".observeSession(");
         call(RENDER+"WorldFx","ensureResources",RENDER+"WorldFx.closeUniforms()");
         call(RENDER+"WorldFx","releaseSession",RENDER+"WorldFx.closeTextures()");
