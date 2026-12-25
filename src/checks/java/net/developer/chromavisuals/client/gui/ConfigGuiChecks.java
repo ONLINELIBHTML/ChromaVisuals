@@ -6,7 +6,6 @@ import net.developer.chromavisuals.api.module.KeybindSetting;
 import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.config.SafeJsonFile;
-import com.google.gson.JsonParser;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -78,8 +77,8 @@ public final class ConfigGuiChecks {
             require(SafeJsonFile.write(file,"{\"n\":2}"),"same length external edit recognized");
             require(Files.readString(backup).equals("{\"n\":3}"),"valid external version backed up");
             Files.writeString(file,"{");
-            int n=SafeJsonFile.load(file, text -> JsonParser.parseString(text).getAsJsonObject().get("n").getAsInt());
-            require(n==3,"backup recovers corrupt main");
+            String recovered=SafeJsonFile.load(file, text -> text.startsWith("{\"n\":") && text.endsWith("}") ? text : null);
+            require("{\"n\":3}".equals(recovered),"backup recovers corrupt main");
             Path text=dir.resolve("lastserver.txt");
             require(SafeJsonFile.write(text,"Name\nlocalhost"),"non-JSON text still supported");
         } finally {
