@@ -11,6 +11,7 @@ import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.developer.chromavisuals.client.render.ModParticles;
 import net.developer.chromavisuals.client.render.WorldDraw;
 import net.minecraft.client.Camera;
+import net.developer.chromavisuals.client.render.GlowFx;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -32,9 +33,9 @@ public class AmbientMistModule extends Module {
 
     private final ModeSetting type = register(new ModeSetting(
             "Mist Type", "Squares, diamonds and soft glows are smooth glowing shapes. The rest are particles",
-            new String[]{"Squares", "Diamonds", "Soft Glow", "Mist", "Cloud", "Ash", "Spores"}, 0));
+            new String[]{"Squares", "Diamonds", "Soft Glow", "Mist", "Cloud", "Ash", "Spores", "Starlight"}, 7));
     private final ModeSetting colors = register(new ModeSetting(
-            "Colors", "Color of the glowing shapes", new String[]{"Accent Color", "Custom", "Rainbow", "Gradient"}, 0));
+            "Colors", "Color of the glowing shapes", new String[]{"Accent Color", "Custom", "Rainbow", "Gradient", "Studio"}, 0));
     private final NumberSetting radius = register(new NumberSetting(
             "Radius", "How far from you the shapes appear", 3, 16, 1, 9, " bl."));
     private final NumberSetting density = register(new NumberSetting(
@@ -80,7 +81,7 @@ public class AmbientMistModule extends Module {
     }
 
     private boolean shapes() {
-        return this.type.index() <= 2;
+        return this.type.index() <= 2 || this.type.index() == 7;
     }
 
     private void respawn(Halo h, Player player, boolean anywhere) {
@@ -105,6 +106,7 @@ public class AmbientMistModule extends Module {
         return switch (this.colors.index()) {
             case 1 -> this.color.argb();
             case 2 -> 0xFF000000 | Mth.hsvToRgb((h.hue + (now % 8000L) / 8000f) % 1f, 0.6f, 1f);
+            case 4 -> net.developer.chromavisuals.module.visuals.NeonStudioModule.spectrum(h.hue);
             case 3 -> UiTheme.lerpColor(this.color.argb(), this.color2.argb(), h.hue);
             default -> UiTheme.accent();
         };
@@ -117,10 +119,10 @@ public class AmbientMistModule extends Module {
         long nowNanos = System.nanoTime();
         float dt = this.lastNanos == 0 ? 0.016f : Math.min(0.1f, (nowNanos - this.lastNanos) / 1e9f);
         this.lastNanos = nowNanos;
-        if (!this.isEnabled() || !this.shapes() || level == null || player == null) {
+        if (mc.options.hideGui || !this.isEnabled() || !this.shapes() || level == null || player == null) {
             return;
         }
-        int want = Math.round(this.density.get()) * 8;
+        int want = Math.round(this.density.get()) * (4 + 2 * net.developer.chromavisuals.module.visuals.NeonStudioModule.detailLevel());
         while (this.halos.size() < want) {
             Halo h = new Halo();
             this.respawn(h, player, true);
@@ -187,13 +189,18 @@ public class AmbientMistModule extends Module {
         float cy = (float) (h.y - f.cam.y);
         float cz = (float) (h.z - f.cam.z);
         float s = base * h.scale;
-        float angle = shape == 1 ? Mth.PI / 4f : h.phase + now / 1000f * h.spin;
+        float angle = shape == 1 ? Mth.PI / 4f : h.phase + h.age * h.spin;
+        if (shape == 7) {
+            if (vc != null) GlowFx.flare(vc,pose,cx,cy,cz,s,angle,rgb,alpha,rx,ry,rz,ux,uy,uz,false,
+                    net.developer.chromavisuals.module.visuals.NeonStudioModule.detailLevel());
+            return;
+        }
         if (shape == 2) {
             // мягкий огонёк: несколько слоёв с убывающей яркостью
             for (int layer = 3; layer >= 1; layer--) {
                 VertexConsumer target = layer == 1 ? solid : vc;
                 if (target != null) {
-                    square(target, pose, cx, cy, cz, s * layer * 0.8f, angle, rgb, alpha * (layer == 1 ? 0.35f : 0.22f / layer),
+                    GlowFx.square(target, pose, cx, cy, cz, s * layer * 0.8f, angle, rgb, alpha * (layer == 1 ? 0.35f : 0.22f / layer),
                             rx, ry, rz, ux, uy, uz);
                 }
             }
@@ -201,57 +208,16 @@ public class AmbientMistModule extends Module {
         }
         if (vc != null) {
             // внешний ореол
-            square(vc, pose, cx, cy, cz, s * 2.2f, angle, rgb, alpha * 0.08f, rx, ry, rz, ux, uy, uz);
-            square(vc, pose, cx, cy, cz, s * 1.5f, angle, rgb, alpha * 0.12f, rx, ry, rz, ux, uy, uz);
+            GlowFx.square(vc, pose, cx, cy, cz, s * 2.2f, angle, rgb, alpha * 0.08f, rx, ry, rz, ux, uy, uz);
+            GlowFx.square(vc, pose, cx, cy, cz, s * 1.5f, angle, rgb, alpha * 0.12f, rx, ry, rz, ux, uy, uz);
         } else {
             // заливка и яркая рамка
-            square(solid, pose, cx, cy, cz, s, angle, rgb, alpha * 0.22f, rx, ry, rz, ux, uy, uz);
-            frame(solid, pose, cx, cy, cz, s, s * 0.14f, angle, rgb, alpha * 0.85f, rx, ry, rz, ux, uy, uz);
+            GlowFx.square(solid, pose, cx, cy, cz, s, angle, rgb, alpha * 0.22f, rx, ry, rz, ux, uy, uz);
+            GlowFx.frame(solid, pose, cx, cy, cz, s, s * 0.14f, angle, rgb, alpha * 0.85f, rx, ry, rz, ux, uy, uz);
         }
     }
 
     /** Квадрат, повёрнутый к камере (billboard) и на угол angle вокруг оси взгляда. */
-    private static void square(VertexConsumer vc, PoseStack.Pose pose, float cx, float cy, float cz, float half, float angle,
-                               int rgb, float alpha, float rx, float ry, float rz, float ux, float uy, float uz) {
-        float c = Mth.cos(angle) * half;
-        float sn = Mth.sin(angle) * half;
-        // оси квадрата в плоскости экрана
-        float ax = rx * c + ux * sn;
-        float ay = ry * c + uy * sn;
-        float az = rz * c + uz * sn;
-        float bx = -rx * sn + ux * c;
-        float by = -ry * sn + uy * c;
-        float bz = -rz * sn + uz * c;
-        int col = (Math.max(0, Math.min(255, Math.round(alpha * 255))) << 24) | rgb;
-        vc.addVertex(pose, cx - ax - bx, cy - ay - by, cz - az - bz).setColor(col);
-        vc.addVertex(pose, cx + ax - bx, cy + ay - by, cz + az - bz).setColor(col);
-        vc.addVertex(pose, cx + ax + bx, cy + ay + by, cz + az + bz).setColor(col);
-        vc.addVertex(pose, cx - ax + bx, cy - ay + by, cz - az + bz).setColor(col);
-    }
-
-    /** Рамка квадрата: четыре тонких полосы. */
-    private static void frame(VertexConsumer vc, PoseStack.Pose pose, float cx, float cy, float cz, float half, float t, float angle,
-                              int rgb, float alpha, float rx, float ry, float rz, float ux, float uy, float uz) {
-        float c = Mth.cos(angle);
-        float sn = Mth.sin(angle);
-        float ax = rx * c + ux * sn;
-        float ay = ry * c + uy * sn;
-        float az = rz * c + uz * sn;
-        float bx = -rx * sn + ux * c;
-        float by = -ry * sn + uy * c;
-        float bz = -rz * sn + uz * c;
-        int col = (Math.max(0, Math.min(255, Math.round(alpha * 255))) << 24) | rgb;
-        // полосы: верх, низ, лево, право (в локальных осях a, b)
-        float[][] bars = {{-half, half - t, half, half}, {-half, -half, half, -half + t},
-                {-half, -half + t, -half + t, half - t}, {half - t, -half + t, half, half - t}};
-        for (float[] r : bars) {
-            vc.addVertex(pose, cx + ax * r[0] + bx * r[1], cy + ay * r[0] + by * r[1], cz + az * r[0] + bz * r[1]).setColor(col);
-            vc.addVertex(pose, cx + ax * r[2] + bx * r[1], cy + ay * r[2] + by * r[1], cz + az * r[2] + bz * r[1]).setColor(col);
-            vc.addVertex(pose, cx + ax * r[2] + bx * r[3], cy + ay * r[2] + by * r[3], cz + az * r[2] + bz * r[3]).setColor(col);
-            vc.addVertex(pose, cx + ax * r[0] + bx * r[3], cy + ay * r[0] + by * r[3], cz + az * r[0] + bz * r[3]).setColor(col);
-        }
-    }
-
     // ---------------------------------------------------------------- частицы (старые варианты)
 
     private ParticleOptions particle() {

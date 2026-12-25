@@ -1,6 +1,7 @@
 package net.developer.chromavisuals.client.gui.components;
 
 import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.module.visuals.NeonStudioModule;
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.ColorSetting;
 import net.developer.chromavisuals.api.module.ModeSetting;
@@ -303,6 +304,18 @@ public final class VisualPreview extends UiElement {
         float r = num(m, "Radius", 0.9f) * s;
         float bright = num(m, "Brightness", 70f) / 100f;
         float pulse = 0.85f + 0.15f * (float) Math.sin(this.time * 2.5f * num(m, "Speed", 1f));
+        if (cm == 3) {
+            cm = 1;
+            c1 = NeonStudioModule.spectrum(0);
+            c2 = NeonStudioModule.spectrum(1);
+        }
+        if (mode(m,"Style") == 6) {
+            ellipseOutline(g,cx,fy,r*0.8f,r*0.224f,c1);
+            for (int i = 0; i < 4; i++) {
+                float a = i*1.570796f - time;
+                dot(g,cx + Math.round(r*(float)Math.cos(a)),fy+Math.round(0.28f*r*(float)Math.sin(a)),bright,c2);
+            }
+        }
         int rings = 14;
         for (int k = rings; k >= 1; k--) {
             float t = k / (float) rings;
@@ -363,9 +376,16 @@ public final class VisualPreview extends UiElement {
                 case 0 -> rainbow(this.time * 0.25f + t);
                 case 1 -> UiTheme.accent();
                 case 3 -> UiTheme.lerpColor(c1, c2, t);
+                case 4 -> NeonStudioModule.spectrum(t);
                 default -> c1;
             };
             float a = bright * (1f - t) * 0.75f;
+            if (mode(m,"Style") == 2) {
+                int off = Math.round(th * 0.36f * (float)Math.sin(this.time*4 - t*9));
+                dot(g, px, fy - Math.round(startH + th*0.75f) + off, a, col);
+                dot(g, px, fy - Math.round(startH + th*0.75f) - off, a, cm == 4 ? NeonStudioModule.spectrum(1-t) : col);
+                continue;
+            }
             UiTheme.gradientV(g, px, yTop, px + step, yBottom, UiTheme.withAlpha(col, a * 0.35f), UiTheme.withAlpha(col, a));
         }
     }

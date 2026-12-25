@@ -7,7 +7,8 @@ package net.developer.chromavisuals;
 public class ModConfig {
 
     // Выбранная вкладка меню (индекс в Category.values())
-    public static int currentTab = 0;
+    public static int currentTab = net.developer.chromavisuals.api.module.Category.STUDIO.ordinal();
+    public static boolean simpleSettings = true;
 
     public static boolean hudEnabled = true;
     /** true - цвета HUD подстраиваются под акцентный цвет меню. */

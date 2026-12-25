@@ -127,7 +127,7 @@ public class MyModMenuScreen extends MenuScreenBase {
 
         this.tabTop = this.winY + HEADER_H + 8;
         int available = this.winH - HEADER_H - 16 - STATUS_H - FOOTER_H;
-        this.tabH = Math.max(13, Math.min(22, available / this.categories.size()));
+        this.tabH = Math.max(11, Math.min(22, available / this.categories.size()));
 
         for (int i = 0; i < this.categories.size(); i++) {
             this.addFixed(new TabItem(i), this.winX + 8, this.tabTop + i * this.tabH, this.sideW - 16, this.tabH - 2);
@@ -152,7 +152,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         List<Category> list = new ArrayList<>();
 
         for (Category category : Category.TABS) {
-            if (category == Category.SETTINGS || category == Category.ACTIVE || category == Category.FAVORITES
+            if (category == Category.STUDIO || category == Category.SETTINGS || category == Category.ACTIVE || category == Category.FAVORITES
                     || !ModuleManager.byTab(category).isEmpty()) {
                 list.add(category);
             }
@@ -245,7 +245,7 @@ public class MyModMenuScreen extends MenuScreenBase {
     @Override
     protected void frameUpdate() {
         ModuleManager.syncGroups();
-        if (this.openModule != null && !this.searching() && this.computeSignature() != this.visibilitySignature) {
+        if (this.openModule != null && this.computeSignature() != this.visibilitySignature) {
             this.rebuildContent();
         } else if (this.enabledSignature() != this.activeSignature) {
             this.rebuildContent();
@@ -365,6 +365,10 @@ public class MyModMenuScreen extends MenuScreenBase {
         Category tab = this.currentTab();
         int y = 0;
 
+        if (tab == Category.STUDIO) {
+            this.put(new StudioPanel(w, () -> this.selectTab(this.categories.indexOf(Category.EFFECTS))),0);
+            return;
+        }
         if (tab == Category.SETTINGS) {
             this.buildSettings(w);
             return;
@@ -688,7 +692,7 @@ public class MyModMenuScreen extends MenuScreenBase {
                 ModuleManager.syncGroups();
             }, box.inner()));
             if (part.isEnabled()) {
-                for (Setting setting : part.settings()) {
+                for (Setting setting : controls(part)) {
                     if (!setting.isVisible()) {
                         continue;
                     }
@@ -718,13 +722,44 @@ public class MyModMenuScreen extends MenuScreenBase {
         controls.close();
     }
 
+    private List<Setting> controls(Module module) {
+        List<Setting> rows = new ArrayList<>();
+        for (Setting s : module.settings()) if (s.isVisible()) rows.add(s);
+        if (!ModConfig.simpleSettings || searching() || rows.size() <= 3) return rows;
+        List<String> first = switch (module.name()) {
+            case "Aura" -> List.of("Aura Finish", "Shape", "Radius");
+            case "Trails" -> List.of("Style", "Colors", "Length");
+            case "Ground Aura" -> List.of("Style", "Color Mode", "Radius");
+            case "Ambient Mist" -> List.of("Mist Type", "Colors", "Density");
+            case "Optimization" -> List.of("Mode", "Target FPS", "Min Render Distance", "Limit Visual FX", "Skip Heavy Passes");
+            case "Neon Studio" -> List.of("Neon Palette", "Halo Style", "Neon Detail");
+            default -> List.of("Style", "Mode", "Shape", "Color", "Size", "Speed", "Amount", "Scale");
+        };
+        rows.sort(java.util.Comparator.comparingInt(s -> {
+            int i = first.indexOf(s.name());
+            return i < 0 ? Integer.MAX_VALUE : i;
+        }));
+        return rows.subList(0, 3);
+    }
+
     private void buildModuleDetail(int w) {
         Module module = this.openModule;
         int y = 0;
 
         ModuleHeader header = new ModuleHeader(this.font, module, w, this::closeModuleView);
         this.scroll.add(header, 0, y);
-        y += header.h + 10;
+        y += header.h + 8;
+        boolean many = module instanceof ModuleGroup g
+                ? g.parts().stream().anyMatch(part -> part.settings().size() > 3) : module.settings().size() > 3;
+        if (!searching() && many) {
+            String label = ModConfig.simpleSettings ? "Show all settings" : "Show essentials";
+            Widgets.Button switcher = new Widgets.Button(label, Widgets.Button.NEUTRAL, () -> {
+                ModConfig.simpleSettings = !ModConfig.simpleSettings;
+                this.rebuildContent();
+            });
+            this.scroll.add(switcher.size(w,22),0,y);
+            y += 30;
+        }
 
         if (module instanceof ModuleGroup group) {
             List<Module> previewed = VisualPreview.supported(group.parts());
@@ -749,7 +784,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         // строки создаём заранее, чтобы разложить их по двум панелям поровну по высоте
         List<UiElement> rows = new ArrayList<>();
         int total = 0;
-        for (Setting setting : module.settings()) {
+        for (Setting setting : controls(module)) {
             if (!setting.isVisible()) {
                 continue;
             }
@@ -950,7 +985,7 @@ public class MyModMenuScreen extends MenuScreenBase {
 
             int enabled = category == Category.ACTIVE ? ModuleManager.enabled().size()
                     : category == Category.FAVORITES ? ModConfig.favorites.size() : 0;
-            if (category != Category.ACTIVE && category != Category.SETTINGS) {
+            if (category != Category.ACTIVE && category != Category.SETTINGS && category != Category.STUDIO && category != Category.FAVORITES) {
                 for (Module module : ModuleManager.byTab(category)) {
                     if (module.isEnabled()) {
                         enabled++;
@@ -970,7 +1005,7 @@ public class MyModMenuScreen extends MenuScreenBase {
                 UiTheme.textCentered(g, font, n, bx + badgeW / 2, ty, strong ? 0xFFFFFFFF : UiTheme.accentLight());
             }
 
-            int dot = DOTS[this.index % DOTS.length];
+            int dot = category == Category.STUDIO ? 0xFF53F3D0 : DOTS[Math.floorMod(this.index - 1, DOTS.length)];
             UiTheme.rrect(g, this.x + 8, this.y + this.h / 2 - 2, 4, 4, 2, dot);
             int iconColor = selected ? UiTheme.accentLight() : color;
             Widgets.drawCategoryIcon(g, category, this.x + 24, this.y + this.h / 2, iconColor);

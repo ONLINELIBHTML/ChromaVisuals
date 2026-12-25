@@ -10,12 +10,12 @@ import net.developer.chromavisuals.client.render.GlowFx;
 public class GlowEffectsModule extends Module {
 
     private final ModeSetting shape = register(new ModeSetting("Shape", "What the glowing bits look like",
-            new String[]{"Squares", "Diamonds", "Soft Glow"}, 0));
+            new String[]{"Squares", "Diamonds", "Soft Glow", "Starlight", "Comets"}, 3));
     private final NumberSetting size = register(new NumberSetting("Size", "Size of the glowing bits", 0.5f, 2.5f, 0.1f, 1f, "x"));
     private final NumberSetting brightness = register(new NumberSetting("Brightness", "How bright they glow", 0.2f, 1f, 0.05f, 0.9f, ""));
 
     public GlowEffectsModule() {
-        super("Glow Effects", "All mod effects glow like Trails", Category.EFFECTS, false);
+        super("Glow Effects", "All mod effects glow like Trails", Category.EFFECTS, true);
         GlowFx.init();
     }
 

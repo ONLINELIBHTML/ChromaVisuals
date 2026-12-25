@@ -2,6 +2,8 @@ package net.developer.chromavisuals.module.effects;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.developer.chromavisuals.client.render.LightMesh;
+import net.developer.chromavisuals.module.visuals.NeonStudioModule;
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
 import net.developer.chromavisuals.api.module.ColorSetting;
@@ -19,13 +21,13 @@ import net.minecraft.client.player.LocalPlayer;
  */
 public final class GroundAuraModule extends Module {
 
-    private static final String[] STYLES = {"Ring", "Double Ring", "Pulse", "Rune Circle", "Soft Glow", "Flames"};
+    private static final String[] STYLES = {"Ring", "Double Ring", "Pulse", "Rune Circle", "Soft Glow", "Flames", "Astrolabe"};
 
     private final ModeSetting style = register(new ModeSetting("Style",
             "Ring, Double Ring (two spinning rings), Pulse (waves going out), Rune Circle (ring with a star), "
                     + "Soft Glow (glowing spot), Flames (light rising around you)", STYLES, 0));
     private final ModeSetting colorMode = register(new ModeSetting("Color Mode", "One color, two-color gradient or rainbow",
-            new String[]{"Color", "Gradient", "Rainbow"}, 0));
+            new String[]{"Color", "Gradient", "Rainbow", "Studio"}, 0));
     private final ColorSetting color = register(new ColorSetting("Color", "Main color", 170, 90, 255, 255));
     private final ColorSetting color2 = register(new ColorSetting("Second Color", "Second color for Gradient", 60, 200, 255, 255));
     private final NumberSetting radius = register(new NumberSetting("Radius", "Size of the aura", 0.4f, 2.5f, 0.05f, 0.9f, " b"));
@@ -46,13 +48,14 @@ public final class GroundAuraModule extends Module {
         return switch (this.colorMode.index()) {
             case 1 -> WorldDraw.withAlpha(net.developer.chromavisuals.client.gui.components.UiTheme.lerpColor(
                     this.color.argb(), this.color2.argb(), 0.5f + 0.5f * (float) Math.sin(t * Math.PI * 2)), a);
+            case 3 -> WorldDraw.withAlpha(NeonStudioModule.spectrum(0.5f + 0.5f * (float)Math.sin(t * Math.PI * 2)), a);
             case 2 -> WorldDraw.chroma(2f * this.speed.get(), t, a);
             default -> WorldDraw.withAlpha(this.color.argb(), a);
         };
     }
 
     private void render(WorldDraw.Frame f) {
-        if (!this.isEnabled()) {
+        if (!this.isEnabled() || Minecraft.getInstance().options.hideGui) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -92,6 +95,15 @@ public final class GroundAuraModule extends Module {
                 this.ring(vc, pose, x, y, z, r, 0.04f, 0.8f, time);
                 this.flames(vc, pose, x, y, z, r, time);
             }
+            case 6 -> {
+                int from = colorAt(0), to = colorAt(0.25f);
+                LightMesh.arc(f,x,y,z,r,0.045f,time,6.283185f,0,1,from,to);
+                for (int k = 0; k < 4; k++) {
+                    float a = k*1.570796f - time;
+                    LightMesh.arc(f,x,y+0.01f,z,r*0.8f,0.075f,a,1.22f,0,0.9f,to,from);
+                    LightMesh.crystal(f,x+r*(float)Math.cos(a),y+0.08f,z+r*(float)Math.sin(a),0.046f,to);
+                }
+            }
             default -> this.ring(vc, pose, x, y, z, r, 0.07f, 1f, time);
         }
     }
@@ -105,7 +117,7 @@ public final class GroundAuraModule extends Module {
         if (r <= 0.01f || alpha <= 0.01f) {
             return;
         }
-        int seg = 48;
+        int seg = LightMesh.segments();
         for (int i = 0; i < seg; i++) {
             float a0 = (float) (i * Math.PI * 2 / seg);
             float a1 = (float) ((i + 1) * Math.PI * 2 / seg);
@@ -134,7 +146,7 @@ public final class GroundAuraModule extends Module {
 
     /** Кольцо из нескольких вращающихся дуг. */
     private void dashes(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float r, float w, float rot, int count) {
-        int seg = 8;
+        int seg = LightMesh.segments() / 6;
         for (int d = 0; d < count; d++) {
             float start = rot + (float) (d * Math.PI * 2 / count);
             float len = (float) (Math.PI * 2 / count) * 0.6f;
@@ -176,7 +188,7 @@ public final class GroundAuraModule extends Module {
     /** Мягкое пятно света, слегка "дышит". */
     private void disc(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float r, float time) {
         float breathe = 0.8f + 0.2f * (float) Math.sin(time * 2.5f);
-        int seg = 40;
+        int seg = LightMesh.segments();
         for (int i = 0; i < seg; i++) {
             float a0 = (float) (i * Math.PI * 2 / seg);
             float a1 = (float) ((i + 1) * Math.PI * 2 / seg);
@@ -187,7 +199,7 @@ public final class GroundAuraModule extends Module {
 
     /** Языки света, поднимающиеся вокруг. */
     private void flames(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float r, float time) {
-        int count = 14;
+        int count = LightMesh.segments() / 3;
         for (int i = 0; i < count; i++) {
             float a = (float) (i * Math.PI * 2 / count) + time * 0.3f;
             float phase = (time * 1.3f + i * 0.37f) % 1f;

@@ -3,8 +3,9 @@ package net.developer.chromavisuals.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
+import net.developer.chromavisuals.module.visuals.NeonStudioModule;
+import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
@@ -33,6 +34,8 @@ public final class GlowFx {
     private static final float[] GRAV = new float[MAX], DRAG = new float[MAX], SPIN = new float[MAX];
     private static final int[] RGB = new int[MAX];
     private static int count;
+    private static int dimension;
+    private static final int[] LIMITS = {256, 960, MAX};
     private static final Random RANDOM = new Random();
     private static long lastNanos;
     private static boolean registered;
@@ -50,17 +53,25 @@ public final class GlowFx {
         if (!registered) {
             registered = true;
             WorldDraw.add(GlowFx::render);
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                    (handler, mc) -> clear());
         }
     }
 
     public static void clear() {
         count = 0;
+        lastNanos = 0;
     }
 
     /** Добавляет светящуюся частицу. Скорость в блоках за тик, как у обычных частиц. */
     public static void spawn(double x, double y, double z, double vx, double vy, double vz, int rgb, float size, float lifeSec,
                              float gravity, float drag) {
-        if (count >= MAX) {
+        int id = System.identityHashCode(Minecraft.getInstance().level);
+        if (dimension != id) {
+            dimension = id;
+            clear();
+        }
+        if (count >= LIMITS[NeonStudioModule.detailLevel()]) {
             return;
         }
         int i = count++;
@@ -84,7 +95,7 @@ public final class GlowFx {
 
     /**
      * Перевод обычной частицы в светящуюся. false: эту частицу оставляем как есть
-     * (листья, снег, блоки и прочее, что должно выглядеть натурально).
+     * (для нестандартных типов оставляем ванильный рендер).
      */
     public static boolean convert(ParticleOptions o, double x, double y, double z, double vx, double vy, double vz) {
         if (!enabled) {
@@ -157,8 +168,25 @@ public final class GlowFx {
             rgb = t == ParticleTypes.WARPED_SPORE ? 0x3CF2C8 : 0xFF4F6A;
             size = 0.05f;
             life = 2f;
-        } else if (o instanceof ColorParticleOption) {
-            return false;
+        } else if (t == ParticleTypes.SNOWFLAKE || t == ParticleTypes.CHERRY_LEAVES ||
+                t == ParticleTypes.PALE_OAK_LEAVES || t == ParticleTypes.TINTED_LEAVES) {
+            rgb = t == ParticleTypes.CHERRY_LEAVES ? 0xFF96CA : t == ParticleTypes.TINTED_LEAVES ? 0x9BDE86 : 0xD1ECFF;
+            size = 0.055f;
+            life = 2.2f;
+            grav = 0.1f;
+            if (vy == 0) vy = -0.025;
+        } else if (t == ParticleTypes.SMOKE || t == ParticleTypes.GUST_EMITTER_SMALL || t == ParticleTypes.GUST_EMITTER_LARGE) {
+            rgb = 0xB2B6DA;
+            size = 0.13f;
+            grav = -0.16f;
+        } else if (t == ParticleTypes.DAMAGE_INDICATOR) {
+            rgb = 0xFF5679;
+            life = 0.45f;
+        } else if (t == ParticleTypes.HAPPY_VILLAGER) {
+            rgb = 0x88FFAE;
+        } else if (t == ParticleTypes.NOTE || t == ParticleTypes.FIREWORK) {
+            rgb = NeonStudioModule.spectrum(RANDOM.nextFloat());
+            grav = 0.15f;
         } else {
             return false;
         }
@@ -171,6 +199,7 @@ public final class GlowFx {
         float dt = lastNanos == 0 ? 0.016f : Math.min(0.1f, (nowNanos - lastNanos) / 1e9f);
         lastNanos = nowNanos;
         Minecraft mc = Minecraft.getInstance();
+        if (dimension != System.identityHashCode(mc.level)) clear();
         if (count == 0 || mc.level == null) {
             if (mc.level == null) {
                 count = 0;
@@ -178,6 +207,9 @@ public final class GlowFx {
             return;
         }
         // движение и удаление отживших (последний элемент встаёт на место удалённого)
+        if (mc.isPaused()) dt = 0;
+        int tier = NeonStudioModule.detailLevel();
+        count = Math.min(count, LIMITS[tier]);
         float dragK = (float) Math.pow(0.9, dt * 20);
         for (int i = 0; i < count; i++) {
             AGE[i] += dt;
@@ -202,26 +234,39 @@ public final class GlowFx {
         float ux = up.x(), uy = up.y(), uz = up.z();
         float rx = -left.x(), ry = -left.y(), rz = -left.z();
         PoseStack.Pose pose = f.pose;
+        if (mc.options.hideGui) return;
+        float distance = 24 + 24*tier;
         float bright = brightness;
         int sh = shape;
         float scale = sizeScale;
-        double t = nowNanos / 1e9;
         for (int pass = 0; pass < 2; pass++) {
             VertexConsumer vc = pass == 0 ? f.quads() : f.glow();
             for (int i = 0; i < count; i++) {
                 float lifeT = AGE[i] / LIFE[i];
-                float alpha = Math.min(1f, Math.min(lifeT * 8f, (1f - lifeT) * 3f)) * bright;
+                float fade = Math.min(1f, Math.min(lifeT * 8f, (1f - lifeT) * 3f));
+                float alpha = fade * fade * (3f - 2f * fade) * bright;
                 float cx = (float) (BX[i] + X[i] - f.cam.x);
                 float cy = (float) (BY[i] + Y[i] - f.cam.y);
                 float cz = (float) (BZ[i] + Z[i] - f.cam.z);
                 float d2 = cx * cx + cy * cy + cz * cz;
-                if (d2 < 0.36f) {
+                if (d2 < 0.36f || d2 > distance * distance) {
                     continue; // у самой камеры не рисуем
                 }
-                float s = SIZE[i] * scale * (1f - lifeT * 0.35f);
-                float angle = sh == SHAPE_DIAMOND ? Mth.PI / 4f : (float) (SPIN[i] * t);
+                float s = SIZE[i] * scale * (1f - lifeT * lifeT * 0.55f);
+                float angle = sh == SHAPE_DIAMOND ? Mth.PI / 4f : SPIN[i] * (AGE[i] + 2f);
                 int rgb = RGB[i];
-                if (sh == SHAPE_SOFT) {
+                if (sh >= 3) {
+                    if (pass == 0) {
+                        square(vc, pose,cx,cy,cz,s*0.32f,angle,0xFFFFFF,alpha*0.88f,rx,ry,rz,ux,uy,uz);
+                    } else {
+                        if (sh == 4) {
+                            float vx = VX[i]*rx + VY[i]*ry + VZ[i]*rz;
+                            float vy = VX[i]*ux + VY[i]*uy + VZ[i]*uz;
+                            angle = (float)Math.atan2(vy,vx);
+                        }
+                        flare(vc,pose,cx,cy,cz,s,angle,rgb,alpha,rx,ry,rz,ux,uy,uz,sh == 4,tier);
+                    }
+                } else if (sh == SHAPE_SOFT) {
                     if (pass == 0) {
                         square(vc, pose, cx, cy, cz, s, angle, rgb, alpha * 0.45f, rx, ry, rz, ux, uy, uz);
                     } else {
@@ -280,13 +325,38 @@ public final class GlowFx {
         float ax = rx * c + ux * sn, ay = ry * c + uy * sn, az = rz * c + uz * sn;
         float bx = -rx * sn + ux * c, by = -ry * sn + uy * c, bz = -rz * sn + uz * c;
         int col = (Math.max(0, Math.min(255, Math.round(alpha * 255))) << 24) | rgb;
-        float[][] bars = {{-half, half - th, half, half}, {-half, -half, half, -half + th},
-                {-half, -half + th, -half + th, half - th}, {half - th, -half + th, half, half - th}};
-        for (float[] r : bars) {
-            vc.addVertex(pose, cx + ax * r[0] + bx * r[1], cy + ay * r[0] + by * r[1], cz + az * r[0] + bz * r[1]).setColor(col);
-            vc.addVertex(pose, cx + ax * r[2] + bx * r[1], cy + ay * r[2] + by * r[1], cz + az * r[2] + bz * r[1]).setColor(col);
-            vc.addVertex(pose, cx + ax * r[2] + bx * r[3], cy + ay * r[2] + by * r[3], cz + az * r[2] + bz * r[3]).setColor(col);
-            vc.addVertex(pose, cx + ax * r[0] + bx * r[3], cy + ay * r[0] + by * r[3], cz + az * r[0] + bz * r[3]).setColor(col);
+        for (int side = 0; side < 4; side++) {
+            float x0 = side == 3 ? half-th : -half;
+            float x1 = side == 2 ? -half+th : half;
+            float y0 = side == 0 ? half-th : side == 1 ? -half : -half+th;
+            float y1 = side == 0 ? half : side == 1 ? -half+th : half-th;
+            vc.addVertex(pose,cx+ax*x0+bx*y0,cy+ay*x0+by*y0,cz+az*x0+bz*y0).setColor(col);
+            vc.addVertex(pose,cx+ax*x1+bx*y0,cy+ay*x1+by*y0,cz+az*x1+bz*y0).setColor(col);
+            vc.addVertex(pose,cx+ax*x1+bx*y1,cy+ay*x1+by*y1,cz+az*x1+bz*y1).setColor(col);
+            vc.addVertex(pose,cx+ax*x0+bx*y1,cy+ay*x0+by*y1,cz+az*x0+bz*y1).setColor(col);
+        }
+    }
+
+    /** Лучи с белой сердцевиной, плавным спадом альфы и цветным ореолом. */
+    public static void flare(VertexConsumer v, PoseStack.Pose pose, float x, float y, float z,
+                             float s, float angle, int rgb, float alpha, float rx, float ry, float rz,
+                             float ux, float uy, float uz, boolean streak, int tier) {
+        float cos = Mth.cos(angle), sin = Mth.sin(angle);
+        float ax = rx*cos + ux*sin, ay = ry*cos + uy*sin, az = rz*cos + uz*sin;
+        float bx = ux*cos - rx*sin, by = uy*cos - ry*sin, bz = uz*cos - rz*sin;
+        int edge = rgb & 0xFFFFFF;
+        int center = UiTheme.withAlpha(0xFF000000 | edge, alpha);
+        for (int i = 0; i < (tier == 0 ? 2 : 3); i++) {
+            float a = s * (i == 0 ? (streak ? 3.8f : 1.9f) : i == 1 ? 0.27f : 1.5f);
+            float b = s * (i == 0 ? 0.31f : i == 1 ? (streak ? 0.62f : 1.9f) : 1.5f);
+            int c = i == 2 ? UiTheme.withAlpha(center,0.22f) : center;
+            for (int side = -1; side <= 1; side += 2) {
+                float k = side*b;
+                v.addVertex(pose,x,y,z).setColor(c);
+                v.addVertex(pose,x-ax*a,y-ay*a,z-az*a).setColor(edge);
+                v.addVertex(pose,x+bx*k,y+by*k,z+bz*k).setColor(edge);
+                v.addVertex(pose,x+ax*a,y+ay*a,z+az*a).setColor(edge);
+            }
         }
     }
 }

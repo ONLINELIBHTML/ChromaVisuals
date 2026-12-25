@@ -1,7 +1,7 @@
 package net.developer.chromavisuals.module.visuals;
 
 import net.developer.chromavisuals.module.effects.OptimizationModule;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.developer.chromavisuals.client.render.LightMesh;
 import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
@@ -25,6 +25,9 @@ public final class NeonStudioModule extends Module {
     private final BooleanSetting glass = register(new BooleanSetting("Neon Glass", "Tint the default theme and synced glass HUD", true));
     private final BooleanSetting motion = register(new BooleanSetting("Color Flow", "Slowly shift the accent between two colors", true));
     private final BooleanSetting jumps = register(new BooleanSetting("Jump Halo", "Expanding light rings at takeoff", true));
+    private final ModeSetting halo = register(new ModeSetting("Halo Style", "Choose the jump ring pattern",
+            new String[]{"Ripple", "Eclipse", "Crown"}, 1));
+    private final NumberSetting haloSize = register(new NumberSetting("Halo Radius", "Radius of the outer ring", 0.5f, 2.5f, 0.1f, 1.35f, " b"));
     private final BooleanSetting hits = register(new BooleanSetting("Impact Sparks", "Crystal sparks on attack", true));
     private final NumberSetting light = register(new NumberSetting("World Glow", "Brightness of rings and sparks", 0, 100, 5, 75, "%"));
 
@@ -134,7 +137,7 @@ public final class NeonStudioModule extends Module {
             sampleAt = now;
         }
         if (grounded && !player.onGround() && player.getY() - lastY > 0.12 && player.getY() - lastY < 1.5
-                && jumps.get() && light.get() > 0 && !player.isPassenger() && !player.isInWater()) {
+                && !player.isSpectator() && !player.getAbilities().flying && jumps.get() && light.get() > 0 && !player.isPassenger() && !player.isInWater()) {
             emit(player.getX(), lastY + 0.035, player.getZ(), true, false);
         }
         grounded = player.onGround();
@@ -146,10 +149,21 @@ public final class NeonStudioModule extends Module {
         next = (next + 1) % bursts.length;
     }
 
+    public static int detailLevel() {
+        int requested = instance == null || !instance.isEnabled() ? 2 :
+                instance.quality.index() == 0 ? instance.detail : instance.quality.index() - 1;
+        return OptimizationModule.neonDetail(requested);
+    }
+
+    public static int spectrum(float t) {
+        NeonPalette p = instance == null ? NeonPalette.AURORA : instance.colors();
+        return UiTheme.lerpColor(p.start, p.end, t);
+    }
+
     private void render(WorldDraw.Frame frame) {
         Minecraft mc = Minecraft.getInstance();
         if (!isEnabled() || mc.options.hideGui || mc.level != world || mc.player != owner || light.get() <= 0) return;
-        int tier = OptimizationModule.neonDetail(quality.index() == 0 ? detail : quality.index() - 1);
+        int tier = detailLevel();
         long now = System.nanoTime();
         NeonPalette p = colors();
         for (int i = 1; i <= 2 + 2 * tier; i++) {
@@ -160,16 +174,27 @@ public final class NeonStudioModule extends Module {
             float x = (float) (b.x - frame.cam.x), y = (float) (b.y - frame.cam.y), z = (float) (b.z - frame.cam.z);
             if (x*x + y*y + z*z > 32*32) continue;
             float alpha = light.get() * 0.01f * (1 - t * t);
-            VertexConsumer v = frame.glow();
             int step = tier == 0 ? 3 : tier == 1 ? 2 : 1;
             if (b.ring) {
-                float radius = 0.18f + 1.15f * t * (2 - t);
-                for (int j = 0; j < STEPS; j += step) {
-                    int c = UiTheme.lerpColor(p.start, p.end, 0.5f + 0.5f * X[(j + (int)(t * 24)) % STEPS]);
-                    band(frame, v, x, y, z, j, j + step, radius, 0.025f, UiTheme.withAlpha(c, alpha));
-                    band(frame, v, x, y, z, j, j + step, radius, 0.095f, UiTheme.withAlpha(c, alpha * 0.21f));
-                    if (tier > 0 && j % (step * 3) != 0)
-                        band(frame, v, x, y, z, j, j + step, radius * 0.76f, 0.012f, UiTheme.withAlpha(c, alpha * 0.7f));
+                float radius = 0.12f + (haloSize.get() - 0.12f) * t * (2 - t);
+                float spin = 2.2f * t;
+                LightMesh.arc(frame,x,y,z,radius,0.085f,spin,6.283185f,0,alpha,p.start,p.end);
+                switch (halo.index()) {
+                    case 1 -> {
+                        for (int k = 0; k < 3; k++)
+                            LightMesh.arc(frame,x,y+0.012f,z,radius*0.8f,0.045f,k*2.0944f-spin,1.65f,0,alpha,p.end,p.start);
+                    }
+                    case 2 -> {
+                        for (int j = 0; j < STEPS; j += step*2) {
+                            float lift = 0.32f * t * (2 - t) * (1 + Z[(j*3)%STEPS]);
+                            LightMesh.crystal(frame,x + X[j]*radius,y+lift,z+Z[j]*radius,
+                                    0.05f*(1-t),UiTheme.withAlpha(p.end,alpha));
+                        }
+                    }
+                    default -> {
+                        if (t > 0.18f) LightMesh.arc(frame,x,y+0.01f,z,radius*(t-0.18f),0.055f,
+                                -spin,6.283185f,0,alpha*0.8f,p.end,p.start);
+                    }
                 }
             } else {
                 for (int j = 0; j < STEPS; j += step * 2) {
@@ -180,17 +205,9 @@ public final class NeonStudioModule extends Module {
                     int c = UiTheme.lerpColor(p.start, p.end, 0.5f + X[j] * 0.5f);
                     if (b.crit) c = UiTheme.lerpColor(c, 0xFFFFFFFF, 0.4f);
                     int color = UiTheme.withAlpha(c, alpha);
-                    WorldDraw.quad(v, frame.pose, px-s,py,pz, px,py+s*2,pz, px+s,py,pz, px,py-s*2,pz, color);
-                    WorldDraw.quad(v, frame.pose, px,py,pz-s, px,py+s*2,pz, px,py,pz+s, px,py-s*2,pz, color);
+                    LightMesh.crystal(frame, px, py, pz, s, color);
                 }
             }
         }
-    }
-
-    private static void band(WorldDraw.Frame f, VertexConsumer v, float x, float y, float z,
-                             int a, int b, float r, float w, int color) {
-        WorldDraw.quad(v, f.pose,
-                x + X[a]*(r-w), y, z + Z[a]*(r-w), x + X[b]*(r-w), y, z + Z[b]*(r-w),
-                x + X[b]*(r+w), y, z + Z[b]*(r+w), x + X[a]*(r+w), y, z + Z[a]*(r+w), color);
     }
 }

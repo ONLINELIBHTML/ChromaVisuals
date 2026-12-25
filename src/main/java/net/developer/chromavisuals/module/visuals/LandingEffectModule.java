@@ -18,8 +18,8 @@ public class LandingEffectModule extends Module {
     public final ModeSetting particleType = register(new ModeSetting("Particle Type", "Particle type for the landing effect", new String[]{"Dust", "Cloud", "Smoke"}, 0));
     private final NumberSetting minFallDistance = register(new NumberSetting("Min Fall Height", "From what fall height the effect appears", 0.5f, 10f, 0.5f, 1.5f, " bl."));
 
-    private boolean wasOnGround = true;
-    private double fallStartY = -1;
+    private final LandingTracker tracker = new LandingTracker();
+    private int playerId;
 
     public LandingEffectModule() {
         super("Landing Effect", "Particles when you land", Category.EFFECTS, false);
@@ -34,45 +34,31 @@ public class LandingEffectModule extends Module {
             return;
         }
 
-        boolean onGround = player.onGround();
+        if (playerId != System.identityHashCode(player)) {
+            playerId = System.identityHashCode(player);
+            tracker.reset();
+        }
+        double fallDist = tracker.sample(player.getY(), player.onGround(), player.isInWater() ||
+                player.getAbilities().flying || player.isPassenger() || player.isSpectator() || player.isFallFlying());
+        if (fallDist >= this.minFallDistance.get()) {
+            double phase = ThreadLocalRandom.current().nextDouble(2 * Math.PI);
+            double speed = Math.min(0.15, 0.04 + fallDist*0.015);
+            int n = Math.round(this.count.get());
+            ParticleOptions type = switch (this.particleType.index()) {
+                case 1 -> ParticleTypes.CLOUD;
+                case 2 -> ParticleTypes.SMOKE;
+                default -> ParticleTypes.POOF;
+            };
 
-        if (this.wasOnGround && !onGround) {
-            this.fallStartY = player.getY();
-        } else if (!onGround) {
-            if (player.isInWater() || player.getAbilities().flying) {
-                // Плавание и полёт - не падение: начинаем отсчёт заново
-                this.fallStartY = player.getY();
-            } else {
-                // Запоминаем высшую точку, иначе прыжок вверх "обнулял" бы высоту падения
-                this.fallStartY = Math.max(this.fallStartY, player.getY());
+            for (int i = 0; i < n; i++) {
+                double angle = phase + Math.PI * 2 * i / n;
+                double dx = Math.cos(angle), dz = Math.sin(angle);
+                ModParticles.spawn(type, player.getX() + dx*0.36, player.getY() + 0.04, player.getZ() + dz*0.36,
+                        dx*speed, 0.025 + (i % 3)*0.012, dz*speed);
             }
         }
-
-        if (!this.wasOnGround && onGround) {
-            double fallDist = this.fallStartY >= 0 ? this.fallStartY - player.getY() : 0;
-
-            if (fallDist >= this.minFallDistance.get()) {
-                ThreadLocalRandom random = ThreadLocalRandom.current();
-                int n = Math.round(this.count.get());
-                ParticleOptions type = switch (this.particleType.index()) {
-                    case 1 -> ParticleTypes.CLOUD;
-                    case 2 -> ParticleTypes.SMOKE;
-                    default -> ParticleTypes.POOF;
-                };
-
-                for (int i = 0; i < n; i++) {
-                    double angle = random.nextDouble() * Math.PI * 2;
-                    double r = random.nextDouble() * player.getBbWidth() * 0.6;
-
-                    ModParticles.spawn(type,
-                            player.getX() + Math.cos(angle) * r, player.getY() + 0.05, player.getZ() + Math.sin(angle) * r,
-                            0.0, 0.02, 0.0);
-                }
-            }
-
-            this.fallStartY = -1;
-        }
-
-        this.wasOnGround = onGround;
     }
+
+    @Override
+    protected void onDisable() { tracker.reset(); }
 }

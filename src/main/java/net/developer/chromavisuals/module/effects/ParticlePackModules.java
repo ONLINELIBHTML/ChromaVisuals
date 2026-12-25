@@ -252,7 +252,7 @@ public final class ParticlePackModules {
 
     /** След за вами в полёте на элитрах. */
     public static final class ElytraTrailModule extends Module {
-        private final ModeSetting style = register(new ModeSetting("Style", "Look of the trail", new String[]{"Clouds", "Sparkles", "Fireworks", "Rainbow"}, 1));
+        private final ModeSetting style = register(new ModeSetting("Style", "Look of the trail", new String[]{"Clouds", "Sparkles", "Fireworks", "Rainbow", "Studio"}, 1));
 
         public ElytraTrailModule() {
             super("Elytra Trail", "Trail while flying with elytra", Category.EFFECTS, false);
@@ -272,10 +272,15 @@ public final class ParticlePackModules {
                 ParticleOptions opt = switch (this.style.index()) {
                     case 0 -> ParticleTypes.CLOUD;
                     case 2 -> ParticleTypes.FIREWORK;
+                    case 4 -> new DustParticleOptions(net.developer.chromavisuals.module.visuals.NeonStudioModule.spectrum(side < 0 ? 0 : 1) & 0xFFFFFF, 1.1f);
                     case 3 -> new DustParticleOptions(Mth.hsvToRgb((System.currentTimeMillis() % 3000L) / 3000f, 0.85f, 1f), 1.2f);
                     default -> ParticleTypes.END_ROD;
                 };
-                ModParticles.spawn(opt, p.getX() + ox - v.x, p.getY() + 0.4 - v.y, p.getZ() + oz - v.z, 0, 0, 0);
+                int steps = Math.min(1 + net.developer.chromavisuals.module.visuals.NeonStudioModule.detailLevel(), 1 + (int)v.length());
+                for (int i = 1; i <= steps; i++) {
+                    double t = (double)i / steps;
+                    ModParticles.spawn(opt,p.getX()+ox-v.x*t,p.getY()+0.4-v.y*t,p.getZ()+oz-v.z*t,0,0,0);
+                }
             }
         }
     }

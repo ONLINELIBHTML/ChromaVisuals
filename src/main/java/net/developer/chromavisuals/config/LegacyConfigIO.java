@@ -20,6 +20,7 @@ public final class LegacyConfigIO {
 
     /** Плоский снимок полей ModConfig - держим в 1:1 соответствии с полями. */
     private static final class Data {
+        boolean simpleSettings = ModConfig.simpleSettings;
         int currentTab = ModConfig.currentTab;
 
         boolean hudEnabled = ModConfig.hudEnabled;
@@ -75,6 +76,7 @@ public final class LegacyConfigIO {
         }
 
         ModConfig.currentTab = data.currentTab;
+        ModConfig.simpleSettings = data.simpleSettings;
 
         ModConfig.hudEnabled = data.hudEnabled;
         ModConfig.hudOpacity = data.hudOpacity;

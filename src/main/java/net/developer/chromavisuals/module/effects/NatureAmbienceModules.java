@@ -120,7 +120,7 @@ public final class NatureAmbienceModules {
 
     /** След за вашими стрелами, трезубцами, снежками и жемчугом. */
     public static final class ProjectileTrailsModule extends Module {
-        private static final String[] STYLES = {"Rainbow", "Flame", "Soul Fire", "End Rod", "Hearts", "Sparks"};
+        private static final String[] STYLES = {"Rainbow", "Flame", "Soul Fire", "End Rod", "Hearts", "Sparks", "Studio"};
         private final ModeSetting style = register(new ModeSetting("Style", "What the trail is made of", STYLES, 0));
         private final Random random = new Random();
         private int ticks;
@@ -150,11 +150,12 @@ public final class NatureAmbienceModules {
                     case 3 -> ParticleTypes.END_ROD;
                     case 4 -> ParticleTypes.HEART;
                     case 5 -> ParticleTypes.ELECTRIC_SPARK;
+                    case 6 -> new DustParticleOptions(net.developer.chromavisuals.module.visuals.NeonStudioModule.spectrum(0.5f+0.5f*(float)Math.sin(ticks*0.4)) & 0xFFFFFF, 1f);
                     default -> new DustParticleOptions(Mth.hsvToRgb((this.ticks * 7 % 360) / 360f, 0.85f, 1f), 1.0f);
                 };
-                // Две частицы между прошлой и текущей позицией - след без разрывов
-                for (int i = 0; i < 2; i++) {
-                    double k = i / 2.0;
+                int steps = Math.min(2 + net.developer.chromavisuals.module.visuals.NeonStudioModule.detailLevel(), 1 + (int)(v.length()*2));
+                for (int i = 0; i < steps; i++) {
+                    double k = i / (double)steps;
                     ModParticles.spawn(particle, e.getX() - v.x * k, e.getY() - v.y * k, e.getZ() - v.z * k,
                             (this.random.nextDouble() - 0.5) * 0.01, 0, (this.random.nextDouble() - 0.5) * 0.01);
                 }

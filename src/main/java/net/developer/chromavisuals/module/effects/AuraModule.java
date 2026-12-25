@@ -1,5 +1,7 @@
 package net.developer.chromavisuals.module.effects;
 
+import net.developer.chromavisuals.client.render.LightMesh;
+import net.developer.chromavisuals.module.visuals.NeonStudioModule;
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
 import net.developer.chromavisuals.api.module.ColorSetting;
@@ -27,10 +29,60 @@ public final class AuraModule extends Module {
     private final NumberSetting speed = register(new NumberSetting("Speed", "Rotation speed", 0.2f, 3.0f, 0.1f, 1.0f, "x"));
     private final BooleanSetting firstPerson = register(new BooleanSetting("In First Person", "Also show it in first person view (for a glow at your feet, try Ground Aura)", true));
 
+    private final ModeSetting finish = register(new ModeSetting("Aura Finish", "Light ribbons or classic particles",
+            new String[]{"Particles", "Silk", "Jewels"}, 1));
     private float angle;
 
     public AuraModule() {
         super("Aura", "Particle aura around you", Category.EFFECTS, false);
+        net.developer.chromavisuals.client.render.WorldDraw.add(this::render);
+    }
+
+    private void render(net.developer.chromavisuals.client.render.WorldDraw.Frame f) {
+        if (!isEnabled() || finish.index() == 0) return;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (p == null || p.isInvisible() || p.isSpectator() || mc.options.hideGui ||
+                (!firstPerson.get() && mc.options.getCameraType().isFirstPerson())) return;
+        var pos = p.getPosition(f.partial);
+        float x = (float)(pos.x - f.cam.x), y = (float)(pos.y - f.cam.y), z = (float)(pos.z - f.cam.z);
+        float spin = angle + f.partial * 0.25f * speed.get();
+        float r = radius.get(), h = p.getBbHeight();
+        int primary = rainbow.get() ? net.developer.chromavisuals.client.render.WorldDraw.chroma(1,0,255)
+                : color.argb() == 0xFFAA5AFF ? NeonStudioModule.spectrum(0) : color.argb();
+        int second = rainbow.get() ? net.developer.chromavisuals.client.render.WorldDraw.chroma(1,0.4f,255)
+                : NeonStudioModule.spectrum(1);
+        int n = finish.index() == 2 ? LightMesh.segments()/3 : 3;
+        for (int i = 0; i < n; i++) {
+            float a = spin + i * 6.283185f / n;
+            float cy = y + 0.09f, slope = 0;
+            if (shape.index() == 1) {
+                cy = y + h + 0.23f;
+                r = Math.min(0.5f, r);
+            } else if (shape.index() == 2) {
+                cy = y + h * (0.5f + 0.28f*(float)Math.sin(a));
+                slope = h * 0.4f;
+            } else if (shape.index() == 3) {
+                cy = y + h * (0.5f + 0.3f*(float)Math.sin(a*2));
+                slope = h*0.4f*(float)Math.cos(a*2);
+            } else if (shape.index() == 4) {
+                float yaw = p.getYRot() * 0.017453293f;
+                float u = (i+1f)/n;
+                for (int side = -1; side <= 1; side += 2) {
+                    float sideX = side * (0.14f + u*r);
+                    float back = 0.3f + u*(0.32f + 0.15f*(float)Math.sin(spin));
+                    LightMesh.crystal(f, x + sideX*(float)Math.cos(yaw) + back*(float)Math.sin(yaw),
+                            y+h*(0.55f+u*0.5f), z+sideX*(float)Math.sin(yaw)-back*(float)Math.cos(yaw),
+                            0.08f+0.05f*u, net.developer.chromavisuals.client.gui.components.UiTheme.lerpColor(primary,second,u));
+                }
+                continue;
+            }
+            if (finish.index() == 1)
+                LightMesh.arc(f,x,cy,z,r,0.085f,a,1.75f,slope,0.92f,primary,second);
+            float tip = finish.index() == 1 ? a+1.75f : a;
+            LightMesh.crystal(f, x+r*(float)Math.cos(tip),cy+slope/2,z+r*(float)Math.sin(tip),
+                    0.047f, i%2==0 ? primary : second);
+        }
     }
 
     @Override
@@ -44,6 +96,7 @@ public final class AuraModule extends Module {
             return;
         }
         this.angle += 0.25f * this.speed.get();
+        if (finish.index() != 0) return;
         double r = this.radius.get();
         double x = p.getX();
         double y = p.getY();

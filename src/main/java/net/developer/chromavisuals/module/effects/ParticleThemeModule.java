@@ -62,7 +62,7 @@ public class ParticleThemeModule extends Module {
         return switch (this.colorMode.index()) {
             case 1 -> this.color.argb() & 0xFFFFFF;
             case 2 -> WorldDraw.chroma(1.2f, offset, 255) & 0xFFFFFF;
-            default -> (ModConfig.menuAccentR << 16) | (ModConfig.menuAccentG << 8) | ModConfig.menuAccentB;
+            default -> net.developer.chromavisuals.client.gui.components.UiTheme.accent() & 0xFFFFFF;
         };
     }
 

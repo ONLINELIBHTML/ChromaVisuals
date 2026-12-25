@@ -32,11 +32,12 @@ public enum Category {
     /** Чат: фильтры, упоминания, перевод, калькулятор... */
     CHAT("Chat"),
     /** Удобства: подсказки, инвентарь, кнопки меню, звук, режим стримера. */
-    UTILITY("Utility");
+    UTILITY("Utility"),
+    STUDIO("Studio");
 
     /** Вкладки боковой панели по порядку. */
     public static final Category[] TABS = {
-            ACTIVE, FAVORITES, VISUALS, EFFECTS, HUD, ASSIST, PVP, OVERVIEW, CHAT, WORLD, UTILITY, MEDIA, BUILD,
+            STUDIO, ACTIVE, FAVORITES, VISUALS, EFFECTS, HUD, ASSIST, PVP, OVERVIEW, CHAT, WORLD, UTILITY, MEDIA, BUILD,
             PERFORMANCE, SETTINGS
     };
 

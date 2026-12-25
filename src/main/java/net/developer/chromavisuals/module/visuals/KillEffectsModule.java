@@ -22,7 +22,7 @@ import java.util.Random;
 /** Красивый эффект на месте того, кого вы добили. Видите его только вы. */
 public class KillEffectsModule extends Module {
 
-    private static final String[] STYLES = {"Soul Burst", "Hearts", "Blood", "Confetti", "Lightning", "Fireworks"};
+    private static final String[] STYLES = {"Soul Burst", "Hearts", "Blood", "Confetti", "Lightning", "Fireworks", "Supernova"};
 
     private final ModeSetting style = register(new ModeSetting("Style", "What appears where the target died", STYLES, 0));
     private final BooleanSetting playersOnly = register(new BooleanSetting("Players Only", "Only for players, not mobs", false));
@@ -51,6 +51,18 @@ public class KillEffectsModule extends Module {
         int n = Math.max(4, Math.round(30 * this.amount.get()));
 
         switch (this.style.index()) {
+            case 6 -> {
+                int rays = Math.min(n, 12 << NeonStudioModule.detailLevel());
+                for (int i = 0; i < rays; i++) {
+                    double a = i * 2.3999632297;
+                    double dy = 1 - 2.0 * (i+0.5)/rays;
+                    double r = Math.sqrt(1 - dy*dy);
+                    int rgb = NeonStudioModule.spectrum((float)(0.5+dy*0.5)) & 0xFFFFFF;
+                    ModParticles.spawn(new DustParticleOptions(rgb, 1.2f), x, y, z,
+                            Math.cos(a)*r*0.16,dy*0.16,Math.sin(a)*r*0.16);
+                }
+                this.sound(mc, x, y, z, SoundEvents.NOTE_BLOCK_CHIME.value(), 1.6f);
+            }
             case 0 -> {
                 burst(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, n, 0.12, h);
                 burst(ParticleTypes.SOUL, x, y, z, n / 3, 0.04, h);

@@ -17,12 +17,16 @@ public class JumpEffectModule extends Module {
     private final NumberSetting count = register(new NumberSetting("Particle Count", "How many particles per jump", 1, 20, 1, 6, ""));
     public final ModeSetting particleType = register(new ModeSetting("Particle Type", "Particle type for the jump effect", new String[]{"Cloud", "Dust", "Smoke"}, 0));
 
-    private boolean wasOnGround = true;
+    private boolean wasOnGround;
+    private int playerId;
     private double lastY;
 
     public JumpEffectModule() {
         super("Jump Effect", "Particles when you jump", Category.EFFECTS, false);
     }
+
+    @Override
+    protected void onDisable() { wasOnGround = false; }
 
     @Override
     public void onTick() {
@@ -34,9 +38,14 @@ public class JumpEffectModule extends Module {
         }
 
         boolean onGround = player.onGround();
+        if (playerId != System.identityHashCode(player)) {
+            playerId = System.identityHashCode(player);
+            wasOnGround = false;
+        }
 
-        if (this.wasOnGround && !onGround && player.getY() > this.lastY) {
-            ThreadLocalRandom random = ThreadLocalRandom.current();
+        if (this.wasOnGround && !onGround && player.getY() - lastY > 0.12 && player.getY() - lastY < 1.5
+                && !player.isPassenger() && !player.isInWater() && !player.getAbilities().flying && !player.isSpectator()) {
+            double phase = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
             int n = Math.round(this.count.get());
             ParticleOptions type = switch (this.particleType.index()) {
                 case 1 -> ParticleTypes.POOF;
@@ -45,12 +54,10 @@ public class JumpEffectModule extends Module {
             };
 
             for (int i = 0; i < n; i++) {
-                double ox = (random.nextDouble() - 0.5) * player.getBbWidth();
-                double oz = (random.nextDouble() - 0.5) * player.getBbWidth();
-
-                ModParticles.spawn(type,
-                        player.getX() + ox, player.getY() + 0.05, player.getZ() + oz,
-                        0.0, 0.0, 0.0);
+                double angle = phase + 2 * Math.PI * i / n;
+                double dx = Math.cos(angle), dz = Math.sin(angle);
+                ModParticles.spawn(type, player.getX() + dx*0.28, lastY + 0.04, player.getZ() + dz*0.28,
+                        dx*0.05, 0.025, dz*0.05);
             }
         }
 
