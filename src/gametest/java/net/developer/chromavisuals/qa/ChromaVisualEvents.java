@@ -199,6 +199,19 @@ public final class ChromaVisualEvents implements FabricClientGameTest {
             screenshot(c, "event-prism-trail");
             mark("PRISM_TRAIL_GEOMETRY");
 
+            // Exercise expiry while standing in the *same* world, before any teleport can clear it.
+            c.waitTicks(5);
+            Object beforeIdle=c.computeOnClient(mc -> ribbon(trails,id));
+            int initialIdleCount=c.computeOnClient(mc -> trailCount(trails,id));
+            require(initialIdleCount>1,"trail was already cleared before the fade test");
+            long fadeStart=System.nanoTime();
+            c.waitFor(mc -> ribbon(trails,id)==beforeIdle && trailCount(trails,id)==1, 120);
+            System.out.println("CV_EVENT_OBS TRAIL_IDLE_FADE from="+initialIdleCount+
+                    " to=1 elapsed_ms="+(System.nanoTime()-fadeStart)/1_000_000L);
+            mark("TRAIL_IDLE_FADE");
+            // Rebuild history so the following teleport test also starts with a real trail.
+            c.getInput().holdKeyFor(GLFW.GLFW_KEY_W, 12);
+            c.waitFor(mc -> trailCount(trails,id)>=3, 70);
             world.getServer().runCommand("tp @a 30.5 100 0.5 0 0");
             c.waitFor(mc -> mc.player.getX()>29.5 && mc.player.onGround(), 200);
             c.waitTicks(3);
@@ -215,8 +228,6 @@ public final class ChromaVisualEvents implements FabricClientGameTest {
             });
             screenshot(c, "event-trail-after-teleport");
             mark("TRAIL_TELEPORT_RESET");
-            c.waitFor(mc -> trailCount(trails,id)==1, 120);
-            mark("TRAIL_IDLE_FADE");
         } finally {
             c.runOnClient(mc -> { trails.setEnabled(false); style.setIndex(style0); length.set(length0); trails.setEnabled(enabled0); });
         }
