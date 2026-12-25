@@ -18,8 +18,8 @@ public final class LightMesh {
 
     public static void arc(WorldDraw.Frame f, float x, float y, float z, float r, float width,
                            float start, float span, float slope, float alpha, int from, int to) {
-        if (alpha <= 0 || r < 0.01f) return;
-        int count = Math.max(4, Math.round(segments() * Math.abs(span) / 6.283185f));
+        if (!Float.isFinite(x+y+z+r+width+start+span+slope+alpha) || alpha<=0 || r<0.01f || width<=0 || Math.abs(span)<1e-5f) return;
+        int count = Math.min(240, Math.max(4, Math.round(segments() * Math.abs(span) / 6.283185f)));
         VertexConsumer v = f.glow();
         float dx = (float)Math.cos(start), dz = (float)Math.sin(start);
         float cs = (float)Math.cos(span / count), sn = (float)Math.sin(span / count);
@@ -49,9 +49,11 @@ public final class LightMesh {
     }
 
     public static void spark(WorldDraw.Frame f,float x,float y,float z,float s,int color,int shape) {
+        if (!Float.isFinite(x+y+z+s) || s<=0f) return;
         if (shape==0) { crystal(f,x,y,z,s,color); return; }
-        float inv=1f/(float)Math.sqrt(Math.max(0.00001f,x*x+z*z));
-        float u=z*inv*s, v=-x*inv*s;
+        float length2=x*x+z*z;
+        float inv=1f/(float)Math.sqrt(Math.max(0.00001f,length2));
+        float u=length2<0.00001f?s:z*inv*s, v=length2<0.00001f?0f:-x*inv*s;
         if (shape==2) {
             for (int side=-1;side<=1;side+=2) {
                 float dx=u*side,dz=v*side;
@@ -71,6 +73,7 @@ public final class LightMesh {
     }
 
     public static void crystal(WorldDraw.Frame f, float x, float y, float z, float s, int color) {
+        if (!Float.isFinite(x+y+z+s) || s<=0f) return;
         VertexConsumer v = f.glow();
         WorldDraw.quad(v, f.pose, x-s,y,z, x,y+s*2,z, x+s,y,z, x,y-s*2,z, color);
         WorldDraw.quad(v, f.pose, x,y,z-s, x,y+s*2,z, x,y,z+s, x,y-s*2,z, color);

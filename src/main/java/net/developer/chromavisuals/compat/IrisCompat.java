@@ -12,11 +12,12 @@ public final class IrisCompat {
 
     static {
         if (FabricLoader.getInstance().isModLoaded("iris")) {
+            active=true; // fail closed until the installed Iris API confirms a shader is not active
             try {
                 var type=Class.forName("net.irisshaders.iris.api.v0.IrisApi");
                 api=type.getMethod("getInstance").invoke(null);
                 query=type.getMethod("isShaderPackInUse");
-            } catch (ReflectiveOperationException | LinkageError ignored) {
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
                 active=true;
             }
         }
@@ -27,11 +28,11 @@ public final class IrisCompat {
     public static boolean shaderActive() {
         if (query==null) return active;
         long now=System.nanoTime();
-        if (now>=next) {
+        if (next==0 || now-next>=0) {
             next=now+250_000_000L;
             try {
                 active=Boolean.TRUE.equals(query.invoke(api));
-            } catch (ReflectiveOperationException | LinkageError ignored) {
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
                 active=true;
             }
         }

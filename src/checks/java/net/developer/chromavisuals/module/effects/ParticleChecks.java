@@ -34,5 +34,7 @@ public final class ParticleChecks {
         var filter = calls(MIXIN, "chromavisuals$enqueue");
         assert filter.stream().anyMatch(s -> s.endsWith(".cullParticle(DDD)Z")) : filter;
         assert filter.stream().noneMatch(s -> s.contains(".setReturnValue(")) : filter;
+        // This suite already has Minecraft on its runtime classpath.
+        net.developer.chromavisuals.client.render.RenderCoreChecks.main(args);
     }
 }

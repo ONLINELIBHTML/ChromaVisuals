@@ -25,21 +25,25 @@ public final class EntityPreview {
      */
     public static void draw(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, float size,
                             LivingEntity entity, float bodyYaw, float headYaw, float pitch, float partial) {
+        if (entity==null || !Float.isFinite(size) || size<=0 || x1<=x0 || y1<=y0) return;
         EntityRenderState state = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity)
                 .createRenderState(entity, partial);
+        if (state==null) return;
         state.shadowPieces.clear();
         state.outlineColor = 0;
         if (state instanceof LivingEntityRenderState living) {
             living.bodyRot = 180f + bodyYaw;
             living.yRot = headYaw;
             living.xRot = living.pose == Pose.FALL_FLYING ? 0f : pitch;
-            living.boundingBoxWidth /= living.scale;
-            living.boundingBoxHeight /= living.scale;
+            float scale=Float.isFinite(living.scale) && living.scale>0f?living.scale:1f;
+            living.boundingBoxWidth /= scale;
+            living.boundingBoxHeight /= scale;
             living.scale = 1f;
         }
         Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
         Quaternionf camera = new Quaternionf();
-        Vector3f offset = new Vector3f(0f, state.boundingBoxHeight / 2f + 0.0625f, 0f);
+        float h=Float.isFinite(state.boundingBoxHeight)?state.boundingBoxHeight:1f;
+        Vector3f offset = new Vector3f(0f, h / 2f + 0.0625f, 0f);
         g.entity(state, size, offset, rotation, camera, x0, y0, x1, y1);
     }
 

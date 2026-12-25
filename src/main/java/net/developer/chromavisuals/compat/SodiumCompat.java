@@ -39,7 +39,7 @@ public final class SodiumCompat {
             if (key.startsWith("extra:") && SODIUM_EXTRA) {
                 return Class.forName(EXTRA_MOD).getMethod("options").invoke(null);
             }
-        } catch (Throwable ignored) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             // мод не загружен или изменился API
         }
         return null;
@@ -68,7 +68,7 @@ public final class SodiumCompat {
 
             Field field = obj.getClass().getField(path[path.length - 1]);
             return new Target(obj, field);
-        } catch (Throwable e) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             return null;
         }
     }
@@ -84,7 +84,7 @@ public final class SodiumCompat {
         try {
             Object v = t.field().get(t.owner());
             return v instanceof Enum<?> e ? e.name() : String.valueOf(v);
-        } catch (Throwable e) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             return null;
         }
     }
@@ -103,6 +103,7 @@ public final class SodiumCompat {
             Object parsed;
 
             if (type == boolean.class) {
+                if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) return false;
                 parsed = Boolean.parseBoolean(value);
             } else if (type == int.class) {
                 parsed = Integer.parseInt(value);
@@ -114,7 +115,7 @@ public final class SodiumCompat {
 
             t.field().set(t.owner(), parsed);
             return true;
-        } catch (Throwable e) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             return false;
         }
     }

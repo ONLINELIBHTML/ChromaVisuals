@@ -71,6 +71,7 @@ public class ChromaCapeLayer extends RenderLayer<AvatarRenderState, PlayerModel>
         }
 
         pose.pushPose();
+        try {
         this.getParentModel().body.translateAndRotate(pose);
         pose.translate(0f, 0f, 0.125f);
         if (wearsChestArmor(chest)) {
@@ -86,7 +87,9 @@ public class ChromaCapeLayer extends RenderLayer<AvatarRenderState, PlayerModel>
                             : RenderTypes.entityTranslucent(ChromaCapeModule.LOGO),
                     (p, vc) -> logo(p, vc, py, pz, ang, rows, cols, time, flutter, motion, light));
         }
-        pose.popPose();
+        } finally {
+            pose.popPose();
+        }
     }
 
     private static boolean wearsChestArmor(ItemStack chest) {
@@ -168,10 +171,18 @@ public class ChromaCapeLayer extends RenderLayer<AvatarRenderState, PlayerModel>
         float[] d = point(py, pz, ang, row, 1f, u0, t1, offset, time, flutter, motion);
         float sign = inner ? -1f : 1f;
         // на спине картинка смотрит на того, кто стоит сзади, поэтому u зеркалим
-        vertex(p, vc, a, 1f - u0, t0, color(m, style, t0, u0, time, bright), light, sign);
-        vertex(p, vc, b, 1f - u1, t0, color(m, style, t0, u1, time, bright), light, sign);
-        vertex(p, vc, c, 1f - u1, t1, color(m, style, t1, u1, time, bright), light, sign);
-        vertex(p, vc, d, 1f - u0, t1, color(m, style, t1, u0, time, bright), light, sign);
+        if (inner) {
+            // Opposite normals alone do not reverse face winding on a culling pipeline.
+            vertex(p, vc, d, 1f - u0, t1, color(m, style, t1, u0, time, bright), light, sign);
+            vertex(p, vc, c, 1f - u1, t1, color(m, style, t1, u1, time, bright), light, sign);
+            vertex(p, vc, b, 1f - u1, t0, color(m, style, t0, u1, time, bright), light, sign);
+            vertex(p, vc, a, 1f - u0, t0, color(m, style, t0, u0, time, bright), light, sign);
+        } else {
+            vertex(p, vc, a, 1f - u0, t0, color(m, style, t0, u0, time, bright), light, sign);
+            vertex(p, vc, b, 1f - u1, t0, color(m, style, t0, u1, time, bright), light, sign);
+            vertex(p, vc, c, 1f - u1, t1, color(m, style, t1, u1, time, bright), light, sign);
+            vertex(p, vc, d, 1f - u0, t1, color(m, style, t1, u0, time, bright), light, sign);
+        }
     }
 
     private static void edge(PoseStack.Pose p, VertexConsumer vc, ChromaCapeModule m, float[] py, float[] pz, float[] ang, int row,
