@@ -111,6 +111,12 @@ public final class RenderCoreChecks {
         call(RENDER+"WorldDraw","discardSource","com/mojang/blaze3d/vertex/ByteBufferBuilder.close()");
         call(RENDER+"WorldFx","ensureResources",RENDER+"WorldFx.closeUniforms()");
         call(RENDER+"WorldFx","releaseSession",RENDER+"WorldFx.closeTextures()");
+        call(RENDER+"WorldFx","releaseSession","com/mojang/blaze3d/systems/RenderSystem.assertOnRenderThread()");
+        call(RENDER+"WorldFx","releaseDisconnected",RENDER+"RenderSessionOwner.disconnect(");
+        call(RENDER+"WorldFx","observeSession",RENDER+"RenderSessionOwner.observe(");
+        call(RENDER+"WorldFx","beginFrame",RENDER+"WorldFx.observeSession(");
+        call(RENDER+"WorldFx","applyWorld",RENDER+"WorldFx.observeSession(");
+        call(RENDER+"WorldFx","applyPost",RENDER+"WorldFx.observeSession(");
     }
 
     private static void pureChecks() {
@@ -134,6 +140,25 @@ public final class RenderCoreChecks {
         for (int y=0;y<4;y++) for(int x=0;x<4;x++) checker[y*4+x]=(x+y)%2==0;
         assert HandContour.runs(checker,4,4).length/5==32;
 
+        // Simulate a queued disconnect arriving after a world/connection switch.
+        RenderSessionOwner session=new RenderSessionOwner();
+        Object connectionA=new Object(), connectionB=new Object();
+        Object worldA=new Object(), worldB=new Object(), dimensionB=new Object();
+        assert !session.observe(connectionA,worldA);
+        assert !session.observe(connectionA,worldA);
+        assert session.observe(connectionB,worldB); // retire old resources before new draw
+        assert !session.disconnect(connectionA); // stale Netty callback cannot touch B
+        assert !session.observe(connectionB,worldB);
+        assert session.observe(connectionB,dimensionB); // same connection, new level
+        assert session.disconnect(connectionB); // current owner retired exactly once
+        assert !session.disconnect(connectionB);
+        assert !session.observe(null,null);
+        assert !session.observe(connectionA,worldA);
+        assert session.observe(connectionA,null); // no-world frame retires A if disconnect is late
+        assert !session.disconnect(connectionA);
+        session.clear();
+        assert !session.observe(null,null);
+
         int[] attempts={0},reports={0};
         boolean[] broken={true};
         LayerGuard<Integer> guard=new LayerGuard<>(frame->{
@@ -150,6 +175,6 @@ public final class RenderCoreChecks {
     public static void main(String[] args) throws IOException {
         pureChecks();
         hooks();
-        System.out.println("RenderCoreChecks: mixin target bytecode, ownership hooks, contour and motion checks passed");
+        System.out.println("RenderCoreChecks: mixin target bytecode, ownership hooks, contour, motion and render-session ownership checks passed");
     }
 }

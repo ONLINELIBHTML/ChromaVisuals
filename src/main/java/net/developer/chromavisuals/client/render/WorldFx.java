@@ -59,6 +59,7 @@ public final class WorldFx {
     private static final int FINAL_UBO = 4 * 16;
 
     private static final Logger LOG=LoggerFactory.getLogger("ChromaVisuals/WorldFx");
+    private static final RenderSessionOwner SESSION = new RenderSessionOwner();
     private static final Matrix4f projection = new Matrix4f();
     private static boolean haveProjection;
     private static boolean worldUsedThisFrame;
@@ -99,9 +100,13 @@ public final class WorldFx {
 
     static {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> releaseSession());
+                (handler, client) -> client.execute(() -> releaseDisconnected(handler)));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
-                client -> releaseSession());
+                client -> {
+                    RenderSystem.assertOnRenderThread();
+                    SESSION.clear();
+                    releaseSession();
+                });
     }
 
     private WorldFx() {
@@ -109,8 +114,25 @@ public final class WorldFx {
 
     /** A missing or skipped projection hook must not reuse the matrix from an earlier frame. */
     public static void beginFrame() {
+        observeSession(Minecraft.getInstance());
+        resetFrame();
+    }
+
+    private static void resetFrame() {
         haveProjection=false;
         worldUsedThisFrame=false;
+    }
+
+    private static void observeSession(Minecraft client) {
+        RenderSystem.assertOnRenderThread();
+        // The render thread retires the old resources before the next world's first draw.
+        if (SESSION.observe(client.getConnection(), client.level)) releaseSession();
+    }
+
+    private static void releaseDisconnected(Object handler) {
+        RenderSystem.assertOnRenderThread();
+        // A late Netty event for the previous connection must not close the new world's resources.
+        if (SESSION.disconnect(handler)) releaseSession();
     }
 
     private static void clearMotion() {
@@ -129,7 +151,8 @@ public final class WorldFx {
     }
 
     private static void releaseSession() {
-        beginFrame();
+        RenderSystem.assertOnRenderThread();
+        resetFrame();
         clearMotion();
         WORLD.release();
         MOTION.release();
@@ -166,11 +189,12 @@ public final class WorldFx {
 
     /** Мир уже нарисован, руки ещё нет. */
     public static void applyWorld() {
+        Minecraft mc = Minecraft.getInstance();
+        observeSession(mc);
         if (OptimizationModule.skipHeavyPasses() || net.developer.chromavisuals.compat.IrisCompat.shaderActive()) {
             suspend();
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
         if (!haveProjection || mc.level == null) {
             clearMotion(); WORLD.idle(); MOTION.idle();
             return;
@@ -329,11 +353,12 @@ public final class WorldFx {
 
     /** Рука нарисована, интерфейса ещё нет: свечение и цветокоррекция всего кадра. */
     public static void applyPost() {
+        Minecraft mc = Minecraft.getInstance();
+        observeSession(mc);
         if (OptimizationModule.skipHeavyPasses() || net.developer.chromavisuals.compat.IrisCompat.shaderActive()) {
             suspend();
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || POST.off()) {
             POST.idle();
             if (!worldUsedThisFrame) closeTextures();
@@ -486,6 +511,7 @@ public final class WorldFx {
 
     private static void closeResource(AutoCloseable resource) {
         if (resource!=null) {
+            RenderSystem.assertOnRenderThread();
             try { resource.close(); }
             catch (Exception e) { LOG.warn("Could not close a ChromaVisuals GPU resource",e); }
         }
