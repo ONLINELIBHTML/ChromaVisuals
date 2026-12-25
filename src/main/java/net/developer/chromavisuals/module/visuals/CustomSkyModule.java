@@ -13,8 +13,6 @@ import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.Level;
 
-import java.util.Random;
-
 /**
  * Своё небо: цвет неба (с сохранением смены дня и ночи), цвет заката, северное сияние,
  * дополнительные мерцающие звёзды и мягкое свечение у горизонта ночью.
@@ -39,8 +37,8 @@ public class CustomSkyModule extends Module {
     private final BooleanSetting horizonGlow = register(new BooleanSetting("Night Horizon Glow", "A soft colored glow near the horizon at night", true));
     private final ColorSetting horizonColor = register(new ColorSetting("Horizon Color", "Color of the night glow", 90, 70, 200, 255));
 
-    private float[] starDirs = new float[0];
-    private int starSeedCount = -1;
+    private SkyStarField starField;
+    private final AuroraCurtains curtains = new AuroraCurtains();
 
     public CustomSkyModule() {
         super("Custom Sky", "Custom sky, sunsets and auroras", Category.VISUALS, false);
@@ -85,23 +83,28 @@ public class CustomSkyModule extends Module {
         }
         Minecraft mc = Minecraft.getInstance();
         float night = this.night(mc, f.partial);
-        if (night <= 0.02f) {
+        if (night <= 0.02f || (!horizonGlow.get() && !stars.get() && !aurora.get())) {
             return;
         }
 
         float radius = 64f;
         VertexConsumer vc = f.glow();
         PoseStack.Pose pose = f.pose;
-        float time = (System.currentTimeMillis() % 3_600_000L) / 1000f;
+        int tier = Math.max(0, Math.min(2, NeonStudioModule.detailLevel()));
+        // A monotonic master cycle. The integer harmonics in both effects make its wrap invisible.
+        float phase = (float)(Math.floorMod(System.nanoTime(), 64_000_000_000L) *
+                (2 * Math.PI / 64_000_000_000L));
 
         if (this.horizonGlow.get()) {
             this.drawHorizon(vc, pose, radius, night);
         }
         if (this.stars.get()) {
-            this.drawStars(vc, pose, radius, night, time);
+            if (starField == null) starField = new SkyStarField();
+            starField.render(vc, pose, radius, night, phase, Math.round(starCount.get()), tier);
         }
         if (this.aurora.get()) {
-            this.drawAurora(vc, pose, radius, night, time);
+            curtains.render(vc, pose, radius, auroraStrength.get() * 0.01f * night,
+                    phase, auroraA.argb(), auroraB.argb(), tier);
         }
     }
 
@@ -124,95 +127,4 @@ public class CustomSkyModule extends Module {
         }
     }
 
-    private void drawStars(VertexConsumer vc, PoseStack.Pose pose, float r, float night, float time) {
-        int count = Math.round(this.starCount.get());
-        if (count != this.starSeedCount) {
-            this.starSeedCount = count;
-            this.starDirs = new float[count * 4];
-            Random rnd = new Random(1337);
-            for (int i = 0; i < count; i++) {
-                double y = 0.08 + rnd.nextDouble() * 0.92;
-                double a = rnd.nextDouble() * Math.PI * 2;
-                double h = Math.sqrt(1 - y * y);
-                this.starDirs[i * 4] = (float) (Math.cos(a) * h);
-                this.starDirs[i * 4 + 1] = (float) y;
-                this.starDirs[i * 4 + 2] = (float) (Math.sin(a) * h);
-                this.starDirs[i * 4 + 3] = rnd.nextFloat();
-            }
-        }
-
-        count=Math.min(count,256<<NeonStudioModule.detailLevel());
-        for (int i = 0; i < count; i++) {
-            float dx = this.starDirs[i * 4], dy = this.starDirs[i * 4 + 1], dz = this.starDirs[i * 4 + 2];
-            float seed = this.starDirs[i * 4 + 3];
-            float twinkle = 0.55f + 0.45f * (float) Math.sin(time * (1.5f + seed * 3f) + seed * 40f);
-            int alpha = Math.round(255 * night * twinkle * (0.4f + 0.6f * seed));
-            if (alpha < 6) {
-                continue;
-            }
-            float size = r * (0.0012f + seed * 0.0018f);
-            float cx = dx * r, cy = dy * r, cz = dz * r;
-            // Два вектора, перпендикулярных направлению на звезду
-            float ux, uy, uz;
-            if (Math.abs(dy) < 0.95f) {
-                ux = dz; uy = 0; uz = -dx;
-            } else {
-                ux = 1; uy = 0; uz = 0;
-            }
-            float ul = (float) Math.sqrt(ux * ux + uy * uy + uz * uz);
-            ux /= ul; uy /= ul; uz /= ul;
-            float vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
-            int col = seed > 0.85f ? ARGB.color(alpha, 0xFFD8C8) : (seed < 0.15f ? ARGB.color(alpha, 0xC8D8FF) : ARGB.color(alpha, 0xFFFFFF));
-            vc.addVertex(pose, cx - ux * size - vx * size, cy - uy * size - vy * size, cz - uz * size - vz * size).setColor(col);
-            vc.addVertex(pose, cx + ux * size - vx * size, cy + uy * size - vy * size, cz + uz * size - vz * size).setColor(col);
-            vc.addVertex(pose, cx + ux * size + vx * size, cy + uy * size + vy * size, cz + uz * size + vz * size).setColor(col);
-            vc.addVertex(pose, cx - ux * size + vx * size, cy - uy * size + vy * size, cz - uz * size + vz * size).setColor(col);
-        }
-    }
-
-    private void drawAurora(VertexConsumer vc, PoseStack.Pose pose, float r, float night, float time) {
-        float strength = this.auroraStrength.get() / 100f * night;
-        int ca = this.auroraA.argb();
-        int cb = this.auroraB.argb();
-        int bands = 1+NeonStudioModule.detailLevel();
-        int seg = 24*bands;
-        for (int b = 0; b < bands; b++) {
-            float phase = b * 1.7f;
-            float dist = r * (0.75f + b * 0.08f);
-            for (int i = 0; i < seg; i++) {
-                float u0 = (float) i / seg, u1 = (float) (i + 1) / seg;
-                // Полоса тянется по северной стороне неба (−Z), изгибаясь волной
-                double a0 = Math.PI * (0.15 + 0.7 * u0);
-                double a1 = Math.PI * (0.15 + 0.7 * u1);
-                float w0 = (float) Math.sin(u0 * 9 + time * 0.35f + phase) * 0.08f;
-                float w1 = (float) Math.sin(u1 * 9 + time * 0.35f + phase) * 0.08f;
-                float x0 = (float) Math.cos(a0) * dist, z0 = -(float) Math.sin(a0) * dist * (1f + w0);
-                float x1 = (float) Math.cos(a1) * dist, z1 = -(float) Math.sin(a1) * dist * (1f + w1);
-                float base0 = dist * (0.34f + 0.06f * (float) Math.sin(u0 * 5 + time * 0.2f + phase));
-                float base1 = dist * (0.34f + 0.06f * (float) Math.sin(u1 * 5 + time * 0.2f + phase));
-                float h0 = dist * (0.3f + 0.22f * (0.5f + 0.5f * (float) Math.sin(u0 * 13 - time * 0.6f + phase)));
-                float h1 = dist * (0.3f + 0.22f * (0.5f + 0.5f * (float) Math.sin(u1 * 13 - time * 0.6f + phase)));
-                float edge0 = (float) Math.sin(Math.PI * u0);
-                float edge1 = (float) Math.sin(Math.PI * u1);
-                float flick0 = 0.6f + 0.4f * (float) Math.sin(u0 * 31 + time * 1.3f + phase);
-                float flick1 = 0.6f + 0.4f * (float) Math.sin(u1 * 31 + time * 1.3f + phase);
-                int lo0 = ARGB.color(Math.round(255 * strength * edge0 * flick0), ca);
-                int lo1 = ARGB.color(Math.round(255 * strength * edge1 * flick1), ca);
-                int hi0 = ARGB.color(0, cb);
-                int hi1 = ARGB.color(0, cb);
-                int mid0 = ARGB.color(Math.round(170 * strength * edge0 * flick0), cb);
-                int mid1 = ARGB.color(Math.round(170 * strength * edge1 * flick1), cb);
-                // нижняя половина: цвет 1 → цвет 2
-                vc.addVertex(pose, x0, base0, z0).setColor(lo0);
-                vc.addVertex(pose, x1, base1, z1).setColor(lo1);
-                vc.addVertex(pose, x1, base1 + h1 * 0.5f, z1).setColor(mid1);
-                vc.addVertex(pose, x0, base0 + h0 * 0.5f, z0).setColor(mid0);
-                // верхняя половина: цвет 2 → прозрачный
-                vc.addVertex(pose, x0, base0 + h0 * 0.5f, z0).setColor(mid0);
-                vc.addVertex(pose, x1, base1 + h1 * 0.5f, z1).setColor(mid1);
-                vc.addVertex(pose, x1, base1 + h1, z1).setColor(hi1);
-                vc.addVertex(pose, x0, base0 + h0, z0).setColor(hi0);
-            }
-        }
-    }
 }
