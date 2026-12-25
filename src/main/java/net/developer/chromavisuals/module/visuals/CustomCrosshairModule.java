@@ -17,7 +17,7 @@ public class CustomCrosshairModule extends Module {
 
     public static CustomCrosshairModule INSTANCE;
 
-    public final NumberSetting size = register(new NumberSetting("Size", "Base crosshair size", 2, 20, 1, 6, " px"));
+    public final NumberSetting size = register(new NumberSetting("Size", "Scales arm lengths, thickness and gap (6 = original pixel size)", 2, 20, 1, 6, " px"));
     public final NumberSetting offsetX = register(new NumberSetting("Offset X", "Horizontal crosshair center offset", -300, 300, 1, 0, " px"));
     public final NumberSetting offsetY = register(new NumberSetting("Offset Y", "Vertical crosshair center offset", -300, 300, 1, 0, " px"));
     public final NumberSetting lenLeft = register(new NumberSetting("Left Length", "Left arm length", 0, 40, 1, 8, " px"));
@@ -27,7 +27,7 @@ public class CustomCrosshairModule extends Module {
     public final NumberSetting thickness = register(new NumberSetting("Thickness", "Line thickness", 1, 6, 1, 2, " px"));
     public final NumberSetting gap = register(new NumberSetting("Gap", "Gap from the center", 0, 20, 1, 3, " px"));
     public final ColorSetting color = register(new ColorSetting("Color", "Crosshair color", 255, 255, 255, 255).hud());
-    public final BooleanSetting outline = register(new BooleanSetting("Outline", "Black outline for contrast", true));
+    public final BooleanSetting outline = register(new BooleanSetting("Outline", "Contrasting dark or light outline based on your crosshair color", true));
     public final BooleanSetting dynamic = register(new BooleanSetting("Dynamic Mode",
             "Opens up after a hit and closes when the attack is recharged", true));
     public final NumberSetting spread = register(new NumberSetting("Max Spread", "How far the arms open right after a hit", 1, 12, 1, 6, " px"));
@@ -47,54 +47,77 @@ public class CustomCrosshairModule extends Module {
             return;
         }
 
-        int cx = client.getWindow().getGuiScaledWidth() / 2;
-        int cy = client.getWindow().getGuiScaledHeight() / 2;
-
-        float charge = this.dynamic.get() ? Math.max(0f, Math.min(1f, client.player.getAttackStrengthScale(0.0f))) : 1f;
-        this.draw(graphics, cx + Math.round(this.offsetX.get()), cy + Math.round(this.offsetY.get()), this.gapFor(charge), charge);
+        int cx = client.getWindow().getGuiScaledWidth()/2;
+        int cy = client.getWindow().getGuiScaledHeight()/2;
+        float charge = this.dynamic.get() ? normalized(client.player.getAttackStrengthScale(
+                deltaTracker.getGameTimeDeltaPartialTick(false))) : 1f;
+        drawAtOrigin(graphics,cx,cy,charge);
     }
 
-    /** Зазор при заряде удара charge (0 - только ударил, 1 - готов). */
+    private static float normalized(float v) {
+        return Float.isFinite(v)?Math.max(0f,Math.min(1f,v)):1f;
+    }
+
+    /** Preserve every previous default at Size 6; a zero-length arm stays zero. */
+    private int scaled(float pixels) {
+        return pixels<=0?0:Math.max(1,Math.round(pixels*this.size.get()/6f));
+    }
+
     public int gapFor(float charge) {
-        int gp = Math.round(this.gap.get());
-        if (this.dynamic.get()) {
-            gp += Math.round((1f - charge) * this.spread.get());
-        }
-        return gp;
+        float pixels=gap.get();
+        if(dynamic.get()) pixels+=(1f-normalized(charge))*spread.get();
+        return scaled(pixels);
+    }
+
+    /** Bounding radius of the actual scaled geometry relative to the screen origin; includes the configured offsets. */
+    public int reachX() {
+        int gp=gapFor(0), r=Math.max(scaled(thickness.get()),gp+Math.max(scaled(lenLeft.get()),scaled(lenRight.get())));
+        return Math.abs(Math.round(offsetX.get()))+r+(outline.get()?1:0);
+    }
+    public int reachY() {
+        int gp=gapFor(0), r=Math.max(scaled(thickness.get()),gp+Math.max(scaled(lenUp.get()),scaled(lenDown.get())));
+        return Math.abs(Math.round(offsetY.get()))+r+(outline.get()?1:0);
+    }
+
+    /** Render and preview both enter here with the unshifted screen center. */
+    public void drawAtOrigin(GuiGraphicsExtractor g,int cx,int cy,float charge) {
+        draw(g,cx+Math.round(offsetX.get()),cy+Math.round(offsetY.get()),gapFor(charge),charge);
     }
 
     public void draw(GuiGraphicsExtractor graphics, int ccx, int ccy, int gp) {
-        this.draw(graphics, ccx, ccy, gp, 1f);
+        draw(graphics,ccx,ccy,gp,1f);
     }
 
-    /** Draws the crosshair with the current settings, used by the menu preview too. */
-    public void draw(GuiGraphicsExtractor graphics, int ccx, int ccy, int gp, float charge) {
-        int th = Math.round(this.thickness.get());
-        int left = Math.round(this.lenLeft.get());
-        int right = Math.round(this.lenRight.get());
-        int up = Math.round(this.lenUp.get());
-        int down = Math.round(this.lenDown.get());
-
-        if (this.outline.get()) {
-            this.drawCross(graphics, ccx, ccy, th + 2, Math.max(0, gp - 1),
-                    left + 1, right + 1, up + 1, down + 1, charge < 1f && this.dimCharging.get() ? 0x60000000 : 0xC0000000);
+    /** Draw at an explicit crosshair center, with a previously computed scaled gap. */
+    public void draw(GuiGraphicsExtractor g,int cx,int cy,int gp,float rawCharge) {
+        int th=scaled(thickness.get());
+        int left=scaled(lenLeft.get()),right=scaled(lenRight.get());
+        int up=scaled(lenUp.get()),down=scaled(lenDown.get());
+        int c=color.argb();
+        int alpha=c>>>24;
+        if(alpha==0 || left+right+up+down==0)return;
+        float charge=dynamic.get()?normalized(rawCharge):1f;
+        float opacity=dimCharging.get()?0.35f+0.65f*charge:1f;
+        int a=Math.round(alpha*opacity);
+        if(a<=0)return;
+        if(outline.get()) {
+            int brightness=(54*((c>>16)&255)+183*((c>>8)&255)+19*(c&255))>>8;
+            int contrastRgb=brightness>=128?0x10141A:0xF5F8FF;
+            int edge=(Math.round(a*0.84f)<<24)|contrastRgb;
+            drawCross(g,cx,cy,th,gp,left,right,up,down,edge,1);
         }
-
-        int c = this.color.argb();
-        if (charge < 1f && this.dimCharging.get()) {
-            int a = Math.round(((c >>> 24) & 0xFF) * (0.35f + 0.4f * charge));
-            c = (a << 24) | (c & 0xFFFFFF);
-        }
-        this.drawCross(graphics, ccx, ccy, th, gp, left, right, up, down, c);
+        drawCross(g,cx,cy,th,gp,left,right,up,down,(a<<24)|(c&0xFFFFFF),0);
     }
 
-    private void drawCross(GuiGraphicsExtractor g, int cx, int cy, int th, int gap, int left, int right, int up, int down, int color) {
-        int a = th / 2;
-        int b = th - a;
-
-        g.fill(cx - a, cy - gap - up, cx + b, cy - gap, color);
-        g.fill(cx - a, cy + gap, cx + b, cy + gap + down, color);
-        g.fill(cx - gap - left, cy - a, cx - gap, cy + b, color);
-        g.fill(cx + gap, cy - a, cx + gap + right, cy + b, color);
+    // The outline is an expansion of each actual arm, not four additional arms.
+    private static void drawCross(GuiGraphicsExtractor g,int cx,int cy,int th,int gap,int left,int right,int up,int down,int color,int pad) {
+        int a=th/2,b=th-a;
+        if(up>0) rect(g,cx-a,cy-gap-up,cx+b,cy-gap,color,pad);
+        if(down>0) rect(g,cx-a,cy+gap,cx+b,cy+gap+down,color,pad);
+        if(left>0) rect(g,cx-gap-left,cy-a,cx-gap,cy+b,color,pad);
+        if(right>0) rect(g,cx+gap,cy-a,cx+gap+right,cy+b,color,pad);
+    }
+    private static void rect(GuiGraphicsExtractor g,int x1,int y1,int x2,int y2,int color,int pad) {
+        g.fill(x1-pad,y1-pad,x2+pad,y2+pad,color);
     }
 }
