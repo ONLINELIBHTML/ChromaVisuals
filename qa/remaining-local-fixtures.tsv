@@ -1,0 +1,70 @@
+class	grade	name	scope_or_reason
+pvp.CpsCounterModule	MODEL	CPS Counter	actual ClickTracker edge/expiry and HUD string; no physical mouse/HUD pixel check
+pvp.AttackCooldownModule	MODEL	Attack Cooldown	ready/charging/blended colors only; no actual recharge sample/render
+overview.ZoomModule	MODEL	Zoom	six easing curves and reversal continuity; no actual key/FOV/scroll path
+overview.CameraTweaksModule	WORLD	Camera	real local camera option override + restore
+overview.FreeLookModule	WORLD	Free Look	real local hold/toggle, camera distance/yaw/pitch/teardown; additional disconnect case separate; no actual mouse mixin input
+world.WaypointModule	WORLD	Waypoints	actual WaypointManager selection/rename/reload used by HUD; no projection/arrow pixels
+overview.ProfileHotkeysModule	NOT_RUN	Profile Hotkeys	profile file switching/loading across real user settings; separate disposable profile fixture needed
+overview.ChatTranslatorModule	NOT_RUN	Chat Translator	external translation and outgoing chat; earlier change denied; no calls
+build.PlacementPreviewModule	NOT_RUN	Placement Preview	render geometry and hit face with controlled block-placement fixture not yet implemented
+build.RulerModule	MODEL	Ruler	selected endpoint/disable cleanup; no physical key/measurement render
+build.ShapeGuideModule	MODEL	Shape Guide	real geometry builder counts/outline/dome/cap/cleanup; no visual guide pixels
+build.BlockPaletteModule	MODEL	Block Palette	screen setting adapter only; no color ranking/gradient/GUI
+build.SpawnOverlayModule	NOT_RUN	Spawn Overlay	exact light/spawnable and unspawnable block fixtures + render verification needed
+world.MinimapModule	WORLD	Minimap	real chunk scan/texture upload/storage/disable cleanup; no pixel aesthetics
+world.CompassModule	MODEL	Compass	HUD position/degrees layout; not heading/bearing rendering
+pvp.PvpInfoModules$ComboCounterModule	MODEL	Combo Counter	display from synthetic tracker numbers; no combat simulation
+pvp.PvpInfoModules$ReachDisplayModule	MODEL	Reach Display	display and timestamp expiry from synthetic stats; no actual hit
+pvp.TotemCounterModule	WORLD	Totem Counter	real local-player callback, count/self filter/reset; no actual item use or multiplayer visibility
+pvp.FunTimeHelperModule	NOT_RUN	FunTime Helper	server-specific events/chat/cooldowns; earlier change denied
+pvp.EnemyArmorModule	NOT_RUN	Enemy Armor	visible other player and armor fixture needed; no second player
+pvp.FakePlayerModule	NOT_RUN	Fake Player	stateful training entity/server spawn integration; no player simulation or gameplay attack exercised
+qol.ModBrowserModule	NOT_RUN	Mod Browser	external mod metadata/download/network
+overview.ThirdPersonModule	MODEL	Third Person Camera	distance scaling function only; no camera collision render
+overview.ChatTweaksModule	MODEL	Chat Tweaks	actual time formats and gate settings; no merge hook
+overview.BetterTooltipsModule	WORLD	Better Tooltips	real ItemStack tooltip appender durability/food/repair and advanced suppression
+overview.BreakReminderModule	MODEL	Break Reminder	timer threshold and reset; not visual toast
+world.BedWaypointModule	WORLD	Bed Waypoint	actual bed placement/replacement by dimension via local method; not sleep event/UI
+world.CopyCoordinatesModule	NOT_RUN	Copy Coordinates	OS clipboard mutation
+overview.DeathRecapModule	WORLD	Death Recap	actual inventory snapshot stacks and disable reset; no death/report trigger
+overview.WorldAlertsModule	MODEL	World Alerts	time-crossing predicate only; not weather/visual toast
+overview.HeartbeatModule	NOT_RUN	Heartbeat	audio output + health fixture; audio not tested
+overview.InventorySearchModule	WORLD	Inventory Search	real ItemStack display/registry matching; no chest GUI/focus/enchantment
+overview.ChatNotifyModule	WORLD	Chat Notify	synthetic local components with preserved UTF16 text/highlight/boundary; sound off
+overview.PotionAlertsModule	WORLD	Potion Alerts	real local speed effect threshold/extension and rearm; sound off
+pvp.CombatTimerModule	WORLD	Combat Timer	local world/countdown readout, synthetic timestamp, expiry/cleanup; no actual combat
+world.ChunkBordersModule	NOT_RUN	Chunk Borders	visual world geometry/camera position verification
+overview.ChatFilterModule	MODEL	Chat Filter	pure local string matching, empty/case and player exclusion
+overview.WindowTitleModule	NOT_RUN	Window Title	OS/window title mutation
+overview.LastServerModule	NOT_RUN	Last Server Button	network rejoin; no connection
+overview.TooltipPackModules$FuelInfoModule	WORLD	Fuel Info	real world fuel duration for coal and nonfuel appender
+overview.TooltipPackModules$CompostInfoModule	WORLD	Compost Info	real composter chance and non-compostable appender
+overview.TooltipPackModules$InventoryTotalModule	WORLD	Inventory Total	actual inventory totals and missing item appender
+overview.TooltipPackModules$StackSizeModule	WORLD	Stack Size	actual ItemStack max stack count appender
+qol.QolPackModules$ReconnectButtonModule	NOT_RUN	Reconnect Button	network rejoin; no connection
+qol.QolPackModules$ChatHistoryModule	MODEL	Chat History+	limit helper only; no chat widget retention
+qol.QolPackModules$SoundFiltersModule	MODEL	Sound Filters	sound identifier predicates and cache; no audio output
+qol.QolPackModules$AfkFpsModule	MODEL	AFK FPS Limit	synthetic idle timestamp/actual local tick activity; no measured FPS
+qol.QolPackModules$SkipFrontViewModule	MODEL	Skip Front View	activation predicate only; no F5 hook input
+qol.QolPackModules$MuteUnfocusedModule	NOT_RUN	Mute When Unfocused	window focus/audio side effect; device not available
+qol.QolPackModules$BorderlessWindowModule	NOT_RUN	Borderless Window	window fullscreen/decoration/OS side effect
+qol.QolPackModules$ShareCoordinatesModule	NOT_RUN	Share Coordinates	outgoing message; not invoked
+qol.QolPackModules$TrackToastModule	NOT_RUN	Track Change Toast	media acquisition/playback source; not invoked
+qol.QolPackModules$PlayPauseModule	NOT_RUN	Play/Pause	local/OS media control; no playback invoked
+qol.QolPackModules$NextTrackModule	NOT_RUN	Next Track	local/OS media control; no playback invoked
+qol.QolPackModules$PreviousTrackModule	NOT_RUN	Previous Track	local/OS media control; no playback invoked
+qol.QolPack2Modules$ChatEmojisModule	MODEL	Chat Emojis	picker predicate only; no outbound conversion/chat action
+qol.QolPack2Modules$ChatCalculatorModule	MODEL	Chat Calculator	real parser/formatter only; no outgoing/incoming chat
+qol.QolPack2Modules$ClearChatModule	NOT_RUN	Clear Chat	chat GUI destructive action; no local chat clear fixture
+qol.QolPack2Modules$DeathScreenshotModule	NOT_RUN	Death Screenshot	recording/filesystem; no screenshots captured
+qol.QolPack2Modules$TabPingModule	MODEL	Tab Ping Numbers	synthetic latency color thresholds; no networking
+qol.QolPack2Modules$VolumeUpModule	NOT_RUN	Volume Up	OS volume control
+qol.QolPack2Modules$VolumeDownModule	NOT_RUN	Volume Down	OS volume control
+qol.QolPack2Modules$MutePcModule	NOT_RUN	Mute PC	OS volume control
+qol.QolPack2Modules$ShareTrackModule	NOT_RUN	Share Track	outgoing message/media source; not invoked
+qol.QolPack2Modules$PingAlertModule	NOT_RUN	Ping Alert	network telemetry/latency fixture needed
+qol.QolPack2Modules$NewDayToastModule	WORLD	New Day Toast	real local world clock advancement/baseline/reset; not toast pixels
+overview.StreamerModeModule	MODEL	Streamer Mode	mask/nickname/list/flags only; not end-to-end privacy proof
+qol.NotepadModule	MODEL	Notepad	death-history gating only; no editing/saving or death event
+overview.FreeLookModule#disconnect	WORLD	Free Look (additional)	actual active camera transition and rotation cleanup on integrated-world close

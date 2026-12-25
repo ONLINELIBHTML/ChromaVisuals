@@ -1,0 +1,10 @@
+// Test-only script, applied to the disposable CI build, not production build.gradle.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-local-fixtures"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
