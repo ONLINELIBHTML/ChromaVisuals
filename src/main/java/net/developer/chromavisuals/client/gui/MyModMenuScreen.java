@@ -377,6 +377,8 @@ public class MyModMenuScreen extends MenuScreenBase {
         var tools=new Box("Chroma Engine",0,top,w);
         int width=tools.inner();
         String result=ChromaEngine.meter.result();
+        tools.add(new Widgets.Button(ru?"Локальные профили":"Local profiles",Widgets.Button.PRIMARY,
+                () -> Minecraft.getInstance().setScreen(new ConfigsScreen(this))).size(width,24));
         tools.add(new Widgets.TextBlock(this.font,ChromaEngine.stats()+"   "+result,width,UiTheme.TEXT_DIM));
         tools.add(new Widgets.Button(ChromaEngine.meter.running() ?
                 (ru?"Закрой меню для замера":"Close menu to measure") :
