@@ -873,6 +873,20 @@ public final class Widgets {
 
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
+            if (my < y+22 && mx>=x+w-84 && (button==0 || button==1)) {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                if (button==0) mc.keyboardHandler.setClipboard(String.format("#%06X",setting.rgbHex()));
+                else {
+                    String value=mc.keyboardHandler.getClipboard().trim();
+                    if (value.matches("#?[0-9a-fA-F]{6}")) {
+                        setting.makeCustom();
+                        setting.setRgb(Integer.parseInt(value.replace("#",""),16));
+                        if (mc.screen instanceof net.developer.chromavisuals.client.gui.MenuScreenBase menu)
+                            menu.requestRebuild();
+                    }
+                }
+                return true;
+            }
             if (button != 0) {
                 return false;
             }

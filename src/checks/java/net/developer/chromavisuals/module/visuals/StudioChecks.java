@@ -4,6 +4,23 @@ import net.developer.chromavisuals.client.gui.StudioBoard;
 
 public final class StudioChecks {
     public static void main(String[] args) {
+        assert NeonPalette.slot(null)==0;
+        assert NeonPalette.slot("mc.funtime.su:25565")==1;
+        assert NeonPalette.slot("play.holyworld.me")==2;
+        assert NeonPalette.slot("reallyworld.ru.")==3;
+        assert NeonPalette.slot("fakefuntime.su")==4;
+        var meter = new net.developer.chromavisuals.client.FrameMeter();
+        meter.start();
+        meter.frame(1,true);
+        meter.frame(2,false);
+        meter.frame(50_000_000_001L,true);
+        assert meter.running() && meter.seconds()==20;
+        for (int i=1;i<=1000;i++) meter.frame(50_000_000_001L+i*20_000_000L,true);
+        assert !meter.running() && meter.result().equals("50 FPS  •  P99 20 ms");
+        meter.start();
+        meter.frame(1,true);
+        meter.frame(20_000_000_001L,true);
+        assert meter.result().endsWith("1000+ ms");
         LandingTracker tracker = new LandingTracker();
         assert tracker.sample(-20,true,false) == 0;
         assert tracker.sample(-18,false,false) == 0;

@@ -21,6 +21,13 @@ public final class LegacyConfigIO {
     /** Плоский снимок полей ModConfig - держим в 1:1 соответствии с полями. */
     private static final class Data {
         boolean simpleSettings = ModConfig.simpleSettings;
+        boolean musicPulse = ModConfig.musicPulse;
+        boolean autoProfile = ModConfig.autoProfile;
+        boolean battery = ModConfig.battery;
+        int dock = ModConfig.dock;
+        String sceneBackup = ModConfig.sceneBackup;
+        String[] sceneCodes = ModConfig.sceneCodes;
+        java.util.List<String> recent = ModConfig.recent;
         int currentTab = ModConfig.currentTab;
 
         boolean hudEnabled = ModConfig.hudEnabled;
@@ -77,6 +84,13 @@ public final class LegacyConfigIO {
 
         ModConfig.currentTab = data.currentTab;
         ModConfig.simpleSettings = data.simpleSettings;
+        ModConfig.musicPulse = data.musicPulse;
+        ModConfig.autoProfile = data.autoProfile;
+        ModConfig.battery = data.battery;
+        ModConfig.dock = Math.clamp(data.dock,0,2);
+        ModConfig.sceneBackup = data.sceneBackup;
+        if (data.sceneCodes != null && data.sceneCodes.length == 5) ModConfig.sceneCodes = data.sceneCodes;
+        if (data.recent != null) ModConfig.recent = data.recent;
 
         ModConfig.hudEnabled = data.hudEnabled;
         ModConfig.hudOpacity = data.hudOpacity;

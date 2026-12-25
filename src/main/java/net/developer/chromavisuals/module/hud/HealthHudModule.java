@@ -4,6 +4,9 @@ import net.minecraft.client.Minecraft;
 
 public class HealthHudModule extends BarHudModule {
 
+    final net.developer.chromavisuals.api.module.BooleanSetting hearts = register(
+            new net.developer.chromavisuals.api.module.BooleanSetting("Hearts","Show animated hearts instead of a bar",false));
+
     public HealthHudModule() {
         super("Health HUD", "Health bar", false, 10, 50, 220, 60, 60);
     }

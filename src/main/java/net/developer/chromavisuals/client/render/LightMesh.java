@@ -48,6 +48,28 @@ public final class LightMesh {
         }
     }
 
+    public static void spark(WorldDraw.Frame f,float x,float y,float z,float s,int color,int shape) {
+        if (shape==0) { crystal(f,x,y,z,s,color); return; }
+        float inv=1f/(float)Math.sqrt(Math.max(0.00001f,x*x+z*z));
+        float u=z*inv*s, v=-x*inv*s;
+        if (shape==2) {
+            for (int side=-1;side<=1;side+=2) {
+                float dx=u*side,dz=v*side;
+                WorldDraw.quad(f.glow(),f.pose,x,y-1.4f*s,z,x+dx*1.4f,y+s*0.25f,z+dz*1.4f,
+                        x+dx*0.72f,y+s*1.22f,z+dz*0.72f,x,y+s*0.51f,z,color);
+            }
+            return;
+        }
+        float w=shape==1?0.32f:0.19f;
+        for (int side=-1;side<=1;side+=2) {
+            float tip=shape==1?0:0.19f;
+            WorldDraw.quad(f.glow(),f.pose,x-u*w,y,z-v*w,x-u*tip,y+side*2*s,z-v*tip,
+                    x+u*tip,y+side*2*s,z+v*tip,x+u*w,y,z+v*w,color);
+            WorldDraw.quad(f.glow(),f.pose,x,y-w*s,z,x+u*side*1.55f,y-tip*s,z+v*side*1.55f,
+                    x+u*side*1.55f,y+tip*s,z+v*side*1.55f,x,y+w*s,z,color);
+        }
+    }
+
     public static void crystal(WorldDraw.Frame f, float x, float y, float z, float s, int color) {
         VertexConsumer v = f.glow();
         WorldDraw.quad(v, f.pose, x-s,y,z, x,y+s*2,z, x+s,y,z, x,y-s*2,z, color);

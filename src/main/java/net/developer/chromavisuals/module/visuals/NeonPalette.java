@@ -2,7 +2,7 @@ package net.developer.chromavisuals.module.visuals;
 
 import java.util.Locale;
 
-enum NeonPalette {
+public enum NeonPalette {
     AURORA(0xAC79FF, 0x35EBDC),
     EMBER(0xFF649B, 0xFFB252),
     GLACIER(0x668AFF, 0x6FFFE7),
@@ -14,6 +14,16 @@ enum NeonPalette {
     NeonPalette(int start, int end) {
         this.start = 0xFF000000 | start;
         this.end = 0xFF000000 | end;
+    }
+
+    public static int slot(String address) {
+        if (address == null) return 0;
+        return switch (server(address)) {
+            case EMBER -> 1;
+            case GLACIER -> 2;
+            case ORCHID -> 3;
+            default -> 4;
+        };
     }
 
     static NeonPalette server(String address) {

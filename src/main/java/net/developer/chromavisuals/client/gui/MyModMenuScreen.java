@@ -1,5 +1,6 @@
 package net.developer.chromavisuals.client.gui;
 
+import net.developer.chromavisuals.client.ChromaEngine;
 import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.api.module.BooleanSetting;
@@ -57,7 +58,7 @@ public class MyModMenuScreen extends MenuScreenBase {
 
     private static final int STATUS_H = 18;
     private static final int FOOTER_H = 74;
-    private static final String VERSION = "1.0.0-beta.1";
+    private static final String VERSION = "1.0.0-beta.10";
     /** Цвет точки у каждой вкладки (как цветные маркеры в боковом меню). */
     private static final int[] DOTS = {0xFFFF4F7A, 0xFFFF8A3C, 0xFFFFC93C, 0xFFB6F23C, 0xFF3DD68C, 0xFF2FD9C4,
             0xFF35B6FF, 0xFF5B6CFF, 0xFF8B5CFF, 0xFFC04BFF, 0xFFFF4FD2, 0xFFFF7A9C, 0xFFFFB84F, 0xFF7CF2FF, 0xFFB9BED4};
@@ -171,6 +172,9 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void openModuleView(Module module) {
+        ModConfig.recent.remove(module.name());
+        ModConfig.recent.add(0,module.name());
+        while (ModConfig.recent.size()>3) ModConfig.recent.removeLast();
         // часть группы открывается на странице своей группы
         this.openModule = module.menuGroup() != null ? module.menuGroup() : module;
         this.scroll.resetScroll();
@@ -361,12 +365,68 @@ public class MyModMenuScreen extends MenuScreenBase {
         return this.panels(chunk("Features", modules), w, y);
     }
 
+    private String sceneMessage="";
+
+    private void studioTools(int w,int top) {
+        boolean ru=ModConfig.descriptionsRussian;
+        var tools=new Box("Chroma Engine",0,top,w);
+        int width=tools.inner();
+        String result=ChromaEngine.meter.result();
+        tools.add(new Widgets.TextBlock(this.font,ChromaEngine.stats()+"   "+result,width,UiTheme.TEXT_DIM));
+        tools.add(new Widgets.Button(ChromaEngine.meter.running() ?
+                (ru?"Закрой меню для замера":"Close menu to measure") :
+                (ru?"Замер FPS и P99  ·  20 секунд":"Benchmark FPS and P99  ·  20 s"),Widgets.Button.PRIMARY,()->{
+            if (!ChromaEngine.meter.running()) ChromaEngine.benchmark();
+            requestRebuild();
+        }).size(width,24));
+        tools.add(new Widgets.ToggleRow(ru?"Экономия заряда":"Battery saver",
+                ChromaEngine.lowMemory()?(ru?"Мало памяти JVM. Рекомендую профиль HP":"Low heap. Try the HP profile"):"30 FPS / 8 FPS",
+                ()->ModConfig.battery,v->ModConfig.battery=v,width));
+        tools.add(new Widgets.ToggleRow(ru?"Пульс музыки":"Music pulse","",()->ModConfig.musicPulse,v->ModConfig.musicPulse=v,width));
+        tools.add(new Widgets.ModeRow(ru?"Тема":"Theme", UiTheme.THEMES,()->ModConfig.menuTheme,v->ModConfig.menuTheme=v,width));
+        tools.add(new Widgets.ModeRow(ru?"Положение окна":"Window position",ru?new String[]{"Центр","Слева","Справа"}:
+                new String[]{"Center","Left","Right"},()->ModConfig.dock,v->{ModConfig.dock=v; rebuildWidgets();},width));
+        var scenes=new Box((ru?"Сцены   ·   ":"Scenes   ·   ")+StudioPanel.PLACES[StudioPanel.slot()],0,tools.close()+8,w);
+        var clipboard=Minecraft.getInstance().keyboardHandler;
+        scenes.add(new Widgets.ToggleRow(ru?"Автовыбор при входе":"Apply on join","",()->ModConfig.autoProfile,v->ModConfig.autoProfile=v,width));
+        int slot=StudioPanel.slot();
+        scenes.add(new Widgets.Button(ru?"Запомнить для этого сервера":"Save for this slot",Widgets.Button.PRIMARY,()->{
+            ModConfig.sceneCodes[slot]=StudioPanel.code();
+            sceneMessage=ru?"Сцена сохранена":"Scene saved";
+            requestRebuild();
+        }).size(width,23));
+        if (ModConfig.sceneCodes[slot]!=null) scenes.add(new Widgets.Button(ru?"Очистить слот":"Clear slot",Widgets.Button.NEUTRAL,()->{
+            ModConfig.sceneCodes[slot]=null;
+            sceneMessage="";
+            requestRebuild();
+        }).size(width,22));
+        scenes.add(new Widgets.Button(ru?"Скопировать код сцены":"Copy scene code",Widgets.Button.NEUTRAL,()->{
+            clipboard.setClipboard(StudioPanel.code());
+            sceneMessage=ru?"Код скопирован":"Copied";
+            requestRebuild();
+        }).size(width,22));
+        scenes.add(new Widgets.Button(ru?"Применить код из буфера":"Apply from clipboard",Widgets.Button.NEUTRAL,()->{
+            sceneMessage=StudioPanel.apply(clipboard.getClipboard().trim())?(ru?"Готово":"Applied"):(ru?"Неверный код":"Invalid code");
+            requestRebuild();
+        }).size(width,22));
+        if (!sceneMessage.isEmpty()) scenes.add(new Widgets.TextBlock(this.font,sceneMessage,width,UiTheme.TEXT_DIM));
+        var quick=new Box(ru?"Эффекты и недавние":"Effects and recent",0,scenes.close()+8,w);
+        var names=new java.util.LinkedHashSet<>(java.util.List.of("Motion Art","Dynamic Island","Chroma Director","Neon Studio"));
+        names.addAll(ModConfig.recent);
+        for (String name:names) for (Module module:ModuleManager.all()) {
+            if (module.name().equals(name)) quick.add(new Widgets.ModuleCard(module,width,()->openModuleView(module),null));
+        }
+        quick.close();
+    }
+
     private void buildCategory(int w) {
         Category tab = this.currentTab();
         int y = 0;
 
         if (tab == Category.STUDIO) {
-            this.put(new StudioPanel(w, () -> this.selectTab(this.categories.indexOf(Category.EFFECTS))),0);
+            var board=new StudioPanel(w, () -> this.selectTab(this.categories.indexOf(Category.EFFECTS)));
+            this.put(board,0);
+            studioTools(w,board.h+8);
             return;
         }
         if (tab == Category.SETTINGS) {
@@ -1080,6 +1140,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             UiTheme.textBold(g, font, UiTheme.fit(font, this.module.name(), maxTitle), textX, this.y + 7, UiTheme.TEXT);
 
             String sub = net.developer.chromavisuals.Translations.ui(this.module.category().displayName());
+            sub+=ChromaEngine.cost(this.module);
             if (this.module.keybind().isBound()) {
                 sub += "  ·  " + net.developer.chromavisuals.Translations.ui("key") + " "
                         + Widgets.KeybindRow.keyName(this.module.keybind().key());

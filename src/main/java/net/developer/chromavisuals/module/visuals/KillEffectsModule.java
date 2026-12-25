@@ -22,7 +22,7 @@ import java.util.Random;
 /** Красивый эффект на месте того, кого вы добили. Видите его только вы. */
 public class KillEffectsModule extends Module {
 
-    private static final String[] STYLES = {"Soul Burst", "Hearts", "Blood", "Confetti", "Lightning", "Fireworks", "Supernova"};
+    private static final String[] STYLES = {"Soul Burst", "Hearts", "Blood", "Confetti", "Lightning", "Fireworks", "Supernova", "Dissolve", "Ascension"};
 
     private final ModeSetting style = register(new ModeSetting("Style", "What appears where the target died", STYLES, 0));
     private final BooleanSetting playersOnly = register(new BooleanSetting("Players Only", "Only for players, not mobs", false));
@@ -51,6 +51,19 @@ public class KillEffectsModule extends Module {
         int n = Math.max(4, Math.round(30 * this.amount.get()));
 
         switch (this.style.index()) {
+            case 7,8 -> {
+                int count=Math.min(n,12<<NeonStudioModule.detailLevel());
+                boolean rise=style.index()==8;
+                for (int i=0;i<count;i++) {
+                    float u=(i+0.5f)/count;
+                    double a=rise?u*12.56:i*2.4;
+                    double dx=Math.cos(a),dz=Math.sin(a);
+                    double r=rise?0.4*(1-u):0.29;
+                    ModParticles.spawn(new DustParticleOptions(NeonStudioModule.spectrum(u)&0xFFFFFF,1.15f),
+                            x+r*dx,y+(u-0.5)*h*(rise?1.7:1),z+r*dz,
+                            rise?0:dx*0.075,rise?0.16:0.035,rise?0:dz*0.075);
+                }
+            }
             case 6 -> {
                 int rays = Math.min(n, 12 << NeonStudioModule.detailLevel());
                 for (int i = 0; i < rays; i++) {

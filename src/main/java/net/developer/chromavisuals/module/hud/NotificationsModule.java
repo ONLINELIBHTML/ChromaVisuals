@@ -80,6 +80,7 @@ public class NotificationsModule extends Module {
                 return;
             }
         }
+        DynamicIslandModule.notify(title,text,color);
         this.toasts.add(new Toast(title, text, color, icon, System.currentTimeMillis(), Math.round(this.duration.get() * 1000)));
         if (this.toasts.size() > 5) {
             this.toasts.remove(0);

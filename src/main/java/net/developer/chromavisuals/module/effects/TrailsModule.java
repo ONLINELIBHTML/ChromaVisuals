@@ -36,7 +36,7 @@ public class TrailsModule extends Module {
 
     private final ModeSetting style = register(new ModeSetting(
             "Style", "Ribbon: a smooth glowing band behind you. Particles: the old particle trail",
-            new String[]{"Ribbon", "Particles", "Twin Flow"}, 2));
+            new String[]{"Ribbon", "Particles", "Twin Flow", "Electric", "Liquid"}, 2));
     private final ModeSetting colors = register(new ModeSetting(
             "Colors", "Color of the trail",
             new String[]{"Rainbow", "Accent Color", "Custom", "Gradient", "Studio"}, 4));
@@ -137,6 +137,14 @@ public class TrailsModule extends Module {
         }
     }
 
+    private float wave(long at,int side,long now) {
+        return switch (style.index()) {
+            case 3 -> (float)Math.sin(at*15.9361)*0.88f+side*0.23f;
+            case 4 -> (float)Math.sin(at*0.007-now*0.004)+side*(0.55f+0.23f*(float)Math.sin(at*0.015));
+            default -> (float)Math.sin(at*0.011)*side;
+        };
+    }
+
     private void drawRibbon(WorldDraw.Frame f, VertexConsumer vc, int pass, ArrayDeque<Point> points, long now, long life) {
         if (points.size() < 2) {
             return;
@@ -144,7 +152,7 @@ public class TrailsModule extends Module {
         PoseStack.Pose pose = f.pose;
         float h = this.width.get();
         float lift = this.height.get();
-        float bright = this.brightness.get();
+        float bright = Math.min(1f,this.brightness.get()*(1f+0.3f*net.developer.chromavisuals.client.ChromaEngine.beat()));
         int n = points.size();
         Iterator<Point> it = points.iterator();
         Point prev = it.next();
@@ -164,10 +172,10 @@ public class TrailsModule extends Module {
             float x1 = (float) (p.x() - f.cam.x);
             float y1 = (float) (p.y() + lift - f.cam.y);
             float z1 = (float) (p.z() - f.cam.z);
-            if (style.index() == 2) {
+            if (style.index() >= 2) {
                 for (int side = -1; side <= 1; side += 2) {
-                    float wave0 = (float)Math.sin(prev.at * 0.011) * side;
-                    float wave1 = (float)Math.sin(p.at * 0.011) * side;
+                    float wave0 = wave(prev.at,side,now);
+                    float wave1 = wave(p.at,side,now);
                     float cy0 = y0 + h*(0.38f + wave0*0.19f), cy1 = y1 + h*(0.38f + wave1*0.19f);
                     float width = pass == 0 ? 0.035f : 0.15f;
                     float intensity = pass == 0 ? 0.95f : 0.24f;

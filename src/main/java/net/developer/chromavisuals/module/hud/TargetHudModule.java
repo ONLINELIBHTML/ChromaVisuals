@@ -28,6 +28,9 @@ import java.util.Locale;
  */
 public class TargetHudModule extends Module implements HudDraggable {
 
+    private final net.developer.chromavisuals.api.module.ModeSetting style = register(
+            new net.developer.chromavisuals.api.module.ModeSetting("Style","Target health display",
+                    new String[]{"Classic","Spectrum","Segments"},1));
     private final NumberSetting x = register(new NumberSetting("X", "Horizontal position", 0, 4000, 1, 10, " px"));
     private final NumberSetting y = register(new NumberSetting("Y", "Vertical position", 0, 4000, 1, 120, " px"));
     private final NumberSetting width = register(new NumberSetting("Width", "Panel width", 120, 260, 2, 160, " px"));
@@ -155,7 +158,19 @@ public class TargetHudModule extends Module implements HudDraggable {
         int barW = right - tx;
         int barY = py + 18;
         float frac = Math.min(1f, this.shownHealth / max);
-        HudStyle.bar(g, barX, barY, barW, 5, frac, healthColor(frac), appear);
+        if (style.index() == 0) {
+            HudStyle.bar(g,barX,barY,barW,5,frac,healthColor(frac),appear);
+        } else {
+            int steps = style.index()==1 ? 24 : 10;
+            int end = barX+Math.round(barW*frac);
+            UiTheme.rrect(g,barX,barY,barW,5,2,UiTheme.withAlpha(0x44FFFFFF,appear));
+            for (int i=0;i<steps;i++) {
+                int left=barX+barW*i/steps;
+                int right=Math.min(end,barX+barW*(i+1)/steps-(style.index()==2?1:0));
+                int c=net.developer.chromavisuals.module.visuals.NeonStudioModule.spectrum(i/(float)(steps-1));
+                if (right>left) UiTheme.fill(g,left,barY,right,barY+5,UiTheme.withAlpha(c,appear));
+            }
+        }
         if (absorption > 0f) {
             UiTheme.rrect(g, barX, barY - 2, Math.max(2, Math.round(barW * Math.min(1f, absorption / max))), 2, 1, 0xFFF5B83D);
         }

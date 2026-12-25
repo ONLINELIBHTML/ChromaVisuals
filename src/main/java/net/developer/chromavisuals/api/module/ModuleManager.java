@@ -3,6 +3,7 @@ package net.developer.chromavisuals.api.module;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import net.developer.chromavisuals.client.ChromaEngine;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -130,7 +131,9 @@ public final class ModuleManager {
         syncGroups();
         for (Module module : MODULES) {
             if (module.isEnabled()) {
+                long start = ChromaEngine.meter.running() ? System.nanoTime() : 0;
                 module.onTick();
+                ChromaEngine.record(module,start);
             }
         }
     }

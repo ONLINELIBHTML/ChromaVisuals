@@ -13,6 +13,6 @@ public abstract class ZoomFovMixin {
 
     @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true, require = 0)
     private void chromavisuals$zoom(float partial, CallbackInfoReturnable<Float> cir) {
-        cir.setReturnValue(ZoomModule.modifyFov(cir.getReturnValueF()));
+        cir.setReturnValue(net.developer.chromavisuals.module.visuals.DirectorModule.lens(ZoomModule.modifyFov(cir.getReturnValueF())));
     }
 }

@@ -188,6 +188,9 @@ public class ChromaVisualsClient implements ClientModInitializer {
     private void registerModules() {
         // ВИЗУАЛЬНЫЕ
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.NeonStudioModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.DynamicIslandModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.effects.MotionArtModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.visuals.DirectorModule());
         ModuleManager.register(new FullbrightModule());
         ModuleManager.register(new CustomCrosshairModule());
         ModuleManager.register(new net.developer.chromavisuals.module.visuals.BlockOutlineModule());
@@ -484,6 +487,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         net.developer.chromavisuals.module.effects.OptimizationModule.clientTick(client);
 
         if (client.player == null) {
+            if (lastConnection!=null) net.developer.chromavisuals.client.gui.StudioPanel.connection(false);
             lastConnection = null;
             return;
         }
@@ -492,6 +496,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         Object connection = client.getConnection();
         if (connection != lastConnection) {
             lastConnection = connection;
+            net.developer.chromavisuals.client.gui.StudioPanel.connection(true);
             SessionTimeModule.reset();
         }
 
@@ -532,6 +537,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         Minecraft client = Minecraft.getInstance();
 
         // Клики считаем каждый кадр - так быстрые клики не пропадают между тиками
+        ChromaEngine.frame(client, graphics);
         ClickTracker.poll();
 
         if (client.player == null || client.options.hideGui || !ModConfig.hudEnabled) {

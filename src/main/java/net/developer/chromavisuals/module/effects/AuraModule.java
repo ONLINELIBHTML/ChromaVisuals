@@ -18,7 +18,7 @@ import net.minecraft.util.Mth;
 
 /** Косметическая аура вокруг вашего персонажа. Частицы видите только вы. */
 public final class AuraModule extends Module {
-    private static final String[] SHAPES = {"Ring", "Halo", "Spiral", "Orbit", "Wings"};
+    private static final String[] SHAPES = {"Ring", "Halo", "Spiral", "Orbit", "Wings", "Planets", "Constellation"};
     private static final String[] PARTICLES = {"Color Dust", "Flame", "Soul Flame", "End Rod", "Enchant", "Cherry", "Note"};
 
     private final ModeSetting shape = register(new ModeSetting("Shape", "Shape of the aura", SHAPES, 0));
@@ -39,7 +39,7 @@ public final class AuraModule extends Module {
     }
 
     private void render(net.developer.chromavisuals.client.render.WorldDraw.Frame f) {
-        if (!isEnabled() || finish.index() == 0) return;
+        if (!isEnabled() || (finish.index() == 0 && shape.index()<5)) return;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || p.isInvisible() || p.isSpectator() || mc.options.hideGui ||
@@ -47,11 +47,29 @@ public final class AuraModule extends Module {
         var pos = p.getPosition(f.partial);
         float x = (float)(pos.x - f.cam.x), y = (float)(pos.y - f.cam.y), z = (float)(pos.z - f.cam.z);
         float spin = angle + f.partial * 0.25f * speed.get();
-        float r = radius.get(), h = p.getBbHeight();
+        float r = radius.get()*(1f+0.18f*net.developer.chromavisuals.client.ChromaEngine.beat()), h = p.getBbHeight();
         int primary = rainbow.get() ? net.developer.chromavisuals.client.render.WorldDraw.chroma(1,0,255)
                 : color.argb() == 0xFFAA5AFF ? NeonStudioModule.spectrum(0) : color.argb();
         int second = rainbow.get() ? net.developer.chromavisuals.client.render.WorldDraw.chroma(1,0.4f,255)
                 : NeonStudioModule.spectrum(1);
+        if (shape.index()>=5) {
+            int count=shape.index()==5?3:6+NeonStudioModule.detailLevel()*3;
+            for (int i=0;i<count;i++) {
+                float a=spin*(shape.index()==5?0.45f+i*0.24f:0.68f)+i*6.283185f/count;
+                float d=r*(shape.index()==5?0.71f+i*0.21f:1);
+                float lift=y+h*(0.53f+0.32f*(float)Math.sin(a*2));
+                float cx=x+d*(float)Math.cos(a),cz=z+d*(float)Math.sin(a);
+                if (shape.index()==5) {
+                    LightMesh.crystal(f,cx,lift,cz,0.093f,primary);
+                    LightMesh.arc(f,cx,lift,cz,0.19f,0.045f,a,5.8f,0.12f,0.9f,second,primary);
+                } else {
+                    float end=y+h*(0.53f+0.32f*(float)Math.sin((a+6.283185f/count)*2));
+                    LightMesh.arc(f,x,(lift+end)/2,z,d,0.029f,a,6.283185f/count,end-lift,0.83f,primary,second);
+                    LightMesh.spark(f,cx,lift,cz,0.055f,second,1);
+                }
+            }
+            return;
+        }
         int n = finish.index() == 2 ? LightMesh.segments()/3 : 3;
         for (int i = 0; i < n; i++) {
             float a = spin + i * 6.283185f / n;
@@ -96,7 +114,7 @@ public final class AuraModule extends Module {
             return;
         }
         this.angle += 0.25f * this.speed.get();
-        if (finish.index() != 0) return;
+        if (finish.index() != 0 || shape.index()>=5) return;
         double r = this.radius.get();
         double x = p.getX();
         double y = p.getY();

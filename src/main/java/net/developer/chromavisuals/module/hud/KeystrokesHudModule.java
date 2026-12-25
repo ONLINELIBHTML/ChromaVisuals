@@ -105,6 +105,10 @@ public class KeystrokesHudModule extends Module implements HudDraggable {
             UiTheme.rrectBorder(g, x, y, w, h, r, UiTheme.lerpColor(0x1CFFFFFF, 0x60FFFFFF, a));
         }
 
+        if (a > 0.02f) {
+            int span = Math.round((w-4)*a);
+            UiTheme.fill(g,x+(w-span)/2,y+h-2,x+(w+span)/2,y+h-1,UiTheme.withAlpha(0xFFFFFFFF,a*0.8f));
+        }
         int textColor = UiTheme.lerpColor(0xFFB0B0C8, 0xFFFFFFFF, a);
         int tw = ModFont.width(mc.font, label);
 

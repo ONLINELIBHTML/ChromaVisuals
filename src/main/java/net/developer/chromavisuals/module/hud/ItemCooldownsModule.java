@@ -143,7 +143,11 @@ public class ItemCooldownsModule extends Module implements HudDraggable {
             }
             float left = cooldowns.getCooldownPercent(s, partial);
             UiTheme.fill(g, barX, ry + 8, barX + barW, ry + 11, 0x60FFFFFF);
-            UiTheme.fill(g, barX, ry + 8, barX + Math.round(barW * left), ry + 11, this.barColor.argb());
+            int end = barX + Math.round(barW*left);
+            if (end > barX) {
+                UiTheme.rrect(g,barX,ry+8,end-barX,3,1,this.barColor.argb());
+                UiTheme.rrect(g,end-2,ry+7,4,5,2,0xDFFFFFFF);
+            }
             if (this.seconds.get()) {
                 long t0 = this.started.getOrDefault(ids.get(i), now);
                 float elapsed = (now - t0) / 1000f;

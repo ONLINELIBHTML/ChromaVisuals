@@ -9,6 +9,13 @@ public class ModConfig {
     // Выбранная вкладка меню (индекс в Category.values())
     public static int currentTab = net.developer.chromavisuals.api.module.Category.STUDIO.ordinal();
     public static boolean simpleSettings = true;
+    public static boolean musicPulse = true;
+    public static boolean autoProfile;
+    public static boolean battery;
+    public static int dock;
+    public static String sceneBackup;
+    public static String[] sceneCodes = new String[5];
+    public static java.util.List<String> recent = new java.util.ArrayList<>();
 
     public static boolean hudEnabled = true;
     /** true - цвета HUD подстраиваются под акцентный цвет меню. */

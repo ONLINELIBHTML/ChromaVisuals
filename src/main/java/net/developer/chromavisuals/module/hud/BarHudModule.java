@@ -152,7 +152,13 @@ public abstract class BarHudModule extends Module implements HudDraggable {
             this.drawIcon(graphics, bx + (box - ICON) / 2, iy + (ih - ICON) / 2);
         }
 
-        HudStyle.bar(graphics, px, py, w, BAR_H, this.shown, this.color.argb(), 1f);
+        if (this instanceof HealthHudModule health && health.hearts.get()) {
+            float max = client.player.getMaxHealth(), absorption = client.player.getAbsorptionAmount();
+            float scale = Math.min(1.3f, w/(float)Math.max(1,net.developer.chromavisuals.client.HeartRow.width(max,absorption)));
+            net.developer.chromavisuals.client.HeartRow.draw(graphics,px,py-1,shown*max,max,absorption,scale,1f);
+        } else {
+            HudStyle.bar(graphics, px, py, w, BAR_H, this.shown, this.color.argb(), 1f);
+        }
 
         // Значение в тёмном островке (как у CPS)
         String label = this.label(client);

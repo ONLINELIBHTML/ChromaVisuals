@@ -134,6 +134,8 @@ public abstract class MenuScreenBase extends Screen {
         this.winW = Math.max(240, Math.min(Math.round(this.preferredWidth() * scale), this.width - 16));
         this.winH = Math.max(180, Math.min(Math.round(this.preferredHeight() * scale), this.height - 16));
         this.winX = (this.width - this.winW) / 2;
+        if (this instanceof MyModMenuScreen && ModConfig.dock != 0)
+            this.winX = ModConfig.dock == 1 ? 0 : this.width - this.winW;
         this.winY = (this.height - this.winH) / 2;
 
         this.build();

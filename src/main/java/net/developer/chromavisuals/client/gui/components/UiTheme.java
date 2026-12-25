@@ -37,10 +37,22 @@ public final class UiTheme {
     public static final int WARNING = 0xFFF5B83D;
 
     /** Темы меню. Rainbow: стандартные цвета, но акцент переливается. */
-    public static final String[] THEMES = {"Default", "Pure Black", "Pure White", "Midnight", "Rainbow", "Custom"};
+    public static final String[] THEMES = {"Default", "Pure Black", "Pure White", "Midnight", "Rainbow", "Custom",
+            "Amethyst", "Arctic", "Crimson", "Sakura", "Obsidian", "Galaxy", "Sunset"};
+    private static final int[] INK = {0xFFC296FF,0xFF6EF4FF,0xFFFF526E,0xFFFFA3CB,0xFFCCD4EF,0xFF818AFF,0xFFFFAB64};
+    private static final int[][] GLASS = new int[INK.length][];
+
 
     private static final int[] NEON = {0xE2090B19, 0xEF16182D, 0xFF101326, 0xFF191D35, 0xFF252B49,
             0x386F87D8, 0x897C9DF5, 0xFF303657, 0xFFF4F6FF, 0xFFBDC6E5, 0xFF939FC4};
+
+    static {
+        for (int i=0;i<INK.length;i++) {
+            int[] colors = GLASS[i] = NEON.clone();
+            for (int j : new int[]{0,1,2,3,4,5,6,7})
+                colors[j] = (colors[j]&0xFF000000) | (lerpColor(colors[j],INK[i],j<5?0.085f:0.5f)&0xFFFFFF);
+        }
+    }
 
     private static final int[] DEFAULTS = {0xD00B0D16, 0xEE151826, 0xFF141724, 0xFF181B2B, 0xFF1F2336, 0x26FFFFFF, 0x44FFFFFF,
             0xFF262A3F, 0xFFF1F3FA, 0xFFA4A9C0, 0xFF6B7088};
@@ -78,6 +90,7 @@ public final class UiTheme {
     public static void applyTheme(int theme) {
         menuActive = true;
         rainbowNow = theme == 4;
+        if (theme>=6 && theme<THEMES.length) { set(GLASS[theme-6]); return; }
         switch (theme) {
             case 0 -> set(NeonStudioModule.themed() ? NEON : DEFAULTS);
             case 1 -> set(new int[]{0xF0000000, 0xFF050505, 0xFF000000, 0xFF0A0A0A, 0xFF161616, 0x22FFFFFF, 0x40FFFFFF,
@@ -130,6 +143,7 @@ public final class UiTheme {
         if (rainbowNow || ModConfig.menuTheme == 4) {
             return rainbowAccent();
         }
+        if (ModConfig.menuTheme>=6 && ModConfig.menuTheme<THEMES.length) return INK[ModConfig.menuTheme-6];
         if (NeonStudioModule.themed()) return NeonStudioModule.accent();
         return argb(ModConfig.menuAccentR, ModConfig.menuAccentG, ModConfig.menuAccentB);
     }

@@ -81,6 +81,9 @@ public class CustomHotbarModule extends Module {
     }
 
     /** Рисует свой вариант спрайта хотбара. true, если нарисовали (игровой спрайт пропускаем). */
+    private float cursor;
+    private long cursorTime;
+
     public boolean draw(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int w, int h) {
         String path = sprite.getPath();
         int r = Math.round(this.radius.get());
@@ -109,6 +112,11 @@ public class CustomHotbarModule extends Module {
             return true;
         }
         if (path.equals("hud/hotbar_selection")) {
+            long now = System.nanoTime();
+            if (cursorTime == 0 || now-cursorTime>350_000_000L || Math.abs(cursor-x)>162) cursor=x;
+            cursor = UiTheme.approach(cursor,x,(now-cursorTime)/1e9f,25);
+            cursorTime=now;
+            x=Math.round(cursor);
             int sel = this.preset.index() == 3 ? this.rainbow(pos + 0.3f) : c[2];
             if (this.fillSelected.get()) {
                 UiTheme.rrect(g, x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), UiTheme.withAlpha(sel, 0.22f));

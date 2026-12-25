@@ -26,9 +26,11 @@ public final class NeonStudioModule extends Module {
     private final BooleanSetting motion = register(new BooleanSetting("Color Flow", "Slowly shift the accent between two colors", true));
     private final BooleanSetting jumps = register(new BooleanSetting("Jump Halo", "Expanding light rings at takeoff", true));
     private final ModeSetting halo = register(new ModeSetting("Halo Style", "Choose the jump ring pattern",
-            new String[]{"Ripple", "Eclipse", "Crown"}, 1));
+            new String[]{"Ripple", "Eclipse", "Crown", "Runes", "Galaxy"}, 1));
     private final NumberSetting haloSize = register(new NumberSetting("Halo Radius", "Radius of the outer ring", 0.5f, 2.5f, 0.1f, 1.35f, " b"));
     private final BooleanSetting hits = register(new BooleanSetting("Impact Sparks", "Crystal sparks on attack", true));
+    private final ModeSetting spark = register(new ModeSetting("Spark Shape","Impact silhouette",
+            new String[]{"Crystal","Star","Heart","Cross"},0));
     private final NumberSetting light = register(new NumberSetting("World Glow", "Brightness of rings and sparks", 0, 100, 5, 75, "%"));
 
     private static final int STEPS = 48;
@@ -87,7 +89,7 @@ public final class NeonStudioModule extends Module {
 
     public static int accent() {
         NeonPalette p = instance.colors();
-        return UiTheme.lerpColor(p.start, p.end, 0.38f + 0.36f * phase());
+        return UiTheme.lerpColor(p.start, p.end, 0.38f + 0.36f * phase() + 0.24f*net.developer.chromavisuals.client.ChromaEngine.beat());
     }
 
     public static void shine(GuiGraphicsExtractor g, int x, int y, int width, float alpha) {
@@ -152,7 +154,9 @@ public final class NeonStudioModule extends Module {
     public static int detailLevel() {
         int requested = instance == null || !instance.isEnabled() ? 2 :
                 instance.quality.index() == 0 ? instance.detail : instance.quality.index() - 1;
-        return OptimizationModule.neonDetail(requested);
+        if (instance!=null && instance.quality.index()==0 && net.developer.chromavisuals.client.ChromaEngine.lowMemory())
+            requested=Math.min(requested,1);
+        return ModConfig.battery ? 0 : OptimizationModule.neonDetail(requested);
     }
 
     public static int spectrum(float t) {
@@ -176,10 +180,27 @@ public final class NeonStudioModule extends Module {
             float alpha = light.get() * 0.01f * (1 - t * t);
             int step = tier == 0 ? 3 : tier == 1 ? 2 : 1;
             if (b.ring) {
-                float radius = 0.12f + (haloSize.get() - 0.12f) * t * (2 - t);
+                float radius = 0.12f + 0.15f * net.developer.chromavisuals.client.ChromaEngine.beat() + (haloSize.get() - 0.12f) * t * (2 - t);
                 float spin = 2.2f * t;
                 LightMesh.arc(frame,x,y,z,radius,0.085f,spin,6.283185f,0,alpha,p.start,p.end);
                 switch (halo.index()) {
+                    case 3 -> {
+                        int count=6+tier*3;
+                        for (int k=0;k<count;k++) {
+                            float a=6.283185f*k/count-spin;
+                            LightMesh.arc(frame,x,y+0.01f,z,radius*0.79f,0.055f,a,4f/count,0,alpha,p.end,p.start);
+                            float cx=x+radius*0.79f*(float)Math.cos(a),cz=z+radius*0.79f*(float)Math.sin(a);
+                            LightMesh.arc(frame,cx,y+0.013f,cz,radius*0.095f,0.034f,a,5.5f,0,alpha,p.start,p.end);
+                        }
+                    }
+                    case 4 -> {
+                        for (int j=0;j<STEPS;j+=step) {
+                            float u=(j%16+1)/16f, a=spin*2+j/16*2.094395f+u*3.2f;
+                            float d=radius*(0.12f+u*0.78f);
+                            LightMesh.crystal(frame,x+d*(float)Math.cos(a),y+0.21f*(1-u),z+d*(float)Math.sin(a),
+                                    0.05f*(1-t*u),UiTheme.withAlpha(UiTheme.lerpColor(p.start,p.end,u),alpha));
+                        }
+                    }
                     case 1 -> {
                         for (int k = 0; k < 3; k++)
                             LightMesh.arc(frame,x,y+0.012f,z,radius*0.8f,0.045f,k*2.0944f-spin,1.65f,0,alpha,p.end,p.start);
@@ -205,7 +226,7 @@ public final class NeonStudioModule extends Module {
                     int c = UiTheme.lerpColor(p.start, p.end, 0.5f + X[j] * 0.5f);
                     if (b.crit) c = UiTheme.lerpColor(c, 0xFFFFFFFF, 0.4f);
                     int color = UiTheme.withAlpha(c, alpha);
-                    LightMesh.crystal(frame, px, py, pz, s, color);
+                    LightMesh.spark(frame,px,py,pz,s,color,spark.index());
                 }
             }
         }

@@ -15,7 +15,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 
-final class StudioPanel extends UiElement implements StudioBoard.Canvas {
+public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
     private static final String[] TOGGLES = {"Aura", "Jump Halo", "Trails", "Impact Sparks", "Ground Aura", "Ambient Mist"};
     private static final String NEON = "Neon Studio";
     private static final Map<String,Module> modules = new HashMap<>();
@@ -34,12 +34,69 @@ final class StudioPanel extends UiElement implements StudioBoard.Canvas {
         this.browse = browse;
         board = new StudioBoard(width);
         size(width,board.height());
+        initModules();
+    }
+
+    private static void initModules() {
         if (modules.isEmpty()) {
             for (Module m : ModuleManager.all()) {
                 modules.put(m.name(),m);
                 for (Setting s : m.settings()) settings.put(m.name()+"/"+s.name(),s);
             }
         }
+    }
+
+    static final String[] PLACES = {"Solo","FunTime","HolyWorld","ReallyWorld","Other"};
+    private static final String[] MODES = {"Neon Studio/Neon Palette","Neon Studio/Halo Style","Aura/Shape",
+            "Trails/Style","Motion Art/Companion","Motion Art/Season","Neon Studio/Spark Shape","Aura/Aura Finish"};
+
+    static int slot() {
+        var data=net.minecraft.client.Minecraft.getInstance().getCurrentServer();
+        return net.developer.chromavisuals.module.visuals.NeonPalette.slot(data==null?null:data.ip);
+    }
+
+    static String code() {
+        int bits=0;
+        for (int i=0;i<6;i++) if (on(i)) bits |= 1<<i;
+        if (modules.get("Motion Art").isEnabled()) bits |= 64;
+        if (modules.get("Dynamic Island").isEnabled()) bits |= 128;
+        StringBuilder out=new StringBuilder(String.format("CV1-%02x%x",bits,ModConfig.menuTheme));
+        for (String key : MODES) out.append(mode(key).index());
+        return out.append(modules.get(NEON).isEnabled()?1:0).toString();
+    }
+
+    static boolean apply(String code) {
+        if (!valid(code)) return false;
+        int bits=Integer.parseInt(code.substring(4,6),16);
+        Edit edit=new Edit();
+        int previous=ModConfig.menuTheme;
+        edit.undo.push(()->ModConfig.menuTheme=previous);
+        ModConfig.menuTheme=Character.digit(code.charAt(6),16);
+        for (int i=0;i<6;i++) edit.toggle(i,(bits & (1<<i))!=0);
+        edit.enable("Motion Art",(bits&64)!=0);
+        edit.enable("Dynamic Island",(bits&128)!=0);
+        for (int i=0;i<MODES.length;i++) edit.set(MODES[i],code.charAt(7+i)-'0');
+        edit.enable(NEON,code.endsWith("1"));
+        edit.finish(-1);
+        ModuleManager.syncGroups();
+        return true;
+    }
+
+    private static boolean valid(String code) {
+        return code!=null && code.matches("CV1-[0-9a-fA-F]{2}[0-9a-cA-C][0-4][0-4][0-6][0-4][0-2][0-4][0-3][0-2][01]");
+    }
+
+    public static void connection(boolean joined) {
+        initModules();
+        if (ModConfig.sceneBackup!=null) {
+            apply(ModConfig.sceneBackup);
+            ModConfig.sceneBackup=null;
+        }
+        if (joined && ModConfig.autoProfile && valid(ModConfig.sceneCodes[slot()])) {
+            ModConfig.sceneBackup=code();
+            apply(ModConfig.sceneCodes[slot()]);
+        }
+        history.clear();
     }
 
     private static ModeSetting mode(String key) { return (ModeSetting)settings.get(key); }
