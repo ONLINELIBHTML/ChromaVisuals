@@ -29,7 +29,9 @@ public class ScreenVignetteModule extends Module {
             return;
         }
 
-        float healthFrac = client.player.getHealth() / client.player.getMaxHealth();
+        float maxHealth = client.player.getMaxHealth();
+        if (maxHealth <= 0) return;
+        float healthFrac = client.player.getHealth() / maxHealth;
         float threshold = this.triggerHealthFraction.get();
 
         if (healthFrac >= threshold) {
@@ -42,14 +44,6 @@ public class ScreenVignetteModule extends Module {
         int h = client.getWindow().getGuiScaledHeight();
         int band = Math.round(Math.min(w, h) * 0.18f);
 
-        for (int i = 0; i < band; i++) {
-            float f = i / (float) band;
-            int stripColor = this.color.argbWithAlpha01(alpha01 * (1.0f - f));
-
-            graphics.fill(0, i, w, i + 1, stripColor);
-            graphics.fill(0, h - i - 1, w, h - i, stripColor);
-            graphics.fill(i, 0, i + 1, h, stripColor);
-            graphics.fill(w - i - 1, 0, w - i, h, stripColor);
-        }
+        ScreenFxPolish.edges(graphics, w, h, band, color.argb(), alpha01);
     }
 }
