@@ -45,6 +45,7 @@ public class MinimapModule extends Module implements HudDraggable {
     private final BooleanSetting north = register(new BooleanSetting("North Marker", "Letter N at the top edge", true));
 
     private DynamicTexture texture;
+    private ClientLevel world;
     private final int[] pixels = new int[RES * RES];
     private int row;
     private int centerX = Integer.MIN_VALUE;
@@ -58,8 +59,18 @@ public class MinimapModule extends Module implements HudDraggable {
     }
 
     @Override
-    protected void onDisable() {
+    protected void onDisable() { reset(true); }
+
+    @Override public void onClientStopping() { reset(true); }
+
+    private void reset(boolean releaseTexture) {
         this.centerX = Integer.MIN_VALUE;
+        this.row = 0;
+        this.world = null;
+        if (releaseTexture && this.texture != null) {
+            Minecraft.getInstance().getTextureManager().release(TEXTURE);
+            this.texture = null;
+        }
     }
 
     @Override
@@ -68,7 +79,12 @@ public class MinimapModule extends Module implements HudDraggable {
         LocalPlayer p = mc.player;
         ClientLevel level = mc.level;
         if (p == null || level == null) {
+            reset(false);
             return;
+        }
+        if (world != level) {
+            reset(false);
+            world = level;
         }
         int px = p.getBlockX();
         int pz = p.getBlockZ();
@@ -177,7 +193,8 @@ public class MinimapModule extends Module implements HudDraggable {
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
-        if (p == null || mc.options.hideGui || !ModConfig.hudEnabled || this.texture == null) {
+        if (p == null || mc.level == null || this.world != mc.level || this.centerX == Integer.MIN_VALUE
+                || mc.options.hideGui || !ModConfig.hudEnabled || this.texture == null) {
             return;
         }
         int s = Math.round(this.size.get());

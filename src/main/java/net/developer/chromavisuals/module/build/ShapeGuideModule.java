@@ -39,6 +39,7 @@ public class ShapeGuideModule extends Module {
     );
     private final ColorSetting color = register(new ColorSetting("Color", "Color of the guide blocks", 80, 200, 255, 255));
     private BlockPos center;
+    private Object world;
     private final List<BlockPos> blocks = new ArrayList<>();
     private String signature = "";
     private final double[] proj = new double[3];
@@ -50,6 +51,11 @@ public class ShapeGuideModule extends Module {
 
     @Override
     protected void onDisable() {
+        clearGuide();
+        this.world = null;
+    }
+
+    private void clearGuide() {
         this.center = null;
         this.blocks.clear();
         this.signature = "";
@@ -57,11 +63,17 @@ public class ShapeGuideModule extends Module {
 
     @Override
     public void onTick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (world != mc.level) {
+            world = mc.level;
+            clearGuide();
+        }
+        if (mc.level == null || mc.player == null) return;
         if (ActionKey.pressed(this.centerKey)) {
             HitResult hit = Minecraft.getInstance().hitResult;
             if (hit instanceof BlockHitResult bh && hit.getType() == Type.BLOCK) {
-                BlockPos p = bh.getBlockPos();
-                this.center = p.equals(this.center) ? null : p.above();
+                BlockPos p = bh.getBlockPos().above();
+                this.center = p.equals(this.center) ? null : p;
             }
         }
 
@@ -138,6 +150,7 @@ public class ShapeGuideModule extends Module {
     private void render(Frame f) {
         if (this.isEnabled() && !this.blocks.isEmpty()) {
             Minecraft mc = Minecraft.getInstance();
+            if (this.world != mc.level || mc.level == null || mc.player == null) return;
             int footY = mc.player.blockPosition().getY();
             int col = this.color.argb();
             VertexConsumer quads = f.quads();
@@ -170,7 +183,7 @@ public class ShapeGuideModule extends Module {
     @Override
     public void renderHud(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (this.center != null && !mc.options.hideGui && ModConfig.hudEnabled && WorldProjector.begin(mc)) {
+        if (this.center != null && this.world == mc.level && !mc.options.hideGui && ModConfig.hudEnabled && WorldProjector.begin(mc)) {
             if (WorldProjector.project(this.center.getX() + 0.5, this.center.getY() + 1.6, this.center.getZ() + 0.5, this.proj)) {
                 Font font = mc.font;
                 String text = SHAPES[this.shape.index()] + "  r=" + this.radius.get() + "  ·  " + this.blocks.size() + " bl.";

@@ -17,15 +17,25 @@ import java.util.ArrayList;
 public class BedWaypointModule extends Module {
 
     private boolean wasSleeping;
+    private Object world;
 
     public BedWaypointModule() {
         super("Bed Waypoint", "Waypoint at your bed", Category.WORLD, false);
+    }
+
+    @Override protected void onDisable() {
+        world = null;
+        wasSleeping = false;
     }
 
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
+        if (world != mc.level) {
+            world = mc.level;
+            wasSleeping = false;
+        }
         if (p == null || mc.level == null) {
             return;
         }

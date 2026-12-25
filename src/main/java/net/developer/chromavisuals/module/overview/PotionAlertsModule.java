@@ -26,14 +26,24 @@ public class PotionAlertsModule extends Module {
     private final BooleanSetting badToo = register(new BooleanSetting("Bad Effects Too", "Also warn about harmful effects ending", false));
 
     private final Set<Holder<MobEffect>> warned = new HashSet<>();
+    private LocalPlayer owner;
 
     public PotionAlertsModule() {
         super("Potion Alerts", "Warns when an effect is about to end", Category.OVERVIEW, false);
     }
 
+    @Override protected void onDisable() {
+        warned.clear();
+        owner = null;
+    }
+
     @Override
     public void onTick() {
         LocalPlayer p = Minecraft.getInstance().player;
+        if (owner != p) {
+            warned.clear();
+            owner = p;
+        }
         if (p == null) {
             this.warned.clear();
             return;
@@ -44,6 +54,7 @@ public class PotionAlertsModule extends Module {
             Holder<MobEffect> effect = inst.getEffect();
             active.add(effect);
             if (inst.isInfiniteDuration() || (!this.badToo.get() && !effect.value().isBeneficial())) {
+                this.warned.remove(effect);
                 continue;
             }
             if (inst.getDuration() > limit + 20) {

@@ -28,6 +28,11 @@ public class WorldAlertsModule extends Module {
         super("World Alerts", "Alerts for night, morning, rain, storms", Category.OVERVIEW, false);
     }
 
+    @Override protected void onDisable() {
+        world = null;
+        lastTime = -1;
+    }
+
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();

@@ -16,9 +16,16 @@ public class DeathRecapModule extends Module {
     private boolean wasDead;
     private int lastStacks;
     private long aliveSince = System.currentTimeMillis();
+    private Object connection;
 
     public DeathRecapModule() {
         super("Death Recap", "Where and how you died", Category.OVERVIEW, false);
+    }
+
+    @Override protected void onDisable() {
+        connection = null;
+        wasDead = false;
+        lastStacks = 0;
     }
 
     @Override
@@ -29,6 +36,12 @@ public class DeathRecapModule extends Module {
             return;
         }
         boolean dead = p.isDeadOrDying();
+        if (connection != mc.getConnection() || connection == null) {
+            connection = mc.getConnection();
+            wasDead = dead;
+            lastStacks = 0;
+            aliveSince = System.currentTimeMillis();
+        }
         if (!dead) {
             // к моменту смерти инвентарь уже пуст, поэтому считаем заранее
             this.lastStacks = countStacks(p);
@@ -54,7 +67,7 @@ public class DeathRecapModule extends Module {
     }
 
     private void report(Minecraft mc, LocalPlayer p) {
-        long alive = (System.currentTimeMillis() - this.aliveSince) / 1000;
+        long alive = Math.max(0, (System.currentTimeMillis() - this.aliveSince) / 1000);
         int stacks = this.lastStacks;
         DamageSource source = p.getLastDamageSource();
         Entity killer = source == null ? null : source.getEntity();

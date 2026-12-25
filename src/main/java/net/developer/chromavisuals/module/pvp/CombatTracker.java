@@ -1,6 +1,7 @@
 package net.developer.chromavisuals.module.pvp;
 
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionResult;
@@ -41,6 +42,7 @@ public final class CombatTracker {
     private static long lastReachAt;
     private static int lastHurtTime;
     private static boolean registered;
+    private static final CombatContext context = new CombatContext();
 
     private CombatTracker() {
     }
@@ -50,8 +52,13 @@ public final class CombatTracker {
             return;
         }
         registered = true;
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            context.clear();
+            resetSession();
+        });
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && player == Minecraft.getInstance().player && entity instanceof LivingEntity living) {
+                syncContext(Minecraft.getInstance());
                 onAttack((LocalPlayer) player, living);
             }
             return InteractionResult.PASS;
@@ -94,7 +101,16 @@ public final class CombatTracker {
         }
     }
 
+    private static void syncContext(Minecraft mc) {
+        switch (context.update(mc.getConnection(), mc.level, mc.player)) {
+            case SESSION -> resetSession();
+            case WORLD -> clearTransient();
+            case NONE -> {}
+        }
+    }
+
     public static void tick(Minecraft mc) {
+        syncContext(mc);
         LocalPlayer player = mc.player;
         if (player == null) {
             return;
@@ -113,13 +129,16 @@ public final class CombatTracker {
         for (Iterator<Map.Entry<Integer, Long>> it = recentTargets.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<Integer, Long> e = it.next();
             LivingEntity target = targetRefs.get(e.getKey());
-            if (target != null && target.isDeadOrDying()) {
+            if (target == null || target.level() != mc.level || now - e.getValue() > 3000) {
+                it.remove();
+                targetRefs.remove(e.getKey());
+            } else if (target.isDeadOrDying()) {
                 for (KillListener l : KILL_LISTENERS) {
                     l.onKill(target);
                 }
                 it.remove();
                 targetRefs.remove(e.getKey());
-            } else if (now - e.getValue() > 3000 || target == null || target.isRemoved()) {
+            } else if (target.isRemoved()) {
                 it.remove();
                 targetRefs.remove(e.getKey());
             }
@@ -134,9 +153,18 @@ public final class CombatTracker {
         return bestCombo;
     }
 
-    public static void resetSession() {
-        bestCombo = 0;
+    private static void clearTransient() {
         combo = 0;
+        lastHitAt = lastReachAt = 0;
+        lastReach = -1;
+        lastHurtTime = 0;
+        recentTargets.clear();
+        targetRefs.clear();
+    }
+
+    public static void resetSession() {
+        clearTransient();
+        bestCombo = 0;
     }
 
     /** Дистанция последнего удара в блоках или -1. */

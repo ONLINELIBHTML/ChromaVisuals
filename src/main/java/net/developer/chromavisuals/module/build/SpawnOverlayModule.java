@@ -22,6 +22,7 @@ public class SpawnOverlayModule extends Module {
     );
     private final List<SpawnOverlayModule.Spot> spots = new ArrayList<>();
     private int ticks;
+    private Object world;
 
     public SpawnOverlayModule() {
         super("Spawn Overlay", "Shows where mobs can spawn", Category.BUILD, false);
@@ -31,12 +32,19 @@ public class SpawnOverlayModule extends Module {
     @Override
     protected void onDisable() {
         this.spots.clear();
+        this.world = null;
+        this.ticks = 0;
     }
 
     @Override
     public void onTick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (world != mc.level) {
+            world = mc.level;
+            this.spots.clear();
+            this.ticks = 9;
+        }
         if (++this.ticks % 10 == 0) {
-            Minecraft mc = Minecraft.getInstance();
             if (mc.level != null && mc.player != null) {
                 this.spots.clear();
                 BlockPos c = mc.player.blockPosition();
@@ -46,7 +54,7 @@ public class SpawnOverlayModule extends Module {
 
                 for (int dx = -r; dx <= r; dx++) {
                     for (int dz = -r; dz <= r; dz++) {
-                        if (dx * dx + dz * dz <= r * r) {
+                        if (dx * dx + dz * dz <= r * r && mc.level.hasChunk((c.getX() + dx) >> 4, (c.getZ() + dz) >> 4)) {
                             for (int dy = -r / 2 - 2; dy <= r / 2 + 2; dy++) {
                                 p.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
                                 BlockState here = mc.level.getBlockState(p);
@@ -72,7 +80,7 @@ public class SpawnOverlayModule extends Module {
     }
 
     private void render(Frame f) {
-        if (this.isEnabled() && !this.spots.isEmpty()) {
+        if (this.isEnabled() && !this.spots.isEmpty() && this.world == Minecraft.getInstance().level) {
             VertexConsumer lines = f.lines();
 
             for (SpawnOverlayModule.Spot s : this.spots) {
