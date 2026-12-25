@@ -35,6 +35,7 @@ public final class LegacyConfigIO {
         boolean hudSyncAccent = ModConfig.hudSyncAccent;
         boolean hudInMenu = ModConfig.hudInMenu;
         boolean previewInWorld = ModConfig.previewInWorld;
+        boolean studioStillPreview = ModConfig.studioStillPreview;
         int hudRadius = ModConfig.hudRadius;
         boolean hudBorder = ModConfig.hudBorder;
         boolean hudShadow = ModConfig.hudShadow;
@@ -97,6 +98,7 @@ public final class LegacyConfigIO {
         ModConfig.hudSyncAccent = data.hudSyncAccent;
         ModConfig.hudInMenu = data.hudInMenu;
         ModConfig.previewInWorld = data.previewInWorld;
+        ModConfig.studioStillPreview = data.studioStillPreview;
         ModConfig.hudRadius = Math.max(0, Math.min(10, data.hudRadius));
         ModConfig.hudBorder = data.hudBorder;
         ModConfig.hudShadow = data.hudShadow;

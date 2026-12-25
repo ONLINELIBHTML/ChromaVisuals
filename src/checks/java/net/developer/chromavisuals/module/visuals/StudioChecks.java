@@ -5,6 +5,7 @@ import net.developer.chromavisuals.client.gui.StudioBoard;
 public final class StudioChecks {
     public static void main(String[] args) {
         checkWingGeometry();
+        checkStudioComparison();
         assert NeonPalette.slot(null)==0;
         assert NeonPalette.slot("mc.funtime.su:25565")==1;
         assert NeonPalette.slot("play.holyworld.me")==2;
@@ -35,7 +36,7 @@ public final class StudioChecks {
         assert tracker.sample(-40,true,false) == 0;
         for (int width : new int[]{170,250,317,318,359,360,480,540}) {
             StudioBoard b = new StudioBoard(width);
-            int[] pixels = new int[17];
+            int[] pixels = new int[StudioBoard.CONTROLS];
             for (int y=0;y<b.height();y++) {
                 for (int x=0;x<width;x++) {
                     int id = b.hit(x,y);
@@ -47,6 +48,55 @@ public final class StudioChecks {
             assert b.hit(width,0)==-1;
             assert b.hit(width/2,b.height())==-1;
         }
+    }
+
+    private static void checkStudioComparison() {
+        var sample = new net.developer.chromavisuals.client.gui.StudioComparison();
+        int[] changes={0}, applied={-1};
+        java.util.function.IntConsumer commit = id->{changes[0]++; applied[0]=id;};
+        sample.select(-1);
+        sample.select(9);
+        sample.apply(commit);
+        assert changes[0]==0 && sample.draft()==-1;
+        for (int id=0;id<3;id++) {
+            sample.select(id);
+            assert sample.showingDraft() && sample.draft()==id;
+            assert sample.mask(17)==new int[]{6,31,63}[id];
+            assert sample.palette(1)==new int[]{2,0,3}[id];
+            sample.side(false);
+            assert sample.mask(17)==17 && sample.palette(1)==1;
+            sample.side(true);
+            sample.cancel();
+            assert sample.mask(17)==17 && sample.palette(1)==1 && changes[0]==0;
+        }
+        sample.select(0);
+        sample.select(2);
+        // Probe the same UI paint path used in game in both languages; no live modules required.
+        var labels=new java.util.ArrayList<String>();
+        StudioBoard.Canvas canvas=new StudioBoard.Canvas() {
+            public void box(int x,int y,int w,int h,int r,int c) { assert w>0 && h>0; }
+            public void line(float x,float y,float u,float v,float w,int c) {
+                assert Float.isFinite(x+y+u+v) && w>0;
+            }
+            public void text(String s,int x,int y,int width,int c,boolean bold) {
+                assert width>0;
+                labels.add(s);
+            }
+        };
+        for (int width:new int[]{170,318,540}) {
+            var board=new StudioBoard(width);
+            sample.side(true);
+            labels.clear();
+            board.draw(canvas,true,-1,1,17,true,false,-1,0,sample,true);
+            assert labels.contains("B: Nova") && labels.contains("Эскиз · 6/6") && labels.contains("Применить B");
+            sample.side(false);
+            labels.clear();
+            board.draw(canvas,false,-1,1,17,true,true,-1,2,sample,false);
+            assert labels.contains("A: current") && labels.contains("Sketch · 2/6") && labels.contains("4 GB · active");
+        }
+        sample.apply(commit);
+        sample.apply(commit);
+        assert changes[0]==1 && applied[0]==2 && sample.draft()==-1;
     }
 
     private static void checkWingGeometry() {

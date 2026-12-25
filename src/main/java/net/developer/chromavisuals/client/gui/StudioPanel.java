@@ -26,6 +26,7 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
         return (BooleanSetting)settings.get("Neon Studio/Color Flow");
     }
     private final StudioBoard board;
+    private final StudioComparison comparison = new StudioComparison();
     private final Runnable browse;
     private GuiGraphicsExtractor g;
     private Font font;
@@ -142,10 +143,10 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
         void preset(int id) {
             enable(NEON,true);
             flag(NEON+"/Neon Glass",true);
-            set(NEON+"/Neon Palette",id==0?2:id==1?0:3);
+            set(NEON+"/Neon Palette",StudioComparison.presetPalette(id));
             set(NEON+"/Halo Style",id);
             set(NEON+"/Neon Detail",0);
-            int mask = id==0 ? 6 : id==1 ? 31 : 63;
+            int mask = StudioComparison.presetMask(id);
             for (int i=0;i<6;i++) toggle(i,(mask & (1<<i))!=0);
             set("Aura/Aura Finish",id==2?2:1);
             set("Aura/Shape",id==2?3:2);
@@ -176,13 +177,27 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
     public boolean mouseClicked(double mx,double my,int button) {
         int id=board.hit(mx-x,my-y);
         if (button!=0 || id<0) return false;
-        if (id==15) { browse.run(); return true; }
+        if (id<3) { comparison.select(id); return true; }
+        if (id==17 || id==18) { comparison.side(id==18); return true; }
+        if (id==19) {
+            comparison.apply(selected -> {
+                Edit edit=new Edit();
+                edit.preset(selected);
+                edit.finish(selected);
+                ModuleManager.syncGroups();
+            });
+            return true;
+        }
+        if (id==20) { comparison.cancel(); return true; }
+        if (id==21) { ModConfig.studioStillPreview=!ModConfig.studioStillPreview; return true; }
+        if (id==15) { comparison.cancel(); browse.run(); return true; }
+        // During comparison the palette and switch list are read-only sample values.
+        if (comparison.draft()>=0) return true;
         if (id==16) {
             if (!history.isEmpty()) history.pop().run();
         } else {
             Edit change = new Edit();
-            if (id<3) change.preset(id);
-            else if (id<8) {
+            if (id<8) {
                 change.enable(NEON,true);
                 change.set(NEON+"/Neon Palette",id-3);
             } else if (id<14) change.toggle(id-8,!on(id-8));
@@ -193,7 +208,7 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
                 change.flag("Optimization/Profile Limits",true);
                 change.enable("Optimization",true);
             }
-            change.finish(id<3?id:id==14?look:-1);
+            change.finish(id==14?look:-1);
         }
         ModuleManager.syncGroups();
         return true;
@@ -206,13 +221,13 @@ public final class StudioPanel extends UiElement implements StudioBoard.Canvas {
         int mask=0;
         for (int i=0;i<6;i++) if(on(i)) mask |= 1<<i;
         boolean laptop=modules.get("Optimization").isEnabled() && mode("Optimization/Mode").index()==5;
-        float time = motionSetting().get()
+        float time = !ModConfig.studioStillPreview && motionSetting().get()
                 ? (System.nanoTime()%1_000_000_000_000L)/1e9f : 0;
         int palette = mode(NEON+"/Neon Palette").index();
         int selected = look;
-        if (look >= 0 && (mask != (look==0 ? 6 : look==1 ? 31 : 63) || palette != (look==0 ? 2 : look==1 ? 0 : 3))) selected = -1;
+        if (look >= 0 && (mask != StudioComparison.presetMask(look) || palette != StudioComparison.presetPalette(look))) selected = -1;
         board.draw(this,ModConfig.descriptionsRussian,selected,palette,mask,
-                !history.isEmpty(),laptop,hovered?board.hit(mouseX-x,mouseY-y):-1,time);
+                !history.isEmpty(),laptop,hovered?board.hit(mouseX-x,mouseY-y):-1,time,comparison,ModConfig.studioStillPreview);
         this.g=null;
         this.font=null;
     }

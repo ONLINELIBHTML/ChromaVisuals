@@ -24,6 +24,8 @@ public class ModConfig {
     public static boolean hudInMenu = true;
     /** Превью визуалов: false - модель в меню, true - кнопка просмотра в мире. */
     public static boolean previewInWorld;
+    /** Freeze Studio card/scene sketches only; never modify world effects. */
+    public static boolean studioStillPreview;
     /** Вид всех панелей HUD: скругление, рамка, тень, цветная полоска, блик и цвет фона. */
     public static int hudRadius = 5;
     public static boolean hudBorder = true;
