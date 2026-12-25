@@ -16,6 +16,7 @@ import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.api.module.Setting;
 import net.developer.chromavisuals.client.gui.components.CrosshairPreview;
+import net.developer.chromavisuals.client.gui.components.Dropdown;
 import net.developer.chromavisuals.client.gui.components.VisualPreview;
 import net.developer.chromavisuals.client.gui.components.TextField;
 import net.developer.chromavisuals.module.visuals.CustomCrosshairModule;
@@ -41,13 +42,19 @@ public class MyModMenuScreen extends MenuScreenBase {
 
     private Module openModule;
     private String searchText = "";
+    private FeatureSearch.Scope searchScope = FeatureSearch.Scope.ALL;
+    private ModuleManager.SettingMatch focusedSetting;
     private TextField search;
     private Widgets.Button languageButton;
 
     private int sideW;
+    private boolean compactNavigation;
+    private static final int NAV_H = 30;
+    private final int[] tabBadges = new int[ALL_CATEGORIES.length];
+    private int enabledCount;
+    private long badgeSampleAt;
     private int tabTop;
     private int tabH;
-    private float indicatorY = Float.NaN;
     private long visibilitySignature;
     private int activeSignature = -1;
 
@@ -59,7 +66,7 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private static final int STATUS_H = 18;
-    private static final int FOOTER_H = 74;
+    private static final int FOOTER_H = 43;
     private static final String VERSION = BuildInfo.VERSION;
     /** Цвет точки у каждой вкладки (как цветные маркеры в боковом меню). */
     private static final int[] DOTS = {0xFFFF4F7A, 0xFFFF8A3C, 0xFFFFC93C, 0xFFB6F23C, 0xFF3DD68C, 0xFF2FD9C4,
@@ -88,59 +95,70 @@ public class MyModMenuScreen extends MenuScreenBase {
             ModConfig.currentTab = (this.categories.size() > 1 ? this.categories.get(1) : this.categories.get(0)).ordinal();
         }
 
-        // Ширина боковой панели - по самой длинной вкладке (название + место под счётчик), но не больше 30% окна
+        // All categories remain reachable even on 240x180 menu windows.
+        int available = this.winH - HEADER_H - 16 - STATUS_H - FOOTER_H;
+        this.compactNavigation = this.winW < 470 || available < this.categories.size() * 17;
         int longest = 0;
         for (Category c : this.categories) {
-            longest = Math.max(longest, ModFont.width(this.font, c.displayName()));
+            longest = Math.max(longest, ModFont.width(this.font,
+                    net.developer.chromavisuals.Translations.ui(c.displayName())));
         }
-        this.sideW = Math.max(120, Math.min(Math.max(120, this.winW * 3 / 10), longest + 78));
+        this.sideW = this.compactNavigation ? 0
+                : Math.max(120, Math.min(this.winW * 3 / 10, longest + 60));
 
         int closeSize = 20;
         int top = this.winY + (HEADER_H - closeSize) / 2;
         this.addFixed(new Widgets.IconButton(Widgets.Icon.CLOSE, true, this::onClose),
                 this.winX + this.winW - 10 - closeSize, top, closeSize, closeSize);
 
-        int langW = 34;
+        int langW = 30;
         int langX = this.winX + this.winW - 10 - closeSize - 6 - langW;
         this.languageButton = new Widgets.Button(languageLabel(), Widgets.Button.NEUTRAL, () -> {
             ModConfig.descriptionsRussian = !ModConfig.descriptionsRussian;
             this.languageButton.setLabel(languageLabel());
-            this.rebuildContent();
+            requestRebuild();
         });
-        this.languageButton.tooltip("Interface language: EN / RU (feature names stay in English)");
+        this.languageButton.tooltip(tr("Язык интерфейса: EN / RU", "Interface language: EN / RU"));
         this.addFixed(this.languageButton, langX, top, langW, closeSize);
 
-        int searchW = Math.max(80, Math.min(190, (langX - 8 - this.winX) / 3));
+        int searchW = Math.max(86, Math.min(218, (langX - 8 - this.winX) / 3));
         int searchX = langX - 8 - searchW;
-
-        this.search = new TextField("Search features and settings…")
+        this.search = new TextField(tr("Поиск…", "Search…"))
                 .maxLength(40)
                 .onChange(text -> {
                     this.searchText = text;
-
-                    if (!text.trim().isEmpty()) {
-                        this.openModule = null;
-                    }
-
+                    this.openModule = null;
+                    this.focusedSetting = null;
+                    if (text.trim().isEmpty()) this.searchScope = FeatureSearch.Scope.ALL;
                     this.scroll.resetScroll();
                     this.rebuildContent();
                 });
-        this.addField(this.search.rightPadding(22), searchX, top, searchW, closeSize);
+        this.addField(this.search, searchX, top, searchW - 21, closeSize);
         this.search.setValue(this.searchText);
+        this.addFixed(new SearchAction(), searchX + searchW - 20, top, 20, closeSize);
 
         this.tabTop = this.winY + HEADER_H + 8;
-        int available = this.winH - HEADER_H - 16 - STATUS_H - FOOTER_H;
-        this.tabH = Math.max(11, Math.min(22, available / this.categories.size()));
-
-        for (int i = 0; i < this.categories.size(); i++) {
-            this.addFixed(new TabItem(i), this.winX + 8, this.tabTop + i * this.tabH, this.sideW - 16, this.tabH - 2);
+        if (this.compactNavigation) {
+            int navW = this.winW - 24;
+            int quick = Math.min(72, navW / 4);
+            int pickerW = navW - quick * 2 - 8;
+            this.addFixed(new CategoryPicker(), this.winX + 12, this.tabTop, pickerW, 22);
+            this.addFixed(new QuickTab(Category.STUDIO), this.winX + 16 + pickerW, this.tabTop, quick, 22);
+            this.addFixed(new QuickTab(Category.FAVORITES), this.winX + 20 + pickerW + quick, this.tabTop, quick, 22);
+        } else {
+            this.tabH = Math.min(23, available / this.categories.size());
+            for (int i = 0; i < this.categories.size(); i++) {
+                this.addFixed(new TabItem(i), this.winX + 8, this.tabTop + i * this.tabH, this.sideW - 16, this.tabH - 2);
+            }
+            this.addFixed(new Widgets.Button(tr("ЗАКРЫТЬ", "CLOSE MENU"), Widgets.Button.DANGER, this::onClose),
+                    this.winX + 10, this.winY + this.winH - STATUS_H - 30, this.sideW - 20, 20);
         }
-
-        // красная кнопка закрытия внизу боковой панели
-        Widgets.Button exit = new Widgets.Button("CLOSE MENU", Widgets.Button.DANGER, this::onClose);
-        this.addFixed(exit, this.winX + 10, this.winY + this.winH - STATUS_H - 30, this.sideW - 20, 20);
-
+        this.refreshBadges();
         this.rebuildContent();
+    }
+
+    private static String tr(String ru, String en) {
+        return ModConfig.descriptionsRussian ? ru : en;
     }
 
     private static String languageLabel() {
@@ -165,9 +183,12 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void selectTab(int position) {
+        if (position < 0 || position >= this.categories.size()) return;
         revealContent();
         ModConfig.currentTab = this.categories.get(position).ordinal();
         this.openModule = null;
+        this.focusedSetting = null;
+        this.searchScope = FeatureSearch.Scope.ALL;
         this.searchText = "";
         this.search.setValue("");
         this.scroll.resetScroll();
@@ -175,7 +196,12 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void openModuleView(Module module) {
+        this.openModuleView(module, null);
+    }
+
+    private void openModuleView(Module module, ModuleManager.SettingMatch match) {
         revealContent();
+        this.focusedSetting = match;
         ModConfig.recent.remove(module.name());
         ModConfig.recent.add(0,module.name());
         while (ModConfig.recent.size()>3) ModConfig.recent.removeLast();
@@ -188,17 +214,18 @@ public class MyModMenuScreen extends MenuScreenBase {
     private void closeModuleView() {
         revealContent();
         this.openModule = null;
+        this.focusedSetting = null;
         this.scroll.resetScroll();
         this.rebuildContent();
     }
 
     private void rebuildContent() {
-        this.scroll.clear();
+        this.clearScrolledElements();
 
-        int x0 = this.winX + this.sideW + 10;
-        int y0 = this.winY + HEADER_H + 8;
-        int w0 = this.winW - this.sideW - 10 - 18;
-        int h0 = this.winH - HEADER_H - 14 - STATUS_H;
+        int x0 = this.winX + this.sideW + 12;
+        int y0 = this.winY + HEADER_H + 8 + (this.compactNavigation ? NAV_H : 0);
+        int w0 = this.winW - this.sideW - 12 - 18;
+        int h0 = this.winH - HEADER_H - 14 - STATUS_H - (this.compactNavigation ? NAV_H : 0);
         this.scroll.setBounds(x0, y0, w0, h0);
 
         if (this.openModule != null) {
@@ -239,21 +266,39 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private int enabledSignature() {
-        if (this.openModule != null || this.searching()) {
-            return -1;
+        if (this.openModule != null) return -1;
+        boolean activeScope = this.searching() && this.searchScope == FeatureSearch.Scope.ENABLED;
+        boolean pinnedScope = this.searching() && this.searchScope == FeatureSearch.Scope.PINNED;
+        if (activeScope || !this.searching() && this.currentTab() == Category.ACTIVE) {
+            int hash = 1;
+            for (Module module : ModuleManager.all()) {
+                if (!module.isHidden() && module.menuGroup() == null && module.isEnabled())
+                    hash = hash * 31 + module.name().hashCode();
+            }
+            return hash;
         }
-        if (this.currentTab() == Category.ACTIVE) {
-            return ModuleManager.enabled().size();
-        }
-        if (this.currentTab() == Category.FAVORITES) {
-            return ModConfig.favorites.hashCode();
-        }
+        if (pinnedScope || !this.searching() && this.currentTab() == Category.FAVORITES) return ModConfig.favorites.hashCode();
         return -1;
+    }
+
+    private void refreshBadges() {
+        java.util.Arrays.fill(this.tabBadges, 0);
+        this.enabledCount = 0;
+        for (Module module : ModuleManager.all()) {
+            if (!module.isHidden() && module.menuGroup() == null && module.isEnabled()) {
+                this.enabledCount++;
+                this.tabBadges[module.category().tab().ordinal()]++;
+            }
+        }
+        this.tabBadges[Category.ACTIVE.ordinal()] = this.enabledCount;
+        this.tabBadges[Category.FAVORITES.ordinal()] = ModConfig.favorites.size();
+        this.badgeSampleAt = System.nanoTime();
     }
 
     @Override
     protected void frameUpdate() {
         ModuleManager.syncGroups();
+        if (System.nanoTime() - this.badgeSampleAt >= 250_000_000L) this.refreshBadges();
         if (this.openModule != null && this.computeSignature() != this.visibilitySignature) {
             this.rebuildContent();
         } else if (this.enabledSignature() != this.activeSignature) {
@@ -460,11 +505,13 @@ public class MyModMenuScreen extends MenuScreenBase {
             }
             if (favs.isEmpty()) {
                 this.put(new Widgets.TextBlock(this.font,
-                        "No favorites yet. Hover a feature card and click the star to pin it here.",
+                        tr("Пока нет избранного. Нажмите звезду на любой карточке.", "No favorites yet. Press the star on any feature card."),
                         w, UiTheme.TEXT_FAINT), y);
                 return;
             }
-            this.panels(chunk("Favorites", favs), w, y);
+            Box pins = new Box(tr("Избранное", "Favorites") + "  ·  " + favs.size(), 0, y, w);
+            for (Module module : favs) pins.add(new Widgets.ModuleCard(module, pins.inner(), () -> this.openModuleView(module), null));
+            pins.close();
             return;
         }
 
@@ -548,82 +595,123 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void buildSearch(int w) {
-        List<Module> results = ModuleManager.search(this.searchText);
-        int y = 0;
+        FeatureSearch.Results found = FeatureSearch.find(this.searchText, this.searchScope);
+        List<Module> results = found.modules();
+        List<ModuleManager.SettingMatch> settingResults = found.settings();
 
-        List<ModuleManager.SettingMatch> settingResults = ModuleManager.searchSettings(this.searchText);
-
+        int y = this.put(new SearchFilterBar(w, results.size(), settingResults.size()), 0) + 3;
         if (results.isEmpty() && settingResults.isEmpty()) {
-            this.put(new Widgets.TextBlock(this.font, "Nothing found for “" + this.searchText.trim() + "”.",
+            this.put(new Widgets.TextBlock(this.font,
+                    tr("Нет совпадений. Попробуйте другой запрос или фильтр.",
+                            "No matches. Try another query or filter."),
                     w, UiTheme.TEXT_FAINT), y);
             return;
         }
 
-        for (Category category : Category.TABS) {
-            List<Module> group = new ArrayList<>();
+        // More specific queries can edit a setting immediately from the top of results.
+        boolean settingsFirst = this.searchScope == FeatureSearch.Scope.SETTINGS
+                || !results.isEmpty() && this.searchText.trim().contains(" ");
+        if (settingsFirst) y = this.searchSettings(settingResults, w, y);
 
-            for (Module module : results) {
-                if (module.category().tab() == category) {
-                    group.add(module);
-                }
-            }
-
-            if (group.isEmpty()) {
-                continue;
-            }
-
-            y = this.panels(chunk(category.displayName(), group), w, y);
-        }
-
-        // Совпадения по настройкам: клик открывает окно нужной функции
-        if (!settingResults.isEmpty()) {
-            y = this.section("Settings", w, y);
-            int shown = 0;
-            for (ModuleManager.SettingMatch match : settingResults) {
-                if (shown++ >= 40) {
-                    break;
-                }
-                SettingResult row = new SettingResult(match, w);
-                this.scroll.add(row, 0, y);
-                y += row.h + 4;
+        if (!results.isEmpty()) {
+            y = this.section(tr("ФУНКЦИИ", "FEATURES"), w, y);
+            for (Category category : Category.TABS) {
+                List<Module> group = new ArrayList<>();
+                for (Module module : results) if (module.category().tab() == category) group.add(module);
+                if (!group.isEmpty()) y = this.panels(chunk(category.displayName(), group), w, y);
             }
         }
+        if (!settingsFirst) this.searchSettings(settingResults, w, y);
     }
 
-    /** Строка результата поиска по настройке: "Функция › Настройка" и описание. */
-    private final class SettingResult extends net.developer.chromavisuals.client.gui.components.UiElement {
-        private final ModuleManager.SettingMatch match;
+    private int searchSettings(List<ModuleManager.SettingMatch> matches, int w, int y) {
+        if (matches.isEmpty()) return y;
+        int count = Math.min(40, matches.size());
+        y = this.section(tr("НАСТРОЙКИ", "SETTINGS") + "  " + count
+                + (count < matches.size() ? "/" + matches.size() : ""), w, y);
+        for (int i = 0; i < count; i++) {
+            SettingResult row = new SettingResult(matches.get(i), w);
+            this.scroll.add(row, 0, y);
+            y += row.h + 4;
+        }
+        return y + 4;
+    }
 
-        private SettingResult(ModuleManager.SettingMatch match, int width) {
-            this.match = match;
-            this.size(width, 30);
+    private final class SearchFilterBar extends UiElement {
+        private final int moduleCount, settingCount;
+
+        SearchFilterBar(int width, int moduleCount, int settingCount) {
+            this.moduleCount = moduleCount;
+            this.settingCount = settingCount;
+            this.size(width, 41);
+        }
+
+        private int indexAt(double mx) {
+            return Math.max(0, Math.min(3, (int) ((mx - this.x) * 4 / this.w)));
         }
 
         @Override
-        public void render(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, float dt) {
-            int fill = UiTheme.lerpColor(UiTheme.CARD, UiTheme.CARD_HOVER, this.hoverAnim);
-            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, fill);
-            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 6,
-                    UiTheme.lerpColor(UiTheme.BORDER, UiTheme.BORDER_STRONG, this.hoverAnim));
-            String moduleName = this.match.module().name() + "  ›  ";
-            int mw = net.developer.chromavisuals.client.ModFont.width(font, moduleName);
-            UiTheme.text(g, font, moduleName, this.x + 10, this.y + 5, UiTheme.TEXT_FAINT);
-            UiTheme.textFit(g, font, this.match.setting().name(), this.x + 10 + mw, this.y + 5, this.w - 20 - mw, UiTheme.TEXT);
-            String desc = this.match.setting().description();
-            UiTheme.textFit(g, font, desc == null ? "" : desc, this.x + 10, this.y + 17, this.w - 20, UiTheme.TEXT_DIM);
+        public void render(GuiGraphicsExtractor g, Font font, float dt) {
+            UiTheme.textFit(g, font, tr("Результаты: ", "Results: ") + moduleCount + tr(" функций · ", " features · ")
+                    + settingCount + tr(" настроек", " settings"), this.x + 2, this.y + 2, this.w - 4, UiTheme.TEXT_DIM);
+            String[] labels = {tr("Все", "All"), tr("Вкл.", "On"), tr("Избр.", "Pinned"), tr("Настр.", "Settings")};
+            for (int i = 0; i < 4; i++) {
+                int sx = this.x + this.w * i / 4;
+                int sw = this.x + this.w * (i + 1) / 4 - sx - 3;
+                boolean active = searchScope.ordinal() == i;
+                boolean hover = this.hovered && this.mouseY >= this.y + 16 && indexAt(this.mouseX) == i;
+                UiTheme.rrect(g, sx, this.y + 16, sw, 23, 5, active
+                        ? UiTheme.lerpColor(UiTheme.CARD, UiTheme.accent(), 0.28f)
+                        : hover ? UiTheme.CARD_HOVER : UiTheme.CARD);
+                UiTheme.rrectBorder(g, sx, this.y + 16, sw, 23, 5, active ? UiTheme.accentLight() : UiTheme.BORDER);
+                UiTheme.textFit(g, font, (active ? "> " : "") + labels[i], sx + 5, this.y + 23, sw - 10,
+                        active ? UiTheme.TEXT : UiTheme.TEXT_DIM);
+            }
         }
 
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
-            if (button != 0) {
-                return false;
+            if (button != 0 || my < this.y + 16 || my >= this.y + 39) return false;
+            FeatureSearch.Scope selected = FeatureSearch.Scope.values()[indexAt(mx)];
+            if (selected != searchScope) {
+                playClick();
+                searchScope = selected;
+                scroll.resetScroll();
+                rebuildContent();
             }
+            return true;
+        }
+    }
+
+    /** Open the exact matched setting, with the original search intact for Back. */
+    private final class SettingResult extends UiElement {
+        private final ModuleManager.SettingMatch match;
+
+        private SettingResult(ModuleManager.SettingMatch match, int width) {
+            this.match = match;
+            this.size(width, 33);
+            this.tooltip(match.setting().description());
+        }
+
+        @Override
+        public void render(GuiGraphicsExtractor g, Font font, float dt) {
+            int fill = UiTheme.lerpColor(UiTheme.CARD, UiTheme.CARD_HOVER, this.hoverAnim);
+            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, fill);
+            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 6,
+                    UiTheme.lerpColor(UiTheme.BORDER, UiTheme.accentLight(), this.hoverAnim * 0.6f));
+            Widgets.drawIcon(g, Widgets.Icon.SLIDERS, this.x + this.w - 12, this.y + this.h / 2, UiTheme.TEXT_DIM);
+            String title = net.developer.chromavisuals.Translations.ui(this.match.setting().name());
+            UiTheme.textFit(g, font, title, this.x + 10, this.y + 5, this.w - 34, UiTheme.TEXT);
+            UiTheme.textFit(g, font, this.match.module().name() + "  ·  " + net.developer.chromavisuals.Translations.ui(
+                    this.match.module().category().tab().displayName()),
+                    this.x + 10, this.y + 19, this.w - 34, UiTheme.TEXT_FAINT);
+        }
+
+        @Override
+        public boolean mouseClicked(double mx, double my, int button) {
+            if (button != 0) return false;
             playClick();
-            Module module = this.match.module();
-            ModConfig.currentTab = module.category().tab().ordinal();
-            MyModMenuScreen.this.searchText = "";
-            MyModMenuScreen.this.search.setValue("");
-            MyModMenuScreen.this.openModuleView(module);
+            MyModMenuScreen.this.openModuleView(this.match.module(), this.match);
             return true;
         }
     }
@@ -760,7 +848,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             }, box.inner()));
             if (part.isEnabled()) {
                 for (Setting setting : controls(part)) {
-                    if (!setting.isVisible()) {
+                    if (!setting.isVisible() || this.focusedSetting != null && this.focusedSetting.setting() == setting) {
                         continue;
                     }
                     UiElement row = SettingRows.create(setting, box.inner());
@@ -817,6 +905,19 @@ public class MyModMenuScreen extends MenuScreenBase {
         ModuleHeader header = new ModuleHeader(this.font, module, w, this::closeModuleView);
         this.scroll.add(header, 0, y);
         y += header.h + 8;
+        if (this.focusedSetting != null) {
+            Box found = new Box(tr("Найденная настройка", "Matched setting") + " · " + this.focusedSetting.module().name(), 0, y, w);
+            Setting setting = this.focusedSetting.setting();
+            UiElement row = setting.isVisible() ? SettingRows.create(setting, found.inner()) : null;
+            if (row != null) {
+                if (row instanceof TextField field) this.registerScrollField(field);
+                found.add(row);
+            } else {
+                found.add(new Widgets.TextBlock(this.font, tr("Недоступна в текущем режиме.",
+                        "Unavailable in the current mode."), found.inner(), UiTheme.TEXT_DIM));
+            }
+            y = found.close() + 8;
+        }
         boolean many = module instanceof ModuleGroup g
                 ? g.parts().stream().anyMatch(part -> part.settings().size() > 3) : module.settings().size() > 3;
         if (!searching() && many) {
@@ -853,7 +954,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         List<UiElement> rows = new ArrayList<>();
         int total = 0;
         for (Setting setting : controls(module)) {
-            if (!setting.isVisible()) {
+            if (!setting.isVisible() || this.focusedSetting != null && this.focusedSetting.setting() == setting) {
                 continue;
             }
             UiElement row = SettingRows.create(setting, colW - 16);
@@ -948,50 +1049,32 @@ public class MyModMenuScreen extends MenuScreenBase {
         Font font = this.font;
         Minecraft mc = Minecraft.getInstance();
 
-        // заголовок: логотип, название и строка версии
-        int lx = this.winX + 12;
+        // Stable header: no logo/title/search overlap in compact mode.
+        int lx = this.winX + 10;
         int ly = this.winY + (HEADER_H - 18) / 2;
         g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, LOGO, lx, ly, 0f, 0f, 18, 18, 64, 64, 64, 64, UiTheme.withAlpha(0xFFFFFFFF, UiTheme.fade));
-        int tx = lx + 24;
+        int tx = lx + 23;
         int ty = this.winY + (HEADER_H - font.lineHeight) / 2 + 1;
-        UiTheme.textBold(g, font, "ChromaVisuals", tx, ty, UiTheme.TEXT);
-        String sub = "  \u2022  v" + VERSION + " [beta] - Minecraft 26.1.2";
-        int subX = tx + UiTheme.widthBold(font, "ChromaVisuals");
-        int subMax = (this.search != null ? this.search.x : this.winX + this.winW) - 10 - subX;
-        UiTheme.textFit(g, font, sub, subX, ty, subMax, UiTheme.TEXT_FAINT);
+        int room = Math.max(0, this.search.x - tx - 7);
+        String title = room >= UiTheme.widthBold(font, "ChromaVisuals") ? "ChromaVisuals" : "Chroma";
+        UiTheme.textBold(g, font, UiTheme.fit(font, title, room), tx, ty, UiTheme.TEXT);
+        int subX = tx + UiTheme.widthBold(font, title) + 8;
+        int subRoom = this.search.x - subX - 8;
+        if (subRoom >= 55) UiTheme.textFit(g, font, "v" + VERSION, subX, ty, subRoom, UiTheme.TEXT_FAINT);
 
         UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H, this.winX + this.winW - 1, this.winY + HEADER_H + 1, 0x1AFFFFFF);
-
-        // боковая панель
-        int sideBottom = this.winY + this.winH - STATUS_H;
-        UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H + 1, this.winX + this.sideW, sideBottom, 0x40080910);
-        UiTheme.fill(g, this.winX + this.sideW, this.winY + HEADER_H + 1, this.winX + this.sideW + 1, sideBottom, 0x14FFFFFF);
-
-        // плавная подсветка выбранной вкладки
-        int position = Math.max(0, this.categories.indexOf(this.currentTab()));
-        float target = this.tabTop + position * this.tabH;
-        if (Float.isNaN(this.indicatorY)) {
-            this.indicatorY = target;
+        if (!this.compactNavigation) {
+            int sideBottom = this.winY + this.winH - STATUS_H;
+            UiTheme.fill(g, this.winX + 1, this.winY + HEADER_H + 1, this.winX + this.sideW, sideBottom, 0x30080910);
+            UiTheme.fill(g, this.winX + this.sideW, this.winY + HEADER_H + 1, this.winX + this.sideW + 1, sideBottom, 0x14FFFFFF);
+            String user = mc.getUser() != null ? mc.getUser().getName() : "Player";
+            if (net.developer.chromavisuals.module.overview.StreamerModeModule.hideName())
+                user = net.developer.chromavisuals.module.overview.StreamerModeModule.fakeName();
+            UiTheme.textFit(g, font, user, this.winX + 12, sideBottom - 42, this.sideW - 20, UiTheme.TEXT_FAINT);
+        } else {
+            int navBottom = this.winY + HEADER_H + 8 + NAV_H - 3;
+            UiTheme.fill(g, this.winX + 12, navBottom, this.winX + this.winW - 12, navBottom + 1, UiTheme.BORDER);
         }
-        this.indicatorY = UiTheme.approach(this.indicatorY, target, dt, 18f);
-        if (!this.searching()) {
-            int iy = Math.round(this.indicatorY);
-            int ih = this.tabH - 2;
-            UiTheme.rrect(g, this.winX + 8, iy, this.sideW - 16, ih, 6, 0xFF1D1F30);
-            UiTheme.rrectBorder(g, this.winX + 8, iy, this.sideW - 16, ih, 6, UiTheme.BORDER);
-            UiTheme.rrect(g, this.winX + 8, iy + 3, 3, ih - 6, 1, UiTheme.accent());
-        }
-
-        // сведения внизу боковой панели
-        String user = mc.getUser() != null ? mc.getUser().getName() : "Player";
-        if (net.developer.chromavisuals.module.overview.StreamerModeModule.hideName()) {
-            user = net.developer.chromavisuals.module.overview.StreamerModeModule.fakeName();
-        }
-        int infoY = this.winY + this.winH - STATUS_H - 30 - 3 * 11 - 6;
-        UiTheme.textFit(g, font, "User: " + user, this.winX + 12, infoY, this.sideW - 20, UiTheme.TEXT_FAINT);
-        UiTheme.textFit(g, font, "Version: " + VERSION, this.winX + 12, infoY + 11, this.sideW - 20, UiTheme.TEXT_FAINT);
-        UiTheme.textFit(g, font, net.developer.chromavisuals.Translations.ui("Enabled") + ": " + ModuleManager.enabled().size() + " " + net.developer.chromavisuals.Translations.ui("features"), this.winX + 12, infoY + 22,
-                this.sideW - 20, UiTheme.TEXT_FAINT);
 
         // строка состояния
         int sy = this.winY + this.winH - STATUS_H;
@@ -1003,32 +1086,110 @@ public class MyModMenuScreen extends MenuScreenBase {
                 ping = info.getLatency() + "ms";
             }
         }
-        String where = this.searching() ? net.developer.chromavisuals.Translations.ui("Search") : this.openModule != null ? this.openModule.name() : net.developer.chromavisuals.Translations.ui(this.currentTab().displayName());
-        String status = net.developer.chromavisuals.Translations.ui("Status") + ": " + net.developer.chromavisuals.Translations.ui("Ready") + "  \u2022  FPS: " + mc.getFps() + "  \u2022  " + net.developer.chromavisuals.Translations.ui("Ping") + ": " + ping
-                + "  \u2022  " + net.developer.chromavisuals.Translations.ui("Enabled") + ": " + ModuleManager.enabled().size() + "  \u2022  " + net.developer.chromavisuals.Translations.ui("Page") + ": " + where;
+        String where = this.openModule != null ? this.openModule.name() : this.searching() ? tr("Поиск", "Search") : net.developer.chromavisuals.Translations.ui(this.currentTab().displayName());
+        String status = where + "  ·  FPS: " + mc.getFps() + "  ·  "
+                + tr("Вкл.: ", "On: ") + this.enabledCount + "  ·  " + tr("Пинг: ", "Ping: ") + ping;
         UiTheme.textFit(g, font, status, this.winX + 12, sy + (STATUS_H - font.lineHeight) / 2 + 1, this.winW - 24, UiTheme.TEXT_FAINT);
     }
 
-    @Override
-    protected void drawOverlay(GuiGraphicsExtractor g, int mouseX, int mouseY, float dt) {
-        // Иконка поиска рисуется поверх поля ввода
-        if (this.search != null) {
-            Widgets.drawIcon(g, Widgets.Icon.SEARCH, this.search.x + this.search.w - 14, this.search.y + 10,
-                    this.search.isFocused() ? UiTheme.accentLight() : UiTheme.TEXT_FAINT);
-        }
+    private void clearSearch() {
+        this.searchText = "";
+        this.searchScope = FeatureSearch.Scope.ALL;
+        this.openModule = null;
+        this.focusedSetting = null;
+        this.search.setValue("");
+        this.scroll.resetScroll();
+        this.rebuildContent();
     }
 
     @Override
     protected void onEscape() {
-        if (this.openModule != null && !this.searching()) {
-            this.closeModuleView();
-        } else if (this.searching()) {
-            this.search.setValue("");
-            this.searchText = "";
-            this.scroll.resetScroll();
-            this.rebuildContent();
-        } else {
-            this.onClose();
+        if (this.openModule != null) this.closeModuleView();
+        else if (this.searching()) this.clearSearch();
+        else this.onClose();
+    }
+
+    private final class SearchAction extends UiElement {
+        @Override
+        public void render(GuiGraphicsExtractor g, Font font, float dt) {
+            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 5,
+                    this.hovered ? UiTheme.CARD_HOVER : UiTheme.CARD);
+            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 5, UiTheme.BORDER);
+            Widgets.drawIcon(g, searching() ? Widgets.Icon.CLOSE : Widgets.Icon.SEARCH,
+                    this.x + this.w / 2, this.y + this.h / 2,
+                    this.hovered ? UiTheme.TEXT : UiTheme.TEXT_DIM);
+        }
+
+        @Override
+        public String tooltipText() {
+            return this.hovered && this.hoverTime > 0.4f
+                    ? searching() ? tr("Очистить поиск", "Clear search") : tr("Поиск функций и настроек", "Search features and settings")
+                    : null;
+        }
+
+        @Override
+        public boolean mouseClicked(double mx, double my, int button) {
+            if (button != 0) return false;
+            playClick();
+            if (searching()) clearSearch();
+            search.setFocused(true);
+            return true;
+        }
+    }
+
+    /** Category dropdown shown instead of an overflowing sidebar on small menus. */
+    private final class CategoryPicker extends UiElement {
+        @Override
+        public void render(GuiGraphicsExtractor g, Font font, float dt) {
+            Category category = currentTab();
+            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 5,
+                    this.hovered ? UiTheme.CARD_HOVER : UiTheme.CARD);
+            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 5, UiTheme.accent());
+            Widgets.drawCategoryIcon(g, category, this.x + 11, this.y + this.h / 2, UiTheme.accentLight());
+            UiTheme.textFit(g, font, net.developer.chromavisuals.Translations.ui(category.displayName()),
+                    this.x + 22, this.y + (this.h - font.lineHeight) / 2 + 1, this.w - 39, UiTheme.TEXT);
+            int ax = this.x + this.w - 9, ay = this.y + this.h / 2;
+            UiTheme.line(g, ax - 3, ay - 2, ax, ay + 2, 1.2f, UiTheme.TEXT_DIM);
+            UiTheme.line(g, ax, ay + 2, ax + 3, ay - 2, 1.2f, UiTheme.TEXT_DIM);
+        }
+
+        @Override
+        public boolean mouseClicked(double mx, double my, int button) {
+            if (button != 0) return false;
+            playClick();
+            String[] labels = categories.stream()
+                    .map(c -> net.developer.chromavisuals.Translations.ui(c.displayName()))
+                    .toArray(String[]::new);
+            Dropdown.show(labels, categories.indexOf(currentTab()), this.x, this.y, this.w, this.h,
+                    MyModMenuScreen.this::selectTab);
+            return true;
+        }
+    }
+
+    private final class QuickTab extends UiElement {
+        private final Category category;
+        QuickTab(Category category) { this.category = category; }
+
+        @Override
+        public void render(GuiGraphicsExtractor g, Font font, float dt) {
+            boolean selected = !searching() && currentTab() == category;
+            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 5, selected
+                    ? UiTheme.lerpColor(UiTheme.CARD, UiTheme.accent(), 0.26f)
+                    : this.hovered ? UiTheme.CARD_HOVER : UiTheme.CARD);
+            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 5, selected ? UiTheme.accentLight() : UiTheme.BORDER);
+            Widgets.drawCategoryIcon(g, this.category, this.x + 9, this.y + this.h / 2,
+                    selected ? UiTheme.accentLight() : UiTheme.TEXT_DIM);
+            String label = category == Category.STUDIO ? tr("Студия", "Studio") : tr("Избр.", "Pins");
+            UiTheme.textFit(g, font, label, this.x + 18, this.y + (this.h - font.lineHeight) / 2 + 1,
+                    this.w - 21, UiTheme.TEXT);
+        }
+
+        @Override
+        public boolean mouseClicked(double mx, double my, int button) {
+            if (button != 0) return false;
+            playClick();
+            selectTab(categories.indexOf(category));
+            return true;
         }
     }
 
@@ -1044,22 +1205,19 @@ public class MyModMenuScreen extends MenuScreenBase {
             Category category = MyModMenuScreen.this.categories.get(this.index);
             boolean selected = !MyModMenuScreen.this.searching() && MyModMenuScreen.this.currentTab() == category;
 
-            if (this.hoverAnim > 0.01f && !selected) {
-                UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, UiTheme.withAlpha(0xFFFFFFFF, 0.05f * this.hoverAnim));
+            if (selected) {
+                UiTheme.rrect(g, this.x, this.y, this.w, this.h, 5,
+                        UiTheme.lerpColor(UiTheme.CARD, UiTheme.accent(), 0.14f));
+                UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 5, UiTheme.BORDER);
+                UiTheme.rrect(g, this.x + 1, this.y + 3, 2, this.h - 6, 1, UiTheme.accentLight());
+            } else if (this.hovered) {
+                UiTheme.rrect(g, this.x, this.y, this.w, this.h, 5, UiTheme.CARD_HOVER);
             }
 
             int color = selected ? UiTheme.TEXT : UiTheme.lerpColor(UiTheme.TEXT_DIM, UiTheme.TEXT, this.hoverAnim);
             int ty = this.y + (this.h - font.lineHeight) / 2 + 1;
 
-            int enabled = category == Category.ACTIVE ? ModuleManager.enabled().size()
-                    : category == Category.FAVORITES ? ModConfig.favorites.size() : 0;
-            if (category != Category.ACTIVE && category != Category.SETTINGS && category != Category.STUDIO && category != Category.FAVORITES) {
-                for (Module module : ModuleManager.byTab(category)) {
-                    if (module.isEnabled()) {
-                        enabled++;
-                    }
-                }
-            }
+            int enabled = MyModMenuScreen.this.tabBadges[category.ordinal()];
 
             int badgeW = 0;
             if (enabled > 0) {
@@ -1076,8 +1234,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             int dot = category == Category.STUDIO ? 0xFF53F3D0 : DOTS[Math.floorMod(this.index - 1, DOTS.length)];
             UiTheme.rrect(g, this.x + 8, this.y + this.h / 2 - 2, 4, 4, 2, dot);
             int iconColor = selected ? UiTheme.accentLight() : color;
-            int lift=Math.round(this.hoverAnim*(float)Math.sin(System.nanoTime()/1.6e8));
-            Widgets.drawCategoryIcon(g, category, this.x + 24, this.y + this.h / 2-lift, iconColor);
+            Widgets.drawCategoryIcon(g, category, this.x + 24, this.y + this.h / 2, iconColor);
             UiTheme.textFit(g, font, net.developer.chromavisuals.Translations.ui(category.displayName()), this.x + 36, ty, this.w - 40 - badgeW, color);
         }
 
@@ -1120,7 +1277,8 @@ public class MyModMenuScreen extends MenuScreenBase {
         }
 
         private boolean overSwitch(double mx, double my) {
-            return mx >= this.x + this.w - 100 && my >= this.y && my < this.y + 32;
+            return mx >= this.x + this.w - 46 && mx < this.x + this.w - 4
+                    && my >= this.y + 4 && my < this.y + 29;
         }
 
         @Override
@@ -1148,7 +1306,8 @@ public class MyModMenuScreen extends MenuScreenBase {
             int maxTitle = this.w - 34 - 64;
             UiTheme.textBold(g, font, UiTheme.fit(font, this.module.name(), maxTitle), textX, this.y + 7, UiTheme.TEXT);
 
-            String sub = net.developer.chromavisuals.Translations.ui(this.module.category().displayName());
+            String sub = net.developer.chromavisuals.Translations.ui(this.module.category().displayName())
+                    + (on ? tr(" · Вкл.", " · On") : tr(" · Выкл.", " · Off"));
             sub+=ChromaEngine.cost(this.module);
             if (this.module.keybind().isBound()) {
                 sub += "  ·  " + net.developer.chromavisuals.Translations.ui("key") + " "

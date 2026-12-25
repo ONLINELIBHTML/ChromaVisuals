@@ -1146,8 +1146,8 @@ public final class Widgets {
     }
 
     public static final class ModuleCard extends UiElement {
-        public static final int HEIGHT = 24;
-        private static final int ICON_W = 16;
+        public static final int HEIGHT = 30;
+        private static final int ICON_W = 20;
 
         private final Module module;
         private final Runnable onOpen;
@@ -1180,7 +1180,7 @@ public final class Widgets {
         }
 
         private boolean over(int ix, double mx, double my) {
-            return mx >= ix && mx < ix + ICON_W && my >= this.y + 3 && my < this.y + this.h - 3;
+            return mx >= ix && mx < ix + ICON_W && my >= this.y && my < this.y + this.h;
         }
 
         @Override
@@ -1189,10 +1189,11 @@ public final class Widgets {
                 return null;
             }
             if (this.over(this.gearX(), this.mouseX, this.mouseY)) {
-                return "Settings and key (or right-click the card)";
+                return ModConfig.descriptionsRussian ? "Настройки и клавиша (или ПКМ)" : "Settings and key (or right-click the card)";
             }
             if (this.over(this.starX(), this.mouseX, this.mouseY)) {
-                return this.favorite() ? "Remove from favorites" : "Add to favorites";
+                return this.favorite() ? (ModConfig.descriptionsRussian ? "Убрать из избранного" : "Remove from favorites")
+                        : (ModConfig.descriptionsRussian ? "В избранное" : "Add to favorites");
             }
             return this.module.description();
         }
@@ -1207,37 +1208,46 @@ public final class Widgets {
             }
             this.anim = UiTheme.approach(this.anim, on ? 1f : 0f, dt, 14f);
 
-            if (this.hoverAnim > 0.01f) {
-                UiTheme.rrect(g, this.x, this.y, this.w, this.h, 5, UiTheme.withAlpha(0xFFFFFFFF, 0.045f * this.hoverAnim));
-            }
+            int background = UiTheme.lerpColor(UiTheme.CARD, UiTheme.CARD_HOVER, this.hoverAnim);
+            if (on) background = UiTheme.lerpColor(background, UiTheme.accent(), 0.09f);
+            UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, background);
+            UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 6,
+                    on ? UiTheme.lerpColor(UiTheme.BORDER, UiTheme.accent(), 0.55f) : UiTheme.BORDER);
+            if (on) UiTheme.rrect(g, this.x + 1, this.y + 6, 2, this.h - 12, 1, UiTheme.accentLight());
 
             int box = 14;
-            drawCheck(g, this.x + 6, this.y + (this.h - box) / 2, box, this.anim);
+            drawCheck(g, this.x + 7, this.y + (this.h - box) / 2, box, this.anim);
 
-            int textX = this.x + 6 + box + 9;
-            int iconsLeft = (this.hoverAnim > 0.05f || fav) ? this.starX() : this.gearX();
+            int textX = this.x + 29;
+            // Reserve both button slots every frame; text never moves when the pointer arrives.
+            int iconsLeft = this.starX();
 
             // цвет функции «таблеткой» с hex, если он есть
             ColorSetting color = null;
-            for (net.developer.chromavisuals.api.module.Setting st : this.module.settings()) {
-                if (st instanceof ColorSetting c && st.isVisible()) {
-                    color = c;
-                    break;
+            if (this.w > 270) {
+                for (net.developer.chromavisuals.api.module.Setting st : this.module.settings()) {
+                    if (st instanceof ColorSetting c && st.isVisible()) {
+                        color = c;
+                        break;
+                    }
                 }
             }
-            if (color != null && this.w > 220) {
+            if (color != null) {
                 String hex = String.format("#%06X", color.rgbHex());
                 int pw = ModFont.width(font, hex) + 10;
                 int px = iconsLeft - 4 - pw;
-                UiTheme.rrectExact(g, px, this.y + 5, pw, this.h - 10, 4, 0xFF000000 | color.rgbHex());
-                UiTheme.textOn(g, font, hex, px + 5, textY(font, this.y, this.h), UiTheme.contrastOn(color.rgbHex()));
-                iconsLeft = px;
+                if (px - textX >= 100) {
+                    UiTheme.rrectExact(g, px, this.y + 7, pw, this.h - 14, 4, 0xFF000000 | color.rgbHex());
+                    UiTheme.textOn(g, font, hex, px + 5, textY(font, this.y, this.h), UiTheme.contrastOn(color.rgbHex()));
+                    iconsLeft = px;
+                }
             }
-            int textMax = iconsLeft - 6 - textX;
+            int textMax = Math.max(0, iconsLeft - 6 - textX);
 
             String key = this.module.keybind().isBound() ? KeybindRow.keyName(this.module.keybind().key()) : null;
-            int keyW = key != null ? ModFont.width(font, key) + 12 : 0;
-            String name = UiTheme.fit(font, this.module.name(), textMax - (keyW > 0 ? keyW + 6 : 0));
+            int keyW = key != null ? ModFont.width(font, key) + 10 : 0;
+            if (keyW > 0 && textMax - keyW < 60) { key = null; keyW = 0; }
+            String name = UiTheme.fit(font, this.module.name(), Math.max(0, textMax - (keyW > 0 ? keyW + 6 : 0)));
             int ty = textY(font, this.y, this.h);
             UiTheme.text(g, font, name, textX, ty, UiTheme.lerpColor(UiTheme.TEXT_DIM, UiTheme.TEXT, Math.max(this.anim, this.hoverAnim)));
 
@@ -1255,24 +1265,23 @@ public final class Widgets {
             this.gearHover = UiTheme.approach(this.gearHover, gearOver ? 1f : 0f, dt, 18f);
 
             int cy = this.y + this.h / 2;
-            float starVis = fav ? 1f : this.hoverAnim;
-            if (starVis > 0.02f) {
-                int sc = fav ? 0xFFF5B83D : UiTheme.lerpColor(UiTheme.TEXT_FAINT, 0xFFFFFFFF, this.starHover);
-                drawStar(g, this.starX() + ICON_W / 2, cy, UiTheme.withAlpha(sc, starVis), fav);
-            }
+            int sx = this.starX();
+            if (starOver || fav) UiTheme.rrect(g, sx, this.y + 5, ICON_W, this.h - 10, 4,
+                    UiTheme.withAlpha(UiTheme.accent(), starOver ? 0.24f : 0.12f));
+            int sc = fav ? 0xFFF5B83D : UiTheme.lerpColor(UiTheme.TEXT_DIM, UiTheme.TEXT, this.starHover);
+            drawStar(g, sx + ICON_W / 2, cy, sc, fav);
 
             int gx = this.gearX();
-            if (this.gearHover > 0.02f) {
-                UiTheme.rrect(g, gx, this.y + 7, ICON_W, this.h - 14, 4, UiTheme.withAlpha(UiTheme.accent(), 0.8f * this.gearHover));
-            }
+            if (gearOver) UiTheme.rrect(g, gx, this.y + 5, ICON_W, this.h - 10, 4,
+                    UiTheme.withAlpha(UiTheme.accent(), 0.24f));
             drawIcon(g, Icon.SLIDERS, gx + ICON_W / 2, cy,
-                    UiTheme.lerpColor(UiTheme.TEXT_FAINT, 0xFFFFFFFF, Math.max(this.gearHover, this.hoverAnim * 0.5f)));
+                    UiTheme.lerpColor(UiTheme.TEXT_DIM, UiTheme.TEXT, this.gearHover));
 
         }
 
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
-            if (button == 0 && (this.favorite() || this.hoverAnim > 0.05f) && this.over(this.starX(), mx, my)) {
+            if (button == 0 && this.over(this.starX(), mx, my)) {
                 playClick();
                 if (!ModConfig.favorites.remove(this.module.name())) {
                     ModConfig.favorites.add(this.module.name());
@@ -1299,24 +1308,25 @@ public final class Widgets {
         }
     }
 
-    /** Пятиконечная звезда линиями (заполненная - если filled). */
-    public static void drawStar(GuiGraphicsExtractor g, int cx, int cy, int color, boolean filled) {
-        float[] px = new float[10];
-        float[] py = new float[10];
+    private static final float[] STAR_X = new float[10], STAR_Y = new float[10];
+    static {
         for (int i = 0; i < 10; i++) {
             double a = -Math.PI / 2 + i * Math.PI / 5;
             float r = i % 2 == 0 ? 5.2f : 2.3f;
-            px[i] = cx + (float) Math.cos(a) * r;
-            py[i] = cy + 0.5f + (float) Math.sin(a) * r;
+            STAR_X[i] = (float)Math.cos(a) * r;
+            STAR_Y[i] = (float)Math.sin(a) * r + 0.5f;
         }
+    }
+
+    /** Reuse one small star mesh; no array allocations or trigonometry during painting. */
+    public static void drawStar(GuiGraphicsExtractor g, int cx, int cy, int color, boolean filled) {
         if (filled) {
-            for (int i = 0; i < 10; i++) {
-                UiTheme.line(g, cx, cy + 0.5f, px[i], py[i], 2.2f, color);
-            }
+            for (int i = 0; i < 10; i++) UiTheme.line(g, cx, cy + 0.5f, cx + STAR_X[i], cy + STAR_Y[i], 2.2f, color);
         }
         for (int i = 0; i < 10; i++) {
             int j = (i + 1) % 10;
-            UiTheme.line(g, px[i], py[i], px[j], py[j], 1.1f, color);
+            UiTheme.line(g, cx + STAR_X[i], cy + STAR_Y[i], cx + STAR_X[j], cy + STAR_Y[j], 1.1f, color);
         }
     }
+
 }
