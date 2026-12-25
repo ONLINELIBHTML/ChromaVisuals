@@ -1,5 +1,7 @@
 package net.developer.chromavisuals.modrinth;
 
+import net.developer.chromavisuals.BuildInfo;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -32,7 +34,7 @@ import java.util.concurrent.CompletableFuture;
 public final class ModrinthClient {
 
     private static final String API = "https://api.modrinth.com/v2";
-    private static final String USER_AGENT = "ChromaVisuals/1.0.0-beta.12 (Minecraft mod, in-game mod browser)";
+    private static final String USER_AGENT = "ChromaVisuals/" + BuildInfo.VERSION + " (Minecraft mod, in-game mod browser)";
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)
             .connectTimeout(Duration.ofSeconds(10))

@@ -1,11 +1,31 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.12** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.13-preview.1** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
+
+**Preview** — тестовая сборка, не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
+не нужны подписка, лицензионный ключ или отдельная учётная запись ChromaVisuals.
+
+## Быстрый старт / Quick start
+
+**RU**
+1. Запустите Minecraft Java Edition 26.1.2 с Fabric Loader 0.19.5+ и Java 25.
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.13-preview.1.jar` (не `-sources.jar`) в папку `mods`
+   вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
+3. Войдите в одиночный мир и нажмите **J**. На слабом ПК выберите Performance → Optimization → Laptop 4 GB;
+   если этого мало, попробуйте Potato. Откройте Studio, чтобы настроить эффекты.
+
+**EN**
+This is a free preview, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
+1. Use Minecraft Java Edition 26.1.2, Fabric Loader 0.19.5+ and Java 25.
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.13-preview.1.jar` (not the sources JAR) to your instance's
+   `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
+3. Enter a single-player world and press **J**. Try Performance → Optimization → Laptop 4 GB (or Potato)
+   on low-end systems, and open Studio to customize effects.
 
 ## Требования
 - Fabric Loader 0.19.5+, Fabric API
@@ -61,3 +81,21 @@ Aurora добавляет переливы вокруг персонажа и д
 
 В карточках модулей показываются три основные настройки. Нажмите «Все настройки» для полного списка.
 Поиск всегда открывает подробный вид. Для обычных частиц отключите Glow Effects.
+
+## Проверка preview / Preview test checklist
+
+В этой ветке исправляется диагностика сбойных слоёв рендера, исключается копирование кадра ради невидимых солнечных
+лучей, а Effects → Aura → Shape: Wings → Aura Finish: Silk получает новую призменную геометрию крыльев.
+Автотесты не заменяют проверку на видеокарте. Следующие сценарии пока не означают подтверждённую совместимость:
+
+- Одиночный мир: переключите первое / третье лицо, пройдитесь и повернитесь с Silk Wings; затем сравните Particles и Jewels.
+- В старом конфиге beta.12 проверьте меню, HUD и выбор Aura; переключите пресет Laptop 4 GB и обратно.
+- Сравните обычную игру, Sodium и Sodium + Iris (с совместимыми версиями); при активном пакете шейдеров Iris
+  постобработка ChromaVisuals должна уступать ему.
+- На слабом ПК выпустите фейерверк, проверьте прыжки, фризы и FPS с / без Optimization в одной и той же сцене.
+- При ошибке приложите версию игры/мода, GPU, список модов, шаги воспроизведения и фрагмент `logs/latest.log`.
+
+Test the Wings/Silk visual in first- and third-person, old beta.12 configs, the Laptop 4 GB preset and fireworks in
+single-player. Repeat with compatible Sodium/Iris builds. Compare the same scene with Optimization on and off.
+For issues, include your game/mod versions, GPU, other mods, reproduction steps and relevant `logs/latest.log` lines.
+These are manual acceptance scenarios, not claims of verified GPU performance.
