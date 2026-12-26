@@ -62,7 +62,7 @@ public final class WorldFx {
     private static final RenderSessionOwner SESSION = new RenderSessionOwner();
     private static final Matrix4f projection = new Matrix4f();
     private static boolean haveProjection;
-    private static boolean worldUsedThisFrame;
+    private static boolean keepWorldCopy;
 
     private static RenderPipeline worldPipeline;
     private static RenderPipeline motionPipeline;
@@ -94,6 +94,9 @@ public final class WorldFx {
     private static Vec3 prevCam = Vec3.ZERO;
     private static long prevNanos;
     private static boolean havePrev;
+    // Avoid allocation thrash for individual identical camera frames between moves.
+    // A sustained idle camera gives its full-size scratch texture back to the driver.
+    private static int motionCopyGrace;
     private static ClientLevel prevLevel;
     private static Entity prevEntity;
     private static int prevWidth,prevHeight;
@@ -120,7 +123,7 @@ public final class WorldFx {
 
     private static void resetFrame() {
         haveProjection=false;
-        worldUsedThisFrame=false;
+        keepWorldCopy=false;
     }
 
     private static void observeSession(Minecraft client) {
@@ -137,6 +140,7 @@ public final class WorldFx {
 
     private static void clearMotion() {
         havePrev=false;
+        motionCopyGrace=0;
         prevLevel=null;
         prevEntity=null;
         prevCam=Vec3.ZERO;
@@ -253,7 +257,7 @@ public final class WorldFx {
 
             ensureResources(main,false);
             copyFrame(main);
-            worldUsedThisFrame=true;
+            keepWorldCopy=true;
             Matrix4f invProj = new Matrix4f(projection).invert();
             Matrix4f invViewRot = new Matrix4f().rotation(rot);
             int hazeRgb = hz ? haze.hazeColor(camera, partial) : 0;
@@ -298,21 +302,28 @@ public final class WorldFx {
             return;
         }
         Camera camera = mc.gameRenderer.getMainCamera();
-        Quaternionf rot = new Quaternionf(camera.rotation());
+        var rot = camera.rotation(); // read synchronously; prevRot is our own copy
         Vec3 cam = camera.position();
         long now = System.nanoTime();
         try {
             if (havePrev && prevLevel==mc.level && prevEntity==mc.getCameraEntity()
                     && prevWidth==main.width && prevHeight==main.height) {
-                double dt = (now - prevNanos) / 1.0e9;
-                Vec3 delta = cam.subtract(prevCam);
-                // телепорт, смена мира или долгая пауза - этот кадр не размываем
-                if (dt > 0.0 && dt < 0.25 && delta.lengthSqr() < 16.0) {
+                long gap = now - prevNanos;
+                double dx = cam.x - prevCam.x, dy = cam.y - prevCam.y, dz = cam.z - prevCam.z;
+                MotionPass path = MotionPass.select(gap, dx, dy, dz, rot, prevRot, projection, prevProj);
+                if (path == MotionPass.STILL) {
+                    if (motionCopyGrace > 0) {
+                        motionCopyGrace--;
+                        keepWorldCopy = true;
+                    }
+                    // No return: a later move must compare against this frame's time and camera.
+                } else if (path == MotionPass.DRAW) {
+                    double dt = gap / 1.0e9;
                     float exposure = (float) (mb.shutter() / (60.0 * Math.max(dt, 1.0 / 500.0)));
                     exposure = Math.min(exposure, 4f);
                     ensureResources(main,false);
                     copyFrame(main);
-                    worldUsedThisFrame=true;
+                    keepWorldCopy=true;
                     Matrix4f invProj = new Matrix4f(projection).invert();
                     Matrix4f invViewRot = new Matrix4f().rotation(rot);
                     Matrix4f prevViewProj = new Matrix4f(prevProj).mul(new Matrix4f().rotation(new Quaternionf(prevRot).conjugate()));
@@ -321,7 +332,7 @@ public final class WorldFx {
                         b.putMat4f(invProj);
                         b.putMat4f(invViewRot);
                         b.putMat4f(prevViewProj);
-                        b.putVec4((float) delta.x, (float) delta.y, (float) delta.z, exposure);
+                        b.putVec4((float) dx, (float) dy, (float) dz, exposure);
                         b.putVec4(main.width, main.height, mb.samples(), 0.06f);
                         RenderSystem.getDevice().createCommandEncoder().writeToBuffer(motionUbo.slice(), b.get());
                     }
@@ -333,7 +344,10 @@ public final class WorldFx {
                         pass.setUniform("Motion", motionUbo);
                         pass.draw(0, 3);
                     }
+                    motionCopyGrace = 8;
                     MOTION.afterPass(main);
+                } else {
+                    motionCopyGrace = 0;
                 }
             }
         } catch (RuntimeException e) {
@@ -361,7 +375,7 @@ public final class WorldFx {
         }
         if (mc.level == null || POST.off()) {
             POST.idle();
-            if (!worldUsedThisFrame) closeTextures();
+            if (!keepWorldCopy) closeTextures();
             else closeBloom();
             return;
         }
@@ -371,7 +385,7 @@ public final class WorldFx {
         boolean doGrade = fx != null && fx.isEnabled() && fx.gradeEnabled();
         if (!doBloom && !doGrade) {
             POST.idle();
-            if (!worldUsedThisFrame) closeTextures();
+            if (!keepWorldCopy) closeTextures();
             else closeBloom();
             return;
         }
