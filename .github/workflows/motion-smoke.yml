@@ -1,0 +1,58 @@
+name: Compare stationary motion passes in real Minecraft
+on:
+  push:
+    branches: [qa/night-perf-motion-27dec]
+permissions:
+  contents: read
+jobs:
+  motion:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: baseline
+            ref: 3fd933ba181734d7656d94c40d10d084010403bd
+          - mode: candidate
+            ref: b1c425454ad3be91b499e7e1146af94c4b466877
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+      CV_MOTION_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: qa/motion
+      - uses: actions/checkout@v6
+        with:
+          path: game
+          ref: ${{ matrix.ref }}
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Install offscreen graphics runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+      - name: Exercise identical camera sequences on original and updated renderers
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd game
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}"
+          cp -r ../harness/qa/motion/src/gametest src/
+          cp ../harness/qa/motion/functional.gradle motion-qa.gradle
+          printf '\napply from: "motion-qa.gradle"\n' >> build.gradle
+          chmod +x gradlew
+          timeout --signal=TERM --kill-after=15s 630s xvfb-run -a -s "-screen 0 1024x768x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee motion-qa.log
+          grep -F "CV_MOTION_PASS mode=${{ matrix.mode }}" motion-qa.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: motion-proof-${{ matrix.mode }}
+          retention-days: 7
+          path: game/motion-qa.log
