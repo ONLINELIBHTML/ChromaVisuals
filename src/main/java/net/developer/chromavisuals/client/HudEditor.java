@@ -88,6 +88,9 @@ public final class HudEditor {
         // ПКМ по строке общей панели выносит функцию в отдельную панель,
         // ПКМ по отдельной панели возвращает её в группу 1
         if (rightDown && !wasRightDown && dragging == null && hovered != null) {
+            if (hovered instanceof net.developer.chromavisuals.module.hud.FriendsHudModule friends) {
+                friends.nextPage();
+            }
             net.developer.chromavisuals.module.assist.AssistModule owner = HudPanels.ownerAt(hovered, mouseX, mouseY);
             if (owner != null) {
                 if (HudPanels.isGroup(hovered)) {

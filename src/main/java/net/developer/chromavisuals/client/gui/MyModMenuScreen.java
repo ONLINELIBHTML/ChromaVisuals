@@ -982,6 +982,13 @@ public class MyModMenuScreen extends MenuScreenBase {
             total += row.h + 2;
         }
 
+        if (module instanceof net.developer.chromavisuals.module.hud.FriendsHudModule) {
+            UiElement open = new Widgets.Button("Manage friends", Widgets.Button.PRIMARY,
+                    () -> this.minecraft.setScreen(new FriendsScreen(this))).size(colW - 16, 24);
+            rows.add(0, open);
+            total += open.h + 2;
+        }
+
         if (module instanceof net.developer.chromavisuals.module.effects.OptimizationModule opt) {
             UiElement info = new Widgets.TextBlock(this.font, opt.summary(), colW - 16, UiTheme.TEXT_DIM);
             rows.add(0, info);

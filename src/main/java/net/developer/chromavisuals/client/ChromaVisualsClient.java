@@ -116,6 +116,8 @@ public class ChromaVisualsClient implements ClientModInitializer {
                 )
         );
 
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (connection, client) -> net.developer.chromavisuals.friends.Friends.resetConnection());
         ClientTickEvents.END_CLIENT_TICK.register(ChromaVisualsClient::onClientTick);
 
         // Плащ ChromaVisuals - отдельный слой модели игрока
@@ -332,6 +334,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
         ModuleManager.register(new net.developer.chromavisuals.module.hud.InventoryHudModule());
         ModuleManager.register(new net.developer.chromavisuals.module.hud.HotbarDurabilityModule());
         ModuleManager.register(new net.developer.chromavisuals.module.hud.NotesModule());
+        ModuleManager.register(new net.developer.chromavisuals.module.hud.FriendsHudModule());
         ModuleManager.register(new net.developer.chromavisuals.module.hud.ScoreboardTweaksModule());
         ModuleManager.register(new net.developer.chromavisuals.module.overview.DeathRecapModule());
         ModuleManager.register(new net.developer.chromavisuals.module.overview.WorldAlertsModule());
