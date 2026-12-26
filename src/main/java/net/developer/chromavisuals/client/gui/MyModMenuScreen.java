@@ -269,6 +269,12 @@ public class MyModMenuScreen extends MenuScreenBase {
         if (this.openModule != null) return -1;
         boolean activeScope = this.searching() && this.searchScope == FeatureSearch.Scope.ENABLED;
         boolean pinnedScope = this.searching() && this.searchScope == FeatureSearch.Scope.PINNED;
+        // Opening this menu can interrupt a measured run *after* widgets are built.
+        // Invalidate Studio once on that state change so the retry and result appear.
+        if (!this.searching() && this.currentTab() == Category.STUDIO) {
+            var meter = ChromaEngine.meter;
+            return meter.running() ? 1 : meter.complete() ? 2 : meter.result().isEmpty() ? 0 : 3;
+        }
         if (activeScope || !this.searching() && this.currentTab() == Category.ACTIVE) {
             int hash = 1;
             for (Module module : ModuleManager.all()) {
@@ -424,9 +430,10 @@ public class MyModMenuScreen extends MenuScreenBase {
         String result=ChromaEngine.meter.result();
         tools.add(new Widgets.Button(ru?"Локальные профили":"Local profiles",Widgets.Button.PRIMARY,
                 () -> Minecraft.getInstance().setScreen(new ConfigsScreen(this))).size(width,24));
-        tools.add(new Widgets.TextBlock(this.font,(ru?"Сейчас: ":"Live: ")+ChromaEngine.stats(),width,UiTheme.TEXT_DIM));
+        tools.add(new Widgets.TextBlock(this.font,(ru?"При открытии панели: ":"Panel snapshot: ")+ChromaEngine.stats(),width,UiTheme.TEXT_DIM));
         if (!result.isEmpty()) {
-            tools.add(new Widgets.TextBlock(this.font,(ru?"Последний замер: ":"Last run: ")+result,width,UiTheme.TEXT_DIM));
+            String text = ru && !ChromaEngine.meter.complete() ? "Замер прерван; попробуй ещё раз" : result;
+            tools.add(new Widgets.TextBlock(this.font,(ru?"Последний замер: ":"Last run: ")+text,width,UiTheme.TEXT_DIM));
             if (!ChromaEngine.benchmarkReport().isEmpty()) {
                 tools.add(new Widgets.Button(ru?"Скопировать результат и настройки":"Copy result and settings",Widgets.Button.NEUTRAL,
                         () -> Minecraft.getInstance().keyboardHandler.setClipboard(ChromaEngine.benchmarkReport())).size(width,23));
