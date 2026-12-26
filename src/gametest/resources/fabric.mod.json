@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "chromavisuals-promo-qa",
+  "version": "1.0.0",
+  "name": "ChromaVisuals Promo Capture QA",
+  "environment": "client",
+  "depends": {
+    "chromavisuals": "*",
+    "fabric-client-gametest-api-v1": "*"
+  },
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "net.developer.chromavisuals.qa.ChromaPromoMotion"
+    ]
+  }
+}
