@@ -1,0 +1,187 @@
+name: Integrated Friends.5 actual Minecraft verification
+on:
+  push:
+    branches: [qa/night-integrated-27dec]
+permissions:
+  contents: read
+jobs:
+  menu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 78e80ac71836a8397b465bab59f0351829f6515c
+      - name: Load verified menu harness only
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "78e80ac71836a8397b465bab59f0351829f6515c"
+          git fetch -q --no-tags --depth=1 origin b55c5d39bd1f99360d27e1f170eb1b97f9a7c6d5
+          test "$(git rev-parse FETCH_HEAD)" = "b55c5d39bd1f99360d27e1f170eb1b97f9a7c6d5"
+          git checkout FETCH_HEAD -- qa/menu-search.gradle src/gametest/java/net/developer/chromavisuals/client/gui/MenuSearchFunctional.java src/gametest/resources/fabric.mod.json
+          git diff HEAD --exit-code -- src/main social-service build.gradle gradle.properties
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: Install virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+      - name: Test real keyboard and mouse navigation in a disposable game
+        run: |
+          chmod +x gradlew
+          printf '\napply from: "qa/menu-search.gradle"\n' >> build.gradle
+          set -o pipefail
+          timeout --signal=TERM --kill-after=15s 640s xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee menu-search.log
+          grep -F "CV_SEARCH_PAGING_PASS" menu-search.log
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+      - name: Capture QA results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: menu-search-proof
+          retention-days: 7
+          path: |
+            menu-search.log
+            **/menu-search-proof/*.png
+            build/run/**/crash-reports/
+  social:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      CV_FRIENDS_QA: ${{ github.workspace }}/qa-friends-proof
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 78e80ac71836a8397b465bab59f0351829f6515c
+      - name: Load verified social harness only
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "78e80ac71836a8397b465bab59f0351829f6515c"
+          git fetch -q --no-tags --depth=1 origin 4ff537d0667c38f0101db95bb5738e07166621a6
+          test "$(git rev-parse FETCH_HEAD)" = "4ff537d0667c38f0101db95bb5738e07166621a6"
+          git checkout FETCH_HEAD -- qa/friends-functional.gradle qa/friends-pixels.py src/gametest/java/net/developer/chromavisuals/client/gui/FriendsFunctional.java src/gametest/resources/fabric.mod.json
+          git diff HEAD --exit-code -- src/main social-service build.gradle gradle.properties
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install pinned Wrangler for local Worker fixture
+        run: npm ci --no-audit --no-fund
+        working-directory: social-service/cloudflare
+      - name: Install headless graphics runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool python3-pil libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+      - name: Prevent any traffic to public relay during synthetic test
+        run: |
+          echo "127.0.0.1 chroma-social.zeevbac2.workers.dev" | sudo tee -a /etc/hosts
+      - name: Enable isolated Fabric client QA source set
+        run: |
+          chmod +x gradlew
+          printf '\napply from: "qa/friends-functional.gradle"\n' >> build.gradle
+      - name: Run official Fabric development client game test
+        shell: bash
+        run: |
+          mkdir -p qa-friends-proof
+          export WRANGLER_SEND_METRICS=false
+          (cd social-service/cloudflare && exec ./node_modules/.bin/wrangler dev --local --ip 127.0.0.1 --port 18747 --persist-to "$RUNNER_TEMP/social-demo" --var PRESENCE_TTL:150) > "$RUNNER_TEMP/social-fixture.log" 2>&1 &
+          fixture=$!
+          trap 'kill "$fixture" 2>/dev/null || true' EXIT
+          curl --retry 12 --retry-all-errors --max-time 5 --fail --silent --show-error http://127.0.0.1:18747/healthz >/dev/null
+          set +e
+          timeout --signal=TERM --kill-after=15s 630s xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee qa-friends-proof/console.log
+          result=${PIPESTATUS[0]}
+          set -e
+          printf 'launcher_exit=%s\n' "$result" > qa-friends-proof/result.txt
+          # No EULA acceptance, account credentials, or public server.
+          accepted=$(find build run -type f -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)
+          if [[ -n "$accepted" ]]; then
+            echo "Unexpected EULA acceptance output" >&2
+            exit 1
+          fi
+          test "$result" -eq 0
+          for stage in NICKNAME RENAME REVOKED_SEND LIVE_DEFAULT DRAG SETTINGS GLOBAL_HUD GLOBAL DISCONNECT; do
+            grep -F "CV_FRIENDS_${stage}_PASS" qa-friends-proof/console.log >/dev/null
+          done
+          if grep -E '\b(WARN|ERROR)\].*\(ChromaVisuals(/[^)]*)?\)|\[ChromaVisuals\].*(failed|failure|exception|retry)' qa-friends-proof/console.log; then exit 1; fi
+          /usr/bin/python3 qa/friends-pixels.py qa-friends-proof
+          echo 'All in-game assertions passed'
+      - name: Capture client evidence (including failure)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chroma-revoked-send-game-proof
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            qa-friends-proof/
+            build/run/**/logs/
+            build/run/**/crash-reports/
+            build/run/**/screenshots/
+            run/**/logs/
+            run/**/crash-reports/
+            run/**/screenshots/
+            build/run/**/hs_err_pid*.log
+            run/**/hs_err_pid*.log
+  motion:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: candidate
+            ref: 78e80ac71836a8397b465bab59f0351829f6515c
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+      CV_MOTION_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 44eb9a0ec37ef3853b253ca58994f9a84c6e0e03
+          path: harness
+          sparse-checkout: qa/motion
+      - uses: actions/checkout@v6
+        with:
+          path: game
+          ref: ${{ matrix.ref }}
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Install offscreen graphics runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+      - name: Exercise identical camera sequences on original and updated renderers
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd game
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}"
+          cp -r ../harness/qa/motion/src/gametest src/
+          cp ../harness/qa/motion/functional.gradle motion-qa.gradle
+          printf '\napply from: "motion-qa.gradle"\n' >> build.gradle
+          chmod +x gradlew
+          timeout --signal=TERM --kill-after=15s 630s xvfb-run -a -s "-screen 0 1024x768x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee motion-qa.log
+          grep -F "CV_MOTION_PASS mode=${{ matrix.mode }}" motion-qa.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: motion-proof-${{ matrix.mode }}
+          retention-days: 7
+          path: game/motion-qa.log
