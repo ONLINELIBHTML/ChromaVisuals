@@ -49,16 +49,10 @@ public final class ChromaSmoothNavigation implements FabricClientGameTest {
                 ModConfig.hudInMenu=false;ModConfig.descriptionsRussian=true;
                 ModConfig.studioStillPreview=false;ModConfig.menuTheme=4;
                 ModConfig.favorites.remove("Trails");
-            });
-            ctx.getInput().pressKey(GLFW.GLFW_KEY_J);ctx.waitForScreen(MyModMenuScreen.class);ctx.waitTicks(12);
-            filmSearch();
-            ctx.getInput().pressKey(GLFW.GLFW_KEY_J);ctx.waitFor(mc->mc.screen==null,120);
-            ctx.runOnClient(mc->{
-                ModConfig.currentTab=Category.STUDIO.ordinal();
                 var cross=CustomCrosshairModule.INSTANCE;
                 cross.setEnabled(false);cross.size.set(6);cross.keybind().setKey(GLFW.GLFW_KEY_F8);
             });
-            ctx.getInput().pressKey(GLFW.GLFW_KEY_J);ctx.waitForScreen(MyModMenuScreen.class);ctx.waitTicks(10);
+            ctx.getInput().pressKey(GLFW.GLFW_KEY_J);ctx.waitForScreen(MyModMenuScreen.class);ctx.waitTicks(12);
             prepareProfile();
             filmProfile();
             ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);ctx.waitForScreen(MyModMenuScreen.class);
@@ -125,6 +119,7 @@ public final class ChromaSmoothNavigation implements FabricClientGameTest {
                 assertCross(6,GLFW.GLFW_KEY_F7);
                 require(ctx.computeOnClient(mc->String.valueOf(read(menu(),"status")).contains("Применён")),"application status absent");
                 System.out.println("CV_NAV_EVENT profile "+n+" applied");
+                move(ctx.computeOnClient(mc->pixel(menu(),new XY(3,3))));ctx.waitTicks(1);
             }
             if(n==175){
                 clickFixed(e->e==read(menu(),"undoButton"));
@@ -132,6 +127,7 @@ public final class ChromaSmoothNavigation implements FabricClientGameTest {
                 assertCross(12,GLFW.GLFW_KEY_F7);
                 require(ctx.computeOnClient(mc->String.valueOf(read(menu(),"status")).contains("восстановлены")),"undo status absent");
                 System.out.println("CV_NAV_EVENT profile "+n+" restored");
+                move(ctx.computeOnClient(mc->pixel(menu(),new XY(3,3))));ctx.waitTicks(1);
             }
             // Actual pointer travels to the next button over successive rendered frames;
             // move at native widget coordinates, no synthetic cursor or painted UI interactions.
