@@ -18,88 +18,84 @@ import org.lwjgl.glfw.GLFW;
 public final class ChromaPromoMotion implements FabricClientGameTest {
     public static final String SCENE=System.getenv("CV_SCENE");
     public static final int COUNT=Integer.parseInt(System.getenv("CV_FRAME_COUNT"));
-    static final boolean HAT="hat".equals(SCENE), CAPE="cape".equals(SCENE), ROUTE="route".equals(SCENE);
-    static final double ANGLE=HAT?141:CAPE?-25:18;
+    static final boolean MAP="map".equals(SCENE), FOG="fog".equals(SCENE), BLADE="blade".equals(SCENE);
+    static final double ANGLE=MAP?-12:FOG?-8:-8;
     static boolean contrasted;
     static void contrast(){
-        if(HAT){set("China Hat","Style","3");}
-        if(CAPE){set("Chroma Cape","Style","2");}
+        if(FOG)set("Fog","Fog Color","246,164,139,255,c");
+        if(MAP)set("Minimap","Zoom","1.25");
         contrasted=true;
     }
     @Override public void runTest(ClientGameTestContext ctx) {
         ctx.waitForScreen(TitleScreen.class);
-        require(HAT||CAPE||ROUTE,"unknown scene");
+        require(MAP||FOG||BLADE,"unknown scene");
         require(FabricLoader.getInstance().getModContainer("chromavisuals").orElseThrow().getMetadata().getVersion().getFriendlyString().equals("1.0.0-beta.16-rc.5"),"wrong RC.5");
         ctx.getInput().resizeWindow(1024,1280);
         try(TestSingleplayerContext world=ctx.worldBuilder().create()) {
             world.getClientLevel().waitForChunksRender();
             ctx.waitFor(mc->mc.level!=null&&mc.player!=null&&mc.screen==null,300);
             var s=world.getServer();s.runCommand("gamemode creative @a");
-            s.runCommand("weather clear");s.runCommand("time set "+(HAT?13800:CAPE?11900:2200));s.runCommand("time pause");
-            s.runCommand("fill -18 109 -25 18 109 24 minecraft:"+(HAT?"polished_blackstone":CAPE?"smooth_quartz":"calcite"));
-            s.runCommand("fill -18 110 -24 18 125 24 minecraft:air");
-            s.runCommand("fill -18 110 -24 18 110 24 minecraft:"+(HAT?"polished_blackstone_bricks":CAPE?"water":"water"));
-            s.runCommand("fill -2 110 -24 2 110 24 minecraft:"+(HAT?"smooth_basalt":CAPE?"polished_diorite":"spruce_planks"));
-            if(HAT){
-                for(int z=-19;z<=22;z+=5){
-                    for(int x:new int[]{-8,8}){
-                        s.runCommand("fill "+x+" 111 "+z+" "+x+" 115 "+z+" minecraft:purple_stained_glass");
-                        s.runCommand("setblock "+x+" 111 "+z+" minecraft:sea_lantern");
-                        s.runCommand("fill "+(x<0?x+1:x-1)+" 110 "+z+" "+(x<0?x+1:x-1)+" 110 "+(z+2)+" minecraft:magenta_glazed_terracotta");
-                    }
+            s.runCommand("weather clear");s.runCommand("time set "+(MAP?2300:FOG?12200:11100));s.runCommand("time pause");
+            s.runCommand("fill -21 109 -24 21 109 24 minecraft:smooth_stone");
+            s.runCommand("fill -21 110 -22 21 123 22 minecraft:air");
+            s.runCommand("fill -21 110 -23 21 110 23 minecraft:"+(MAP?"mud_bricks":FOG?"polished_andesite":"smooth_sandstone"));
+            if(MAP){
+                String[] wools={"red","orange","yellow","lime","cyan","blue","purple","magenta"};
+                for(int j=0;j<4;j++)for(int k=0;k<2;k++){
+                    int x=k==0?-19:4;int z=-21+j*10;
+                    s.runCommand("fill "+x+" 110 "+z+" "+(x+14)+" 110 "+(z+7)+" minecraft:"+wools[j*2+k]+"_wool");
+                    for(int a=0;a<4;a++)s.runCommand("fill "+(x+2+a*3)+" 111 "+z+" "+(x+2+a*3)+" 111 "+(z+7)+" minecraft:"+wools[j*2+k]+"_carpet");
                 }
-            } else if(CAPE){
-                for(int z=-21;z<=20;z+=7){
-                    for(int x:new int[]{-6,6}){
-                        s.runCommand("fill "+x+" 111 "+z+" "+x+" 114 "+z+" minecraft:quartz_pillar");
-                        s.runCommand("setblock "+x+" 115 "+z+" minecraft:pearlescent_froglight");
-                    }
+                s.runCommand("fill -1 110 -23 1 110 23 minecraft:white_terracotta");
+            } else if(FOG){
+                for(int z=-21;z<=20;z+=6)for(int x:new int[]{-5,5}){
+                    int h=116+((z+21)%5);
+                    s.runCommand("fill "+(x-1)+" 111 "+z+" "+(x+1)+" "+h+" "+(z+1)+" minecraft:polished_basalt");
+                    s.runCommand("fill "+(x-1)+" "+h+" "+z+" "+(x+1)+" "+h+" "+(z+1)+" minecraft:sea_lantern");
                 }
+                s.runCommand("fill -1 110 -23 1 110 23 minecraft:deepslate_tiles");
             } else {
-                s.runCommand("fill -4 110 -22 4 110 -13 minecraft:polished_diorite");
-                s.runCommand("fill -2 111 -20 2 117 -16 minecraft:white_concrete");
-                s.runCommand("fill -2 113 -20 2 114 -16 minecraft:red_concrete");
-                s.runCommand("fill -1 118 -19 1 119 -17 minecraft:ochre_froglight");
-                s.runCommand("fill -2 120 -20 2 120 -16 minecraft:cut_copper");
-                for(int z=-12;z<=20;z+=4){
-                    for(int x:new int[]{-3,3}){
-                        s.runCommand("setblock "+x+" 111 "+z+" minecraft:stripped_spruce_log");
-                        s.runCommand("setblock "+x+" 112 "+z+" minecraft:lantern");
-                    }
-                }
+                s.runCommand("fill -8 110 -3 8 119 -3 minecraft:smooth_sandstone");
+                s.runCommand("fill -6 111 -2 6 117 -2 minecraft:dark_prismarine");
+                for(int x:new int[]{-5,5})s.runCommand("fill "+x+" 111 -1 "+x+" 117 -1 minecraft:ochre_froglight");
+                s.runCommand("summon minecraft:item_display -1.5 114 -1.2 {billboard:'center',item_display:'fixed',item:{id:'minecraft:diamond_sword',count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[3f,3f,3f],translation:[0f,0f,0f]}}");
+                s.runCommand("summon minecraft:item_display 2.3 114 -1.2 {billboard:'center',item_display:'fixed',item:{id:'minecraft:netherite_sword',count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[3f,3f,3f],translation:[0f,0f,0f]}}");
+                s.runCommand("item replace entity @p hotbar.0 with minecraft:diamond_sword");
             }
-            for(int z=-23;z<23;z+=5)s.runCommand("setblock 0 114 "+z+" minecraft:light[level=14]");
-            s.runCommand("attribute @p minecraft:movement_speed base set 0.010");
-            s.runCommand("tp @a 0.5 111 17.5 180 "+(HAT?8:CAPE?7:0));
-            ctx.waitFor(mc->mc.player!=null&&Math.abs(mc.player.getY()-111)<0.05&&Math.abs(mc.player.getZ()-17.5)<.15,300);
+            for(int z=-21;z<22;z+=5)s.runCommand("setblock 0 117 "+z+" minecraft:light[level=14]");
+            s.runCommand("attribute @p minecraft:movement_speed base set "+(BLADE?"0.0025":"0.010")+"");
+            double origin=BLADE?8.5:17.5; s.runCommand("tp @a 0.5 111 "+origin+" 180 "+(BLADE?-8:MAP?7:-1));
+            ctx.waitFor(mc->mc.player!=null&&Math.abs(mc.player.getY()-111)<0.05&&Math.abs(mc.player.getZ()-origin)<.15,300);
             world.getClientLevel().waitForChunksRender();
             ctx.runOnClient(mc->{
-                ModConfig.hudEnabled=ROUTE;ModConfig.battery=false;mc.options.hideGui=!ROUTE;
+                ModConfig.hudEnabled=MAP;ModConfig.battery=false;mc.options.hideGui=FOG;
                 for(Module m:ModuleManager.all()) if(m.isEnabled())m.setEnabled(false);
-                if(HAT){
-                    set("China Hat","Style","5");set("China Hat","Opacity","95");set("China Hat","Size","0.9");
-                    set("China Hat","Height","0.36");set("China Hat","Speed","0.2");enable("China Hat");
-                } else if(CAPE){
-                    set("Chroma Cape","Style","0");set("Chroma Cape","Detail","2");set("Chroma Cape","Flutter","145");
-                    set("Chroma Cape","Chroma Speed","0.4");enable("Chroma Cape");
+                if(MAP){
+                    set("Minimap","Size","86");set("Minimap","X",""+(mc.getWindow().getGuiScaledWidth()/2-43));
+                    set("Minimap","Y",""+(mc.getWindow().getGuiScaledHeight()/2+15));set("Minimap","Zoom","0.5");enable("Minimap");
+                } else if(FOG){
+                    set("Fog","Remove Fog","false");set("Fog","Custom Fog Color","true");set("Fog","Fog Color","150,184,250,255,c");
+                    set("Fog","Custom Distances","true");set("Fog","Fog Start","1");set("Fog","Fog End","26");enable("Fog");
                 } else {
-                    enable("Waypoints");var wp=WaypointManager.add("Маяк",0.5,117,-18.5,mc.level.dimension().identifier().toString(),252,188,85);WaypointManager.toggleTracked(wp);
+                    set("Custom Swords","Diamond Sword","1");set("Custom Swords","Diamond Colors","2");
+                    set("Custom Swords","Netherite Sword","7");set("Custom Swords","Netherite Colors","5");
+                    set("Custom Swords","Resolution","1");enable("Custom Swords");
                 }
-                mc.options.setCameraType(ROUTE?CameraType.FIRST_PERSON:CameraType.THIRD_PERSON_BACK);
-                if(ROUTE)set("Free Look","View","1");
-                set("Free Look","Distance",CAPE?"2.9":"3.4");enable("Free Look");FreeLookModule.INSTANCE.onActivationKey(true);
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                set("Free Look","View","1");enable("Free Look");FreeLookModule.INSTANCE.onActivationKey(true);
                 require(FreeLookModule.INSTANCE.isActive(),"free look inactive");
                 FreeLookModule.resetOffsets();FreeLookModule.INSTANCE.addMouse(ANGLE/.15,0);
             });
             ctx.waitTicks(240);
+            if(BLADE)ctx.waitFor(mc->((net.developer.chromavisuals.module.visuals.CustomSwordsModule)module("Custom Swords")).status().equals("Active"),800);
             double z0=ctx.computeOnClient(mc->mc.player.getZ());
             ctx.getInput().holdKey(GLFW.GLFW_KEY_W);
             try{ctx.runOnClient(mc->SmoothCapture.start());ctx.waitFor(mc->SmoothCapture.finished(),2400);SmoothCapture.assertComplete();}
             finally{ctx.getInput().releaseKey(GLFW.GLFW_KEY_W);ctx.runOnClient(mc->SmoothCapture.stop());}
             double z1=ctx.computeOnClient(mc->mc.player.getZ());
-            require(z1<z0-.4&&z1>-20,"movement outside stage "+z0+" -> "+z1);
+            require(z1<z0-.08&&z1>-20,"movement outside stage "+z0+" -> "+z1);
             require(contrasted,"timeline incomplete");
-            require(ctx.computeOnClient(mc->module(HAT?"China Hat":CAPE?"Chroma Cape":"Waypoints").isEnabled()),"feature not active at wrap");
+            require(ctx.computeOnClient(mc->module(MAP?"Minimap":FOG?"Fog":"Custom Swords").isEnabled()),"feature not active at wrap");
             System.out.println("CV_SMOOTH_CAPTURE "+SCENE+" frames="+COUNT+" displacement="+(z1-z0));
             try{Files.writeString(Path.of(System.getenv("CV_CAPTURE_DIR")).resolve("complete"),"ok");}catch(Exception e){throw new AssertionError(e);}
         }

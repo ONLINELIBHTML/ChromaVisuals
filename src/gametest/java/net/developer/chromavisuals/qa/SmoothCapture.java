@@ -39,9 +39,9 @@ public final class SmoothCapture {
         if(!active||readbacks>=COUNT||error.get()!=null||mc.level==null||mc.player==null||mc.screen!=null)return;
         // The exact pose is a smooth function of frame index, not operating system time.
         final double t=readbacks/(COUNT-1.0);
-        final double target=ChromaPromoMotion.ANGLE+(ChromaPromoMotion.HAT?62:ChromaPromoMotion.CAPE?43:-23)*(0.5-0.5*Math.cos(Math.PI*t));
+        final double target=ChromaPromoMotion.ANGLE+(ChromaPromoMotion.MAP?21:ChromaPromoMotion.FOG?15:17)*(0.5-0.5*Math.cos(Math.PI*t));
         FreeLookModule.INSTANCE.addMouse((target-angle)/0.15,0);
-        FreeLookModule.INSTANCE.distance.set((float)((ChromaPromoMotion.CAPE?2.9:3.4)+0.12*Math.sin(t*Math.PI)));
+        FreeLookModule.INSTANCE.distance.set((float)(3.4+0.12*Math.sin(t*Math.PI)));
         if(readbacks==COUNT/2)ChromaPromoMotion.contrast();
         maxY=Math.max(maxY,mc.player.getY());
         angle=target; prepared=readbacks;
