@@ -78,14 +78,14 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     set("Fog","Remove Fog","false");set("Fog","Custom Fog Color","true");set("Fog","Fog Color","150,184,250,255,c");
                     set("Fog","Custom Distances","true");set("Fog","Fog Start","1");set("Fog","Fog End","26");enable("Fog");
                 } else {
-                    set("Custom Swords","Diamond Sword","1");set("Custom Swords","Diamond Colors","2");
+                    set("Custom Swords","Diamond Sword","1");set("Custom Swords","Diamond Colors","3");
                     set("Custom Swords","Netherite Sword","7");set("Custom Swords","Netherite Colors","5");
                     set("Custom Swords","Resolution","1");enable("Custom Swords");
                 }
                 if(BLADE){
-                    set("Custom Hand","Offset X","-0.46");set("Custom Hand","Offset Y","0.14");
-                    set("Custom Hand","Offset Z","0.24");set("Custom Hand","Scale","0.95");set("Custom Hand","Turn Left/Right","28");
-                    set("Custom Hand","Roll","16");set("Custom Hand","No Cooldown Dip","true");enable("Custom Hand");
+                    set("Custom Hand","Offset X","-0.42");set("Custom Hand","Offset Y","0.14");
+                    set("Custom Hand","Offset Z","0.24");set("Custom Hand","Scale","0.86");set("Custom Hand","Turn Left/Right","-50");
+                    set("Custom Hand","Roll","-8");set("Custom Hand","No Cooldown Dip","true");enable("Custom Hand");
                 }
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
                 set("Free Look","View","1");enable("Free Look");FreeLookModule.INSTANCE.onActivationKey(true);
@@ -95,6 +95,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             if(BLADE)ctx.getInput().pressKey(GLFW.GLFW_KEY_1);
             ctx.waitTicks(240);
             if(BLADE)ctx.waitFor(mc->((net.developer.chromavisuals.module.visuals.CustomSwordsModule)module("Custom Swords")).status().equals("Active"),800);
+            ctx.runOnClient(mc->mc.gui.getChat().clearMessages(false));
             double z0=ctx.computeOnClient(mc->mc.player.getZ());
             ctx.getInput().holdKey(GLFW.GLFW_KEY_W);
             if(BLADE)require(ctx.computeOnClient(mc->mc.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SWORD)),"wrong first sword");
