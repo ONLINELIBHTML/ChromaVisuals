@@ -89,10 +89,12 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     set("Hand Shader","Glow Size","11");
                     set("Hand Shader","Glow Softness","3");
                     enable("Hand Shader");
-                    set("Custom Hand","Offset X","-0.54");
+                    set("Custom Hand","Offset X","-0.47");
                     set("Custom Hand","Offset Y","0.16");
                     set("Custom Hand","Offset Z","0.26");
-                    set("Custom Hand","Scale","0.85");
+                    set("Custom Hand","Scale","0.88");
+                    set("Custom Hand","Turn Left/Right","32");
+                    set("Custom Hand","Roll","22");
                     set("Custom Hand","No Cooldown Dip","true");
                     set("Custom Hand","Swing Style","1");
                     enable("Custom Hand");
