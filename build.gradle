@@ -117,3 +117,12 @@ def socialCredentialsChecks = tasks.register('socialCredentialsChecks', JavaExec
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 check.dependsOn socialCredentialsChecks
+
+def motionPassChecks = tasks.register('motionPassChecks', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'net.developer.chromavisuals.client.render.MotionPassChecks'
+    enableAssertions = true
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+check.dependsOn motionPassChecks

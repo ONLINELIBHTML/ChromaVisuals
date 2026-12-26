@@ -1,29 +1,30 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.16-rc.5** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия этой ветки: **1.0.0-beta.17-friends.5** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**Beta.16 RC.5** — кандидат на выпуск после объединения исправлений QA; не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
-не нужны подписка, лицензионный ключ или отдельная учётная запись ChromaVisuals.
+**Friends.5** — тестовая сборка, не публичный стабильный релиз. В большом поиске настроек есть страницы, а выход из настройки возвращает к месту в списке. Motion Blur пропускает ненужный проход при строго неподвижной камере и неизменной проекции. После подтверждённого удаления или блокировки друга его статус и открытая переписка исчезают даже при сбое обновления списка. Для обычных визуальных эффектов не нужны подписка, ключ или отдельный аккаунт. [Chroma Social](docs/FRIENDS.md) включается отдельно по желанию.
+
+**Friends.5 is a test build, not a stable release.** Settings search is paged and remembers your position when you return. Motion Blur skips its pass for an unchanged camera and projection. Once removal or blocking is confirmed, a failed list refresh no longer keeps the former friend or open conversation visible. [Global friends](docs/FRIENDS.md) are opt-in.
 
 ## Быстрый старт / Quick start
 
-**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Сборки и контрольные суммы ветки RC.5 / RC.5 builds and hashes](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/workflows/build.yml?query=branch%3Abeta16-ready-rc5). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
+**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Сборки тестовой ветки / Test branch builds](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/workflows/build.yml?query=branch%3Abeta17-night-polish). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
 
 **RU**
 1. Создайте отдельный экземпляр **Minecraft Java Edition 26.1.2** с Java 25 и Fabric Loader 0.19.5+. Проверенная сборка: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. На сервер мод ставить не нужно.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.16-rc.5.jar` (не `-sources.jar`) в папку `mods`
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.17-friends.5.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
 3. Войдите в одиночный мир и нажмите **J**. Для слабого ПК включите Performance → Optimization и выберите **Laptop 4 GB**. Начните без шейдерпака со сценой **Drift** (Studio → Drift → Применить B); если всё ещё тормозит, попробуйте **Potato**. «4 GB» в названии не означает, что Java нужно отдать всю память компьютера.
 
 **EN**
-This is a free release candidate, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
+This free test build requires no subscription or license key. Visuals work without registering for the optional social feature.
 1. Create a separate **Minecraft Java Edition 26.1.2** instance using Java 25 and Fabric Loader 0.19.5+. Tested build: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. No server installation is needed.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.16-rc.5.jar` (not the sources JAR) to your instance's
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.17-friends.5.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
 3. Enter a single-player world and press **J**. On a low-end PC, enable Performance → Optimization and select **Laptop 4 GB**. Start without a shader pack and try **Studio → Drift → Apply B**; if it still stutters, try **Potato**. The profile name is not a recommendation to allocate all 4 GB of system RAM to Java.
 

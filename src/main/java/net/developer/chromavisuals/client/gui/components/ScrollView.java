@@ -41,8 +41,17 @@ public final class ScrollView {
     }
 
     public void resetScroll() {
-        this.scroll = 0f;
-        this.target = 0f;
+        this.restoreOffset(0);
+    }
+
+    /** Capture what is on screen now, not the destination of an unfinished wheel animation. */
+    public int visibleOffset() {
+        return Math.round(this.scroll);
+    }
+
+    /** Restore after rebuilding the viewport; the new content may be shorter than before. */
+    public void restoreOffset(int pixels) {
+        this.scroll = this.target = Math.clamp(pixels, 0, this.maxScroll());
     }
 
     public void add(UiElement element, int relX, int relY) {

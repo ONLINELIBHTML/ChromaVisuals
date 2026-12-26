@@ -157,7 +157,8 @@ public final class SocialClient {
                 synchronized(SocialClient.class){
                     if(current(s)){
                         fresh=false;
-                        if(ex instanceof Failure f&&f.code.equals("not_friends"))closeChat();
+                        if(ex instanceof Failure f && f.status==401) forgetPrivateView();
+                        else if(ex instanceof Failure f&&f.code.equals("not_friends"))closeChat();
                         penalize(ex);fail(ex);
                     }
                 }
@@ -235,7 +236,21 @@ public final class SocialClient {
             if(!c.save())error="save_failed";
         }
         if(!chatPeer.isEmpty()&&!hasPeer(chatPeer))closeChat();
-        if(Set.of("service_offline","service_error","invalid_response","rate_limited","unauthorized").contains(error))error="";
+        if(Set.of("service_offline","service_error","invalid_response","rate_limited","unauthorized","state_refresh_pending").contains(error))error="";
+    }
+    // Drop access-dependent data without deleting the saved account or resetting HTTP backoff.
+    private static void forgetPrivateView(){
+        closeChat();self=null;friends=incoming=outgoing=blocked=List.of();fresh=false;lastRefresh=0;
+    }
+    private static List<Peer> without(List<Peer> peers,String id){
+        return peers.stream().anyMatch(p->p.id.equals(id))?peers.stream().filter(p->!p.id.equals(id)).toList():peers;
+    }
+    // The authenticated relay already acknowledged this relationship no longer exists.
+    // Do not depend on a second network round-trip before revoking local access.
+    private static void forgetRelation(String id){
+        friends=without(friends,id);incoming=without(incoming,id);outgoing=without(outgoing,id);
+        if(Objects.equals(id,chatPeer))closeChat();
+        publish();
     }
     private static boolean hasPeer(String id){return friends.stream().anyMatch(p->p.id.equals(id));}
     private static void loadChat(Session s,ChatPoll chat){
@@ -302,7 +317,7 @@ public final class SocialClient {
                 }
                 var data=deletion?json("confirm","DELETE"):byName||rename?json("name",body):(dm?json("id",p,"text",body):json("id",p));
                 var response=exchange(s.origin,s.account.token(),"/v1/"+action,data);
-                if((byName||rename)&&(!response.has("ok")||!response.get("ok").isJsonPrimitive()
+                if(!dm&&(!response.has("ok")||!response.get("ok").isJsonPrimitive()
                         ||!response.get("ok").getAsJsonPrimitive().isBoolean()||!response.get("ok").getAsBoolean()))throw new Failure("invalid_response");
                 long ack=0;
                 if(dm){
@@ -320,12 +335,25 @@ public final class SocialClient {
                     }
                     if(!current(s))return;
                     if(dm){acknowledgedSendId=ack;schedule.chatActivity(System.nanoTime());schedule.soon();}
-                    if(("remove".equals(action)||"block".equals(action))&&Objects.equals(p,chatPeer))closeChat();
+                    if("remove".equals(action)||"block".equals(action))forgetRelation(p);
                 }
-                if(!dm)refresh(s);
+                if(!dm){
+                    try{refresh(s);}
+                    catch(RuntimeException ex){synchronized(SocialClient.class){
+                        if(current(s)){
+                            fresh=false;penalize(ex);
+                            if(ex instanceof Failure f&&f.status==401){forgetPrivateView();err("unauthorized");}
+                            else err("state_refresh_pending"); // The write succeeded; only retry the read.
+                        }
+                    }}
+                }
             }catch(RuntimeException ex){synchronized(SocialClient.class){
                 if(current(s)){
-                    if(ex instanceof Failure f && (f.status==429||f.status==401))penalize(ex);
+                    if(ex instanceof Failure f){
+                        if(f.status==401){forgetPrivateView();penalize(ex);}
+                        else if(dm&&f.status==403&&"not_friends".equals(f.code)){forgetRelation(p);schedule.soon();}
+                        else if(f.status==429)penalize(ex);
+                    }
                     fail(ex);
                 }
             }}
