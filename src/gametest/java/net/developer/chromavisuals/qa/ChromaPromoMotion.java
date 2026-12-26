@@ -43,7 +43,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             world.getClientLevel().waitForChunksRender();
             ctx.waitFor(mc->mc.level!=null&&mc.player!=null&&mc.screen==null,300);
             var s=world.getServer();s.runCommand("gamemode creative @a");
-            s.runCommand("weather clear");s.runCommand("time set "+(AURA?13200:SHAPE?12500:WINTER?11800:5800));s.runCommand("time pause");
+            s.runCommand("weather clear");s.runCommand("time set "+(AURA?13200:SHAPE?12500:WINTER?11800:11500));s.runCommand("time pause");
             s.runCommand("fill -19 109 -24 19 109 24 minecraft:stone");
             s.runCommand("fill -19 110 -24 19 123 24 minecraft:air");
             String stone=AURA?"polished_blackstone":SHAPE?"polished_deepslate":WINTER?"stone_bricks":"moss_block";
@@ -68,13 +68,40 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     s.runCommand("setblock "+(x<0?-4:4)+" 111 "+(z+2)+" minecraft:lantern");
                 }
             } else {
-                for(int x:new int[]{-6,6})for(int z=-19;z<21;z+=7){
-                    s.runCommand("fill "+x+" 111 "+z+" "+x+" 116 "+z+" minecraft:cherry_log");
-                    s.runCommand("fill "+(x-4)+" 116 "+(z-3)+" "+(x+4)+" 117 "+(z+3)+" minecraft:cherry_leaves[persistent=true]");
-                    s.runCommand("fill "+(x-3)+" 118 "+(z-2)+" "+(x+3)+" 118 "+(z+2)+" minecraft:cherry_leaves[persistent=true]");
-                    s.runCommand("setblock "+(x<0?-4:4)+" 115 "+z+" minecraft:lantern[hanging=true]");
+                // Hand-built garden around genuine cherry features; no repeated slab canopy.
+                s.runCommand("fill -18 110 -23 18 110 23 minecraft:grass_block");
+                for(int z=-18;z<23;z++){
+                    int bend=(int)Math.round(1.5*Math.sin(z*0.22));
+                    for(int x=-2;x<=2;x++)s.runCommand("setblock "+(x+bend)+" 110 "+z+" minecraft:"+(((x+z)&3)==0?"mossy_cobblestone":"gravel"));
+                    for(int x:new int[]{-4,4})if((z+x)%3==0)s.runCommand("setblock "+(x+bend)+" 111 "+z+" minecraft:pink_petals[flower_amount=3]");
                 }
-                s.runCommand("fill -2 110 -21 2 110 22 minecraft:rooted_dirt");
+                for(int[] pt:new int[][]{{-7,17},{6,13},{-6,6},{8,3},{-8,-4},{5,-9},{-11,-12},{12,-16}}){
+                    int x=pt[0],z=pt[1];
+                    s.runCommand("place feature minecraft:cherry "+x+" 111 "+z);
+                }
+                // Roofed pavilion at the end of the walk.
+                s.runCommand("fill -7 110 -21 7 111 -13 minecraft:polished_andesite");
+                s.runCommand("fill -6 112 -20 6 112 -14 minecraft:cherry_planks");
+                for(int x:new int[]{-5,5})for(int z:new int[]{-19,-15}){
+                    s.runCommand("fill "+x+" 113 "+z+" "+x+" 117 "+z+" minecraft:stripped_cherry_log");
+                    s.runCommand("setblock "+(x<0?-4:4)+" 116 "+z+" minecraft:lantern[hanging=true]");
+                }
+                s.runCommand("fill -7 117 -21 7 117 -13 minecraft:deepslate_tiles");
+                s.runCommand("fill -6 118 -20 6 118 -14 minecraft:polished_deepslate");
+                s.runCommand("fill -5 119 -19 5 119 -15 minecraft:deepslate_tiles");
+                s.runCommand("fill -4 120 -18 4 120 -16 minecraft:polished_deepslate");
+                s.runCommand("fill -3 121 -17 3 121 -17 minecraft:deepslate_tile_slab");
+                // Small water garden, rocky banks, low warm lamps.
+                s.runCommand("fill 3 110 -4 12 110 7 minecraft:water");
+                for(int[] pt:new int[][]{{3,3},{4,7},{8,8},{12,-2},{10,-4},{3,-4}}){
+                    s.runCommand("setblock "+pt[0]+" 110 "+pt[1]+" minecraft:mossy_cobblestone");
+                    s.runCommand("setblock "+pt[0]+" 111 "+pt[1]+" minecraft:moss_carpet");
+                }
+                for(int[] pt:new int[][]{{4,4},{6,1},{9,-2},{8,6}})s.runCommand("setblock "+pt[0]+" 111 "+pt[1]+" minecraft:lily_pad");
+                for(int x:new int[]{-4,4})for(int z:new int[]{-11,9,18}){
+                    s.runCommand("setblock "+x+" 111 "+z+" minecraft:stone_brick_wall");
+                    s.runCommand("setblock "+x+" 112 "+z+" minecraft:lantern");
+                }
             }
             for(int z=-20;z<22;z+=4)s.runCommand("setblock 0 114 "+z+" minecraft:light[level=13]");
             s.runCommand("attribute @p minecraft:movement_speed base set "+(WINTER?"0.019":"0.007"));
