@@ -13,9 +13,15 @@ from pathlib import Path
 MOD = "net/developer/chromavisuals/"
 ASSETS = "assets/chromavisuals/"
 JLAYER = "META-INF/jars/jlayer-1.0.1.jar"
+JLAYER_NOTICES = "META-INF/licenses/jlayer-1.0.1/"
+# Unmodified upstream materials, copied as resources rather than loaded as mods.
+JLAYER_MATERIALS = {
+    JLAYER_NOTICES + "LGPL-2.0.txt": "cc535c21133c895b56b374c8a1dc1eb948d99003ed2b47372069456b62f42b24",
+    JLAYER_NOTICES + "jlayer-1.0.1-sources.zip": "ecde410fc8940ab5d8d5a1d5c585870a3a194f4001701e66a27b8dd8cb7b75ce",
+}
 REQUIRED_RESOURCES = (
     "fabric.mod.json", "chromavisuals.mixins.json",
-    "LICENSE_ChromaVisuals", "LICENSE_Roboto_OFL.txt", JLAYER,
+    "LICENSE_ChromaVisuals", "LICENSE_Roboto_OFL.txt", JLAYER, JLAYER_NOTICES + "NOTICE.txt",
     ASSETS + "icon.png", ASSETS + "textures/gui/logo.png",
     ASSETS + "lang/en_us.json", ASSETS + "lang/ru_ru.json",
     ASSETS + "font/ui.json", ASSETS + "font/ui.ttf",
@@ -95,6 +101,9 @@ def verify_jar(source, version, minecraft):
         names = zip_contents(jar)
         for path in REQUIRED_RESOURCES:
             required_file(jar, names, path)
+        for path, expected in JLAYER_MATERIALS.items():
+            data = required_file(jar, names, path)
+            require(hashlib.sha256(data).hexdigest() == expected, f"Changed JLayer material: {path}")
         for path in REQUIRED_CLASSES:
             java_25_class(jar, names, path)
 
