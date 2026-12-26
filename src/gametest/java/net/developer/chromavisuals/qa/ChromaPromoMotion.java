@@ -2,6 +2,12 @@ package net.developer.chromavisuals.qa;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import net.minecraft.client.Screenshot;
 import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.ModuleManager;
@@ -18,6 +24,9 @@ import org.lwjgl.glfw.GLFW;
  * Only used in the capture workflow. No external saves, skins, accounts, overlays, or audio. */
 public final class ChromaPromoMotion implements FabricClientGameTest {
     private static final Path OUT = Path.of(System.getenv("CV_CAPTURE_DIR"));
+    private final AtomicInteger pending=new AtomicInteger(), captured=new AtomicInteger();
+    private final AtomicReference<Throwable> captureFailure=new AtomicReference<>();
+    private final ExecutorService writers=Executors.newFixedThreadPool(2,r->{Thread t=new Thread(r,"Promo image writer");t.setDaemon(true);return t;});
     @Override public void runTest(ClientGameTestContext ctx) {
         ctx.waitForScreen(TitleScreen.class);
         require(FabricLoader.getInstance().getModContainer("chromavisuals").orElseThrow().getMetadata()
@@ -92,7 +101,8 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             ctx.waitTicks(45);
             mark("ready");
             System.out.println("CV_PROMO_READY real singleplayer render");
-            ctx.waitFor(mc -> Files.exists(OUT.resolve("started")),500);
+            try {Files.createDirectories(OUT.resolve("frames"));}catch(Exception e){throw new AssertionError(e);}
+            System.out.println("CV_PROMO_RENDER_TARGET_CAPTURE begin");
             boolean walk=false, jumped1=false, jumped2=false;
             double angle=0;
             long start=System.nanoTime();
@@ -100,7 +110,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             try {
                 while (true) {
                     double t=(System.nanoTime()-start)/1e9;
-                    if(t>14.0) break;
+                    if(t>12.2) break;
                     // Ease the real Free Look camera around a stationary-then-moving avatar.
                     double desired=100.0*Math.sin(Math.min(1.0,t/12.0)*Math.PI/2);
                     double delta=desired-angle;
@@ -116,18 +126,43 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     if(walk && t>=9.0) {ctx.getInput().releaseKey(GLFW.GLFW_KEY_W);walk=false;}
                     if(!jumped1 && t>=4.1) {ctx.getInput().holdKeyFor(GLFW.GLFW_KEY_SPACE,2);jumped1=true;}
                     if(!jumped2 && t>=7.0) {ctx.getInput().holdKeyFor(GLFW.GLFW_KEY_SPACE,2);jumped2=true;}
+                    if(captureFailure.get()!=null) throw new AssertionError(captureFailure.get());
+                    if(pending.get()<4) capture(ctx,start);
                     ctx.waitTicks(1);
                 }
                 double endZ=ctx.computeOnClient(mc -> mc.player.getZ());
                 require(Math.abs(endZ-startZ)>3.0,"avatar failed to walk");
                 require(jumped1 && jumped2,"jump script incomplete");
                 System.out.println("CV_PROMO_MOTION_PASS displacement="+(endZ-startZ));
+                ctx.waitFor(mc -> pending.get()==0,240);
+                if(captureFailure.get()!=null) throw new AssertionError(captureFailure.get());
+                require(captured.get()>=100,"insufficient original rendered frames "+captured.get());
+                System.out.println("CV_PROMO_FRAME_COUNT "+captured.get());
+                writers.shutdown();
                 mark("complete");
-                ctx.waitFor(mc -> Files.exists(OUT.resolve("recorded")),240);
             } finally {if(walk)ctx.getInput().releaseKey(GLFW.GLFW_KEY_W);}
         }
         ctx.waitFor(mc -> mc.level == null && mc.player == null,200);
         System.out.println("CV_PROMO_COMPLETE");
+    }
+    /** Official Minecraft readback, as in the earlier normal-frame QA tests.
+     * Samples successive actual main target frames; never re-renders or paints synthetic frames. */
+    private void capture(ClientGameTestContext ctx,long start) {
+        final int index=captured.incrementAndGet();
+        pending.incrementAndGet();
+        ctx.runOnClient(mc -> {
+            long micros=(System.nanoTime()-start)/1000L;
+            Path target=OUT.resolve("frames").resolve(String.format(Locale.ROOT,"%09d-%05d.png",micros,index));
+            Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> {
+                try {
+                    writers.execute(() -> {
+                        try(image){image.writeToFile(target);}
+                        catch(Throwable e){captureFailure.compareAndSet(null,e);}
+                        finally{pending.decrementAndGet();}
+                    });
+                } catch(Throwable e){image.close();captureFailure.compareAndSet(null,e);pending.decrementAndGet();}
+            });
+        });
     }
     private static void mark(String name) {
         try {Files.createDirectories(OUT);Files.writeString(OUT.resolve(name),"ok");}

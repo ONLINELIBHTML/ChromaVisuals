@@ -3,54 +3,39 @@ set -euo pipefail
 export CV_CAPTURE_DIR="$PWD/promo-capture"
 mkdir -p "$CV_CAPTURE_DIR"
 cd "$GITHUB_WORKSPACE"
-./gradlew --no-daemon runClientGameTest --stacktrace > "$CV_CAPTURE_DIR/client.log" 2>&1 &
-launcher=$!
-trap 'kill "$launcher" 2>/dev/null || true' EXIT
-# Wait for the production client to finish loading the synthetic arena.
-for ((i=0; i<420; i++)); do
-  test -f "$CV_CAPTURE_DIR/ready" && break
-  kill -0 "$launcher" || { tail -100 "$CV_CAPTURE_DIR/client.log"; exit 1; }
-  sleep 1
-done
-test -f "$CV_CAPTURE_DIR/ready" || { tail -100 "$CV_CAPTURE_DIR/client.log"; exit 1; }
-xwininfo -root -tree > "$CV_CAPTURE_DIR/windows.txt"
-# The explicit 1280x720 resize uses Fabric's supported game test input API.
-window=$(python3 - "$CV_CAPTURE_DIR/windows.txt" <<'PY'
-import sys,re
-text=open(sys.argv[1]).read()
-rows=[line for line in text.splitlines() if re.search(r'\b1280x720[+-]',line) and re.match(r'\s*0x[0-9a-f]+',line)]
-if not rows:
-    print(text,file=sys.stderr)
-    raise SystemExit("No 1280x720 rendered game window found")
-named=[r for r in rows if re.search(r'Minecraft|ChromaVisuals',r,re.I)]
-print((named or rows)[-1].split()[0])
-PY
-)
-echo "Recording window $window"
-xwininfo -id "$window" >> "$CV_CAPTURE_DIR/windows.txt"
-ffmpeg -nostdin -hide_banner -loglevel warning -f x11grab -draw_mouse 0 -framerate 24 -window_id "$window" -video_size 1280x720 -i "$DISPLAY" -t 12 -an -c:v libx264 -threads 2 -preset ultrafast -crf 18 -pix_fmt yuv420p -movflags +faststart "$CV_CAPTURE_DIR/ChromaVisuals-RC5-gameplay.mp4" > "$CV_CAPTURE_DIR/capture.log" 2>&1 &
-recorder=$!
-# Handshake: only after the screen recorder is active should the orbit/walking begin.
-sleep 0.3
-kill -0 "$recorder"
-touch "$CV_CAPTURE_DIR/started"
-wait "$recorder"
-touch "$CV_CAPTURE_DIR/recorded"
-wait "$launcher" || { tail -150 "$CV_CAPTURE_DIR/client.log"; exit 1; }
-trap - EXIT
+./gradlew --no-daemon runClientGameTest --stacktrace > "$CV_CAPTURE_DIR/client.log" 2>&1 || { tail -150 "$CV_CAPTURE_DIR/client.log"; exit 1; }
+# Fabric's test window can be intentionally hidden. Read the normal main render target
+# via Minecraft's built-in Screenshot API instead of trying to show/record a hidden X window.
 test -f "$CV_CAPTURE_DIR/complete"
-grep -F 'CV_PROMO_MOTION_PASS' "$CV_CAPTURE_DIR/client.log"
-grep -F 'CV_PROMO_COMPLETE' "$CV_CAPTURE_DIR/client.log"
+grep -E 'CV_PROMO_MOTION_PASS|CV_PROMO_FRAME_COUNT|CV_PROMO_COMPLETE' "$CV_CAPTURE_DIR/client.log"
 accepted=$(find build run -type f -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)
 test -z "$accepted" || { echo "Unexpected EULA acceptance"; exit 1; }
+python3 - "$CV_CAPTURE_DIR" <<'PY'
+import pathlib,sys,hashlib,json
+out=pathlib.Path(sys.argv[1])
+files=sorted((out/'frames').glob('*.png'))
+assert len(files)>=100,len(files)
+clock=[int(f.name.split('-')[0])/1e6 for f in files]
+assert 11.8<clock[-1]-clock[0]<12.6,(clock[0],clock[-1])
+hashes=[hashlib.sha256(p.read_bytes()).hexdigest() for p in files]
+assert len(set(hashes))>=100
+rows=['ffconcat version 1.0']
+for i,f in enumerate(files):
+    rows.append("file 'frames/"+f.name+"'")
+    rows.append('duration %.6f' % max(0.001,clock[i+1]-clock[i] if i+1<len(files) else 1/24))
+rows.append("file 'frames/"+files[-1].name+"'")
+(out/'frames.ffconcat').write_text('\n'.join(rows)+'\n')
+(out/'source-frames.json').write_text(json.dumps({"source":"Minecraft normal main render target (official Screenshot API)","frames":len(files),"distinct":len(set(hashes)),"span":clock[-1]-clock[0],"frameTimes":clock},indent=2))
+print("Captured",len(files),"normal render frames,",len(set(hashes)),"distinct,",clock[-1]-clock[0],"seconds")
+PY
 clip="$CV_CAPTURE_DIR/ChromaVisuals-RC5-gameplay.mp4"
+ffmpeg -v error -f concat -safe 0 -i "$CV_CAPTURE_DIR/frames.ffconcat" -t 12 -vf "fps=24,scale=1280:720:flags=lanczos,setsar=1" -an -c:v libx264 -threads 2 -preset fast -crf 17 -pix_fmt yuv420p -movflags +faststart "$clip"
 ffprobe -v error -show_streams -show_format -of json "$clip" > "$CV_CAPTURE_DIR/ffprobe.json"
 ffmpeg -v error -i "$clip" -map 0:v:0 -f framemd5 "$CV_CAPTURE_DIR/decoded.txt"
 ffmpeg -v error -i "$clip" -vf "fps=1/3,scale=480:-1,tile=2x2" -frames:v 1 "$CV_CAPTURE_DIR/contact.jpg"
 python3 - "$CV_CAPTURE_DIR" <<'PY'
 import json,sys,pathlib
-p=pathlib.Path(sys.argv[1])
-m=json.loads((p/'ffprobe.json').read_text())
+p=pathlib.Path(sys.argv[1]); m=json.loads((p/'ffprobe.json').read_text())
 assert len(m['streams'])==1 and m['streams'][0]['codec_type']=='video',m
 assert (m['streams'][0]['width'],m['streams'][0]['height'])==(1280,720),m
 assert 11.5<=float(m['format']['duration'])<=12.5,m
