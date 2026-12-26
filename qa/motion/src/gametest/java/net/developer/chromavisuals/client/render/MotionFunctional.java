@@ -1,6 +1,10 @@
 package net.developer.chromavisuals.client.render;
 
 import java.lang.reflect.Field;
+import java.util.HashSet;
+import java.util.concurrent.atomic.AtomicReference;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
 import org.joml.Matrix4f;
 import net.developer.chromavisuals.module.effects.CloudsHazeModule;
 import net.developer.chromavisuals.module.effects.OptimizationModule;
@@ -42,8 +46,37 @@ public final class MotionFunctional implements FabricClientGameTest {
     }
     private static void check(boolean yes,String reason) { if (!yes) throw new AssertionError(reason); }
 
+    private record Rgb(int w,int h,int[] pixels) {}
+    private static void readRgb(Minecraft mc,AtomicReference<Rgb> destination) {
+        // Capture commands are submitted before and after the tested pass sequence on one render
+        // thread. No advancing world time, GUI text or natural render is interleaved.
+        Screenshot.takeScreenshot(mc.getMainRenderTarget(),image->{
+            try(image) {
+                int w=image.getWidth(), h=image.getHeight(), i=0;
+                int[] rgb=new int[w*h];
+                for(int y=0;y<h;y++)for(int x=0;x<w;x++)rgb[i++]=image.getPixel(x,y)&0xFFFFFF;
+                destination.set(new Rgb(w,h,rgb));
+            }
+        });
+    }
+    private static void compareRgb(Rgb a,Rgb b) {
+        check(a.w==b.w && a.h==b.h && a.w*a.h>4096,"capture size");
+        HashSet<Integer> seen=new HashSet<>();int changed=0,maxDelta=0;
+        for(int i=0;i<a.pixels.length;i++) {
+            int old=a.pixels[i], actual=b.pixels[i];
+            if(seen.size()<64)seen.add(old);
+            if(old!=actual)changed++;
+            for(int shift=0;shift<=16;shift+=8)maxDelta=Math.max(maxDelta,Math.abs(((old>>shift)&255)-((actual>>shift)&255)));
+        }
+        System.out.printf("CV_MOTION_RGB mode=%s width=%d height=%d samples=%d inputColorsAtLeast=%d changed=%d maxChannelDelta=%d%n",
+                BASELINE?"baseline":"candidate",a.w,a.h,a.pixels.length,seen.size(),changed,maxDelta);
+        check(seen.size()>=16,"blank or uniform test image");
+        check(changed==0,"still camera changed RGB relative to the same framebuffer input");
+    }
+
     @Override public void runTest(ClientGameTestContext ctx) {
         ctx.waitForScreen(TitleScreen.class);
+        var rgbBefore=new AtomicReference<Rgb>(); var rgbAfter=new AtomicReference<Rgb>();
         ctx.getInput().resizeWindow(720,480);
         try (TestSingleplayerContext world=ctx.worldBuilder().create()) {
             world.getClientLevel().waitForChunksRender();
@@ -63,7 +96,9 @@ public final class MotionFunctional implements FabricClientGameTest {
                 MotionBlurModule.INSTANCE.setEnabled(true);
                 render(p,16);
                 check(drawn()==0,"blurred first frame");
+                readRgb(mc,rgbBefore);
                 for (int n=0;n<60;n++) render(p,16);
+                readRgb(mc,rgbAfter);
                 int still=drawn();
                 check(still==(BASELINE?60:0),"60 still frames, observed draws="+still);
                 if(!BASELINE)check(read("copy")==null,"allocated a texture for untouched camera");
@@ -89,6 +124,8 @@ public final class MotionFunctional implements FabricClientGameTest {
                 check(read("copy")==null && drawn()==0,"disable did not clear render guard and texture");
                 System.out.println("CV_MOTION_PASS mode="+(BASELINE?"baseline":"candidate")+" stationaryFrames=60 stationaryDraws="+still+" zoom=ok jitter=ok idleRelease=ok reset=ok");
             });
+            ctx.waitFor(mc -> rgbBefore.get()!=null && rgbAfter.get()!=null,150);
+            compareRgb(rgbBefore.get(),rgbAfter.get());
         }
     }
 }
