@@ -278,7 +278,14 @@ public final class SocialClient {
         busy=true;error="";publish();
         IO.execute(()->{
             try{
-                if(!current(s))return;
+                synchronized(SocialClient.class){
+                    if(!current(s))return;
+                    // A preceding in-flight poll may have learned of a throttle after this action was queued.
+                    if(!schedule.mayContact(System.nanoTime())){
+                        if(error.isEmpty())err("rate_limited");
+                        return;
+                    }
+                }
                 var data=deletion?json("confirm","DELETE"):(dm?json("id",p,"text",body):json("id",p));
                 var response=exchange(s.origin,s.account.token(),"/v1/"+action,data);
                 long ack=0;

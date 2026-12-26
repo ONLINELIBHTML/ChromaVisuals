@@ -71,3 +71,7 @@ JSON, UTF-8. Для POST строго `Content-Type: application/json`, до 8 
 | GET /v1/messages?peer=ID&after=0 | ID друга, числовой курсор (по умолчанию 0) | `{messages:[{id,from,to,text,ts}]}`. Не более 100 на страницу, oldest first; передать последний id как after |
 | POST /v1/messages | `{id,text}` | `{message:{id,from,to,text,ts}}`, ts в UNIX-секундах |
 | POST /v1/account/delete | `{"confirm":"DELETE"}` | удалить собственный профиль и отозвать его токен |
+
+### Бесплатный вариант общего хостинга
+
+Для ограниченной бесплатной беты доступна отдельная реализация [Cloudflare Workers + SQLite Durable Object](cloudflare/README.md), совместимая с теми же клиентами. Обе реализации поддерживают `POST /v1/sync`: тело heartbeat плюс необязательные `peer` и `after` (целое JSON-число от 0), возвращается полный state и поля `messages`, `messagesError`. Некорректный курсор/peer или непринятая дружба влияют только на чтение чата. Локальный Python остается самостоятельным вариантом; без реально подтверждённого общего HTTPS URL нет публичного сервера.

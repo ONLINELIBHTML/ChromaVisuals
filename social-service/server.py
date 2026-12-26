@@ -200,6 +200,72 @@ class Store:
             "SELECT count(*) FROM edges WHERE a=? OR b=?", (who, who)
         ).fetchone()[0]
 
+    def state(self, db, user, name, now):
+        friends = []
+        incoming = []
+        outgoing = []
+        records = db.execute(
+            """SELECT u.id,u.name,u.seen,u.server,e.requester,e.accepted
+            FROM edges e JOIN users u ON u.id=CASE WHEN e.a=? THEN e.b ELSE e.a END
+            WHERE e.a=? OR e.b=? ORDER BY u.name COLLATE NOCASE,u.id""",
+            (user, user, user),
+        )
+        for v in records:
+            peer = {"id": v["id"], "name": v["name"]}
+            if v["accepted"]:
+                online = v["seen"] > 0 and v["seen"] > now - self.ttl
+                peer.update(
+                    online=online, server=v["server"] if online else None
+                )
+                friends.append(peer)
+            else:
+                (outgoing if v["requester"] == user else incoming).append(peer)
+        blocked = [
+            dict(v)
+            for v in db.execute(
+                """SELECT u.id,u.name FROM users u JOIN blocks b
+            ON u.id=b.peer WHERE b.owner=? ORDER BY u.name COLLATE NOCASE,u.id""",
+                (user,),
+            )
+        ]
+        return {
+            "self": {"id": user, "name": name},
+            "friends": friends,
+            "incoming": incoming,
+            "outgoing": outgoing,
+            "blocked": blocked,
+        }
+
+    def presence(self, db, user, obj, now):
+        flag = obj.get("online")
+        share = obj.get("shareServer", False)
+        if not isinstance(flag, bool) or not isinstance(share, bool):
+            raise Error(400, "invalid_presence")
+        addr = (
+            valid_server(obj["server"])
+            if flag and share and obj.get("server")
+            else None
+        )
+        db.execute(
+            "UPDATE users SET seen=?,server=? WHERE id=?",
+            (now if flag else 0, addr, user),
+        )
+
+    def chat(self, db, user, peer, after, now):
+        if not isinstance(peer, str) or not ID.fullmatch(peer) or peer == user:
+            raise Error(400, "invalid_peer")
+        if isinstance(after, str) and re.fullmatch("[0-9]{1,16}", after):
+            after = int(after)
+        if type(after) is not int or not (0 <= after <= 9007199254740991):
+            raise Error(400, "invalid_cursor")
+        a, b = sorted((user, peer))
+        if not db.execute("SELECT 1 FROM edges WHERE a=? AND b=? AND accepted=1", (a, b)).fetchone():
+            raise Error(403, "not_friends")
+        rows = db.execute("""SELECT id,sender,text,ts FROM messages WHERE a=? AND b=? AND id>?
+                             AND ts>=? ORDER BY id LIMIT 100""", (a, b, after, now-MAX_AGE))
+        return [{"id": mid, "from": sender, "to": b if sender == a else a, "text": text, "ts": ts}
+                for mid,sender,text,ts in rows]
+
     def action(self, verb, path, q, obj, auth, ip):
         now = int(time.time())
         with contextlib.closing(self.connect()) as db, db:
@@ -244,55 +310,22 @@ class Store:
             user, name = row
             self.rates.take(("api", user), 150, 60)
             if path == "/v1/state" and verb == "GET":
-                friends = []
-                incoming = []
-                outgoing = []
-                records = db.execute(
-                    """SELECT u.id,u.name,u.seen,u.server,e.requester,e.accepted
-                    FROM edges e JOIN users u ON u.id=CASE WHEN e.a=? THEN e.b ELSE e.a END
-                    WHERE e.a=? OR e.b=? ORDER BY u.name COLLATE NOCASE,u.id""",
-                    (user, user, user),
-                )
-                for v in records:
-                    peer = {"id": v["id"], "name": v["name"]}
-                    if v["accepted"]:
-                        online = v["seen"] > now - self.ttl
-                        peer.update(
-                            online=online, server=v["server"] if online else None
-                        )
-                        friends.append(peer)
-                    else:
-                        (outgoing if v["requester"] == user else incoming).append(peer)
-                blocked = [
-                    dict(v)
-                    for v in db.execute(
-                        """SELECT u.id,u.name FROM users u JOIN blocks b
-                    ON u.id=b.peer WHERE b.owner=? ORDER BY u.name COLLATE NOCASE,u.id""",
-                        (user,),
-                    )
-                ]
-                return 200, {
-                    "self": {"id": user, "name": name},
-                    "friends": friends,
-                    "incoming": incoming,
-                    "outgoing": outgoing,
-                    "blocked": blocked,
-                }
-            if path == "/v1/presence" and verb == "POST":
-                flag = obj.get("online")
-                share = obj.get("shareServer", False)
-                if not isinstance(flag, bool) or not isinstance(share, bool):
-                    raise Error(400, "invalid_presence")
-                addr = (
-                    valid_server(obj["server"])
-                    if flag and share and obj.get("server")
-                    else None
-                )
-                db.execute(
-                    "UPDATE users SET seen=?,server=? WHERE id=?",
-                    (now if flag else 0, addr, user),
-                )
-                return 200, {"ok": True}
+                return 200, self.state(db, user, name, now)
+            if path in ("/v1/presence", "/v1/sync") and verb == "POST":
+                self.presence(db, user, obj, now)
+                if path == "/v1/presence":
+                    return 200, {"ok": True}
+                out = self.state(db, user, name, now)
+                messages, failure = [], None
+                if obj.get("peer") is not None:
+                    try:
+                        after = obj.get("after", 0)
+                        if type(after) is not int:
+                            raise Error(400, "invalid_cursor")
+                        messages = self.chat(db, user, obj["peer"], after, now)
+                    except Error as exc:
+                        failure = exc.code
+                return 200, {**out, "messages": messages, "messagesError": failure}
             if path == "/v1/account/delete" and verb == "POST":
                 if obj.get("confirm") != "DELETE":
                     raise Error(400, "confirmation_required")
@@ -328,15 +361,7 @@ class Store:
                     }
 
                 if verb == "GET":
-                    after = q.get("after", ["0"])[0]
-                    if not re.fullmatch("[0-9]{1,18}", after):
-                        raise Error(400, "invalid_cursor")
-                    rows = db.execute(
-                        """SELECT id,sender,text,ts FROM messages WHERE a=? AND b=? AND id>?
-                                      AND ts>=? ORDER BY id LIMIT 100""",
-                        (a, b, int(after), now - MAX_AGE),
-                    )
-                    return 200, {"messages": [as_msg(*m) for m in rows]}
+                    return 200, {"messages": self.chat(db, user, peer, q.get("after", ["0"])[0], now)}
                 text = valid_message(obj.get("text"))
                 self.rates.take(("dm", user), 30, 60)
                 mid = db.execute(

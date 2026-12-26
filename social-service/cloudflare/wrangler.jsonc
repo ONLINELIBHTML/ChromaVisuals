@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "chroma-social",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "PRESENCE_TTL": "75",
+    "MAX_USERS": "2000"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SOCIAL", "class_name": "SocialStore" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SocialStore"] }
+  ]
+}
