@@ -16,7 +16,7 @@ files=sorted((out/'frames').glob('*.png'))
 assert len(files)==count,len(files)
 assert [f.name for f in files]==[f"{i:05d}.png" for i in range(count)]
 dim=struct.unpack(">II",files[0].read_bytes()[16:24])
-assert dim==(720,1280),dim
+assert dim==(1024,1280),dim
 hashes=[hashlib.sha256(f.read_bytes()).hexdigest() for f in files]
 assert len(set(hashes))==count,(len(set(hashes)),len(files))
 (out/'source-sha256.txt').write_text('\n'.join(h+"  "+f.name for h,f in zip(hashes,files))+'\n')
@@ -40,7 +40,7 @@ python3 - "$CV_CAPTURE_DIR" <<'PY'
 import json,sys,pathlib,os
 count=int(os.environ['CV_FRAME_COUNT']); p=pathlib.Path(sys.argv[1]); m=json.loads((p/'ffprobe.json').read_text()); s=m['streams'][0]
 assert len(m['streams'])==1 and s['codec_type']=='video'
-assert (s['width'],s['height'])==(720,1280) and s['r_frame_rate']=='30/1' and int(s['nb_frames'])==count,m
+assert (s['width'],s['height'])==(1024,1280) and s['r_frame_rate']=='30/1' and int(s['nb_frames'])==count,m
 assert abs(float(m['format']['duration'])-count/30)<0.002
 rows=[x.split(',')[-1].strip() for x in (p/'decoded.txt').read_text().splitlines() if x and x[0]!='#']
 assert len(rows)==len(set(rows))==count

@@ -16,8 +16,6 @@ jobs:
         include:
           - scene: koi
             frames: 240
-          - scene: crosshair
-            frames: 240
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     env:

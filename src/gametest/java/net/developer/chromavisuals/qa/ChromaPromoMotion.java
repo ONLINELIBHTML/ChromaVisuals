@@ -19,7 +19,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
     public static final String SCENE=System.getenv("CV_SCENE");
     public static final int COUNT=Integer.parseInt(System.getenv("CV_FRAME_COUNT"));
     public static final boolean KOI="koi".equals(SCENE);
-    public static final double ANGLE=KOI?42:-9;
+    public static final double ANGLE=KOI?97:-9;
     static void crosshair(boolean second) {
         CustomCrosshairModule m=CustomCrosshairModule.INSTANCE;
         m.size.set(second?9:8);m.thickness.set(second?2:3);m.gap.set(second?5:2);
@@ -33,7 +33,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
         ctx.waitForScreen(TitleScreen.class);
         require(KOI||"crosshair".equals(SCENE),"unknown scene");
         require(FabricLoader.getInstance().getModContainer("chromavisuals").orElseThrow().getMetadata().getVersion().getFriendlyString().equals("1.0.0-beta.16-rc.5"),"wrong RC.5");
-        ctx.getInput().resizeWindow(720,1280);
+        ctx.getInput().resizeWindow(1024,1280);
         try(TestSingleplayerContext world=ctx.worldBuilder().create()) {
             world.getClientLevel().waitForChunksRender();
             ctx.waitFor(mc->mc.level!=null&&mc.player!=null&&mc.screen==null,300);
@@ -86,7 +86,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                 } else {crosshair(false);enable("Custom Crosshair");}
                 mc.options.setCameraType(KOI?CameraType.THIRD_PERSON_BACK:CameraType.FIRST_PERSON);
                 if(!KOI)set("Free Look","View","1");
-                set("Free Look","Distance","2.8");enable("Free Look");FreeLookModule.INSTANCE.onActivationKey(true);
+                set("Free Look","Distance","4.6");enable("Free Look");FreeLookModule.INSTANCE.onActivationKey(true);
                 require(FreeLookModule.INSTANCE.isActive(),"free look inactive");
                 FreeLookModule.resetOffsets();FreeLookModule.INSTANCE.addMouse(ANGLE/.15,0);
             });
