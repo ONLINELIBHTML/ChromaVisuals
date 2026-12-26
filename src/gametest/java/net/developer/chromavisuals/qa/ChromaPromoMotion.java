@@ -19,7 +19,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
     public static final String SCENE=System.getenv("CV_SCENE");
     public static final int COUNT=Integer.parseInt(System.getenv("CV_FRAME_COUNT"));
     static final boolean HAT="hat".equals(SCENE), CAPE="cape".equals(SCENE), ROUTE="route".equals(SCENE);
-    static final double ANGLE=HAT?141:CAPE?-25:18;
+    static final double ANGLE=HAT?141:CAPE?-6:18;
     static boolean contrasted;
     static void contrast(){
         if(HAT){set("China Hat","Style","3");}
@@ -53,6 +53,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     for(int x:new int[]{-6,6}){
                         s.runCommand("fill "+x+" 111 "+z+" "+x+" 114 "+z+" minecraft:quartz_pillar");
                         s.runCommand("setblock "+x+" 115 "+z+" minecraft:pearlescent_froglight");
+                        for(int dx:new int[]{-1,1}){s.runCommand("setblock "+(x+dx)+" 110 "+z+" minecraft:moss_block");s.runCommand("setblock "+(x+dx)+" 111 "+z+" minecraft:pink_petals");}
                     }
                 }
             } else {
@@ -70,7 +71,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             }
             for(int z=-23;z<23;z+=5)s.runCommand("setblock 0 114 "+z+" minecraft:light[level=14]");
             s.runCommand("attribute @p minecraft:movement_speed base set 0.010");
-            s.runCommand("tp @a 0.5 111 17.5 180 "+(HAT?8:CAPE?7:0));
+            s.runCommand("tp @a 0.5 111 17.5 180 "+(HAT?8:CAPE?17:0));
             ctx.waitFor(mc->mc.player!=null&&Math.abs(mc.player.getY()-111)<0.05&&Math.abs(mc.player.getZ()-17.5)<.15,300);
             world.getClientLevel().waitForChunksRender();
             ctx.runOnClient(mc->{
@@ -87,7 +88,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                 }
                 mc.options.setCameraType(ROUTE?CameraType.FIRST_PERSON:CameraType.THIRD_PERSON_BACK);
                 if(ROUTE)set("Free Look","View","1");
-                set("Free Look","Distance",CAPE?"2.9":"3.4");enable("Free Look");FreeLookModule.INSTANCE.onActivationKey(true);
+                set("Free Look","Distance",CAPE?"5.2":"3.4");enable("Free Look");FreeLookModule.INSTANCE.onActivationKey(true);
                 require(FreeLookModule.INSTANCE.isActive(),"free look inactive");
                 FreeLookModule.resetOffsets();FreeLookModule.INSTANCE.addMouse(ANGLE/.15,0);
             });
