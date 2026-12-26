@@ -424,7 +424,14 @@ public class MyModMenuScreen extends MenuScreenBase {
         String result=ChromaEngine.meter.result();
         tools.add(new Widgets.Button(ru?"Локальные профили":"Local profiles",Widgets.Button.PRIMARY,
                 () -> Minecraft.getInstance().setScreen(new ConfigsScreen(this))).size(width,24));
-        tools.add(new Widgets.TextBlock(this.font,ChromaEngine.stats()+"   "+result,width,UiTheme.TEXT_DIM));
+        tools.add(new Widgets.TextBlock(this.font,(ru?"Сейчас: ":"Live: ")+ChromaEngine.stats(),width,UiTheme.TEXT_DIM));
+        if (!result.isEmpty()) {
+            tools.add(new Widgets.TextBlock(this.font,(ru?"Последний замер: ":"Last run: ")+result,width,UiTheme.TEXT_DIM));
+            if (!ChromaEngine.benchmarkReport().isEmpty()) {
+                tools.add(new Widgets.Button(ru?"Скопировать результат и настройки":"Copy result and settings",Widgets.Button.NEUTRAL,
+                        () -> Minecraft.getInstance().keyboardHandler.setClipboard(ChromaEngine.benchmarkReport())).size(width,23));
+            }
+        }
         tools.add(new Widgets.Button(ChromaEngine.meter.running() ?
                 (ru?"Закрой меню для замера":"Close menu to measure") :
                 (ru?"Замер FPS и P99  ·  20 секунд":"Benchmark FPS and P99  ·  20 s"),Widgets.Button.PRIMARY,()->{

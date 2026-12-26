@@ -2,6 +2,17 @@ package net.developer.chromavisuals.module.effects;
 
 public class ProfileChecks {
     public static void main(String[] args) {
+        // An intentional 30 FPS cap must not ratchet a 60-target Adaptive scene down.
+        int cap30 = PerformanceProfile.effectiveTarget(60, 30, false);
+        assert cap30 == 30 && PerformanceProfile.effectiveTarget(120, 240, true) == 30;
+        assert PerformanceProfile.effectiveTarget(20, 240, true) == 20;
+        assert PerformanceProfile.effectiveTarget(28, 10, false) == 10;
+        var capped = new PerformanceProfile.Adaptive();
+        int distance = 10;
+        for (int i=0;i<80;i++) distance=capped.sample(30,cap30,distance,4,10);
+        assert distance == 10 && capped.detail == 2;
+        for (int i=0;i<80;i++) distance=capped.sample(12,cap30,distance,4,10);
+        assert distance == 4 && capped.detail == 0;
         var pressure=new PerformanceProfile.Pressure();
         pressure.sample(12,400,1000);
         assert pressure.cap(16)==4 && pressure.detail(2)==0;

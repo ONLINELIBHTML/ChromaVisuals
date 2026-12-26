@@ -28,6 +28,13 @@ enum PerformanceProfile {
         this.sodium = sodium;
     }
 
+    /** Deliberate caps are not evidence of insufficient GPU/CPU capacity. */
+    static int effectiveTarget(int requested, int fpsCap, boolean battery) {
+        int target = Math.max(1, requested);
+        if (fpsCap > 0) target = Math.min(target, fpsCap);
+        return battery ? Math.min(target, 30) : target;
+    }
+
     // Снижаем нагрузку быстро, восстанавливаем по одной ступени после устойчивых замеров.
     static final class Pressure {
         private int level, good;
