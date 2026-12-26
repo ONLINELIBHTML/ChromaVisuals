@@ -19,7 +19,12 @@ public final class SocialHttp {
     private SocialHttp() {}
     static final class Failure extends RuntimeException {
         final String code;
-        Failure(String code) { super(code); this.code = code; }
+        final int status;
+        final long retryAfterSeconds;
+        Failure(String code) {this(code,0,0);}
+        Failure(String code,int status,long retryAfterSeconds) {
+            super(code); this.code=code;this.status=status;this.retryAfterSeconds=retryAfterSeconds;
+        }
     }
     public static String origin(String raw) {
         try {
@@ -71,7 +76,7 @@ public final class SocialHttp {
         var o=new JsonObject();
         for(int i=0;i<values.length;i+=2) {
             String k=(String)values[i]; Object v=values[i+1];
-            if(v==null)o.add(k,JsonNull.INSTANCE);else if(v instanceof Boolean b)o.addProperty(k,b);else o.addProperty(k,(String)v);
+            if(v==null)o.add(k,JsonNull.INSTANCE);else if(v instanceof Boolean b)o.addProperty(k,b);else if(v instanceof Number n)o.addProperty(k,n);else o.addProperty(k,(String)v);
         }
         return o;
     }
@@ -83,12 +88,21 @@ public final class SocialHttp {
         CompletableFuture<HttpResponse<byte[]>> future=Engine.CLIENT.sendAsync(builder.build(),info->new Limited());
         try {
             var r=future.get(9,TimeUnit.SECONDS);
+            int status=r.statusCode();
+            long wait=0;
+            try {wait=Long.parseLong(r.headers().firstValue("Retry-After").orElse("0"));}
+            catch(NumberFormatException bad){
+                try {wait=Duration.between(java.time.Instant.now(),java.time.ZonedDateTime.parse(
+                        r.headers().firstValue("Retry-After").orElse(""),java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()).getSeconds();}
+                catch(RuntimeException ignored){}
+            }
+            if(status==429)throw new Failure("rate_limited",status,wait);
             JsonObject out;
             try {out=JsonParser.parseString(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(r.body())).toString()).getAsJsonObject();}
-            catch(RuntimeException|CharacterCodingException bad){throw new Failure("invalid_response");}
+            catch(RuntimeException|CharacterCodingException bad){throw new Failure(status==401||status==403?"unauthorized":"invalid_response",status,wait);}
             if(r.statusCode()/100!=2) {
                 String err=out.has("error") && out.get("error").isJsonPrimitive()?out.get("error").getAsString():"service_error";
-                throw new Failure(err.matches("[a-z_]{1,40}")?err:"service_error");
+                throw new Failure(err.matches("[a-z_]{1,40}")?err:"service_error",status,wait);
             }
             return out;
         } catch(InterruptedException e) {

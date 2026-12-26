@@ -37,6 +37,7 @@ public final class SocialScreen extends MenuScreenBase {
         this.parent = parent;
         relay = Objects.toString(SocialClient.origin(), "");
         page = SocialClient.state().self() == null ? Page.ACCOUNT : Page.PEOPLE;
+        SocialClient.refreshSoon();
     }
     @Override protected int preferredWidth() { return 486; }
     @Override protected int preferredHeight() { return 336; }
@@ -50,6 +51,7 @@ public final class SocialScreen extends MenuScreenBase {
         if (next != Page.CHAT) SocialClient.closeChat();
         if (next != Page.CHAT && next != Page.MANAGE) peerId = "";
         page = next; confirm = ""; notice = ""; follow = true;
+        if(next==Page.PEOPLE || next==Page.REQUESTS)SocialClient.refreshSoon();
         scroll.resetScroll(); requestRebuild();
     }
     private Peer peer(Snapshot s) {

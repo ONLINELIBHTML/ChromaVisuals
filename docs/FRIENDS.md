@@ -19,3 +19,9 @@
 **English.** Open the menu (**J** by default) → **HUD → Friends → settings → Manage friends**. Enter a Minecraft username and press Add friend or Enter. Enable **Show offline** to include or remove absent friends. Online names default to green and offline names to gray; both colors are independent. Open chat to drag the HUD, use the wheel to scale it and right-click it to turn a page when the list is long.
 
 Presence means listed on this connection, not global Minecraft activity. The local address book binds known profiles by UUID, never saves presence and is not shared with module profiles. A server providing a different UUID will not be treated as the same bound friend.
+
+## Бюджет сети / Network budget
+
+Фоновая синхронизация отправляет один запрос раз в 36–40 секунд вместо двух запросов каждые 12 секунд. При открытой активной переписке обновление раз в 8 секунд, после двух минут без новых сообщений — раз в 20 секунд. Переход на другую страницу, смена сервера и отключение показа вызывают досрочное обновление с ограничением частоты. При ошибках пауза автоматически увеличивается, при 429 учитывается Retry-After. Если соединение не подтверждалось 65 секунд, состояние перестаёт считаться актуальным. Это экономит квоты бесплатного хостинга, но не делает их безлимитными. Старый Python-сервис по-прежнему поддерживается: только явный 404/not_found на первом запросе /v1/sync включает совместимый режим.
+
+One combined request every 36–40s in the background; 8s in an active DM and 20s in an idle open DM. Explicit navigation and presence changes request an earlier refresh, with coalescing and throttling. Failed requests back off (honoring Retry-After), and stale state is no longer marked fresh. The free hosting tier is finite. A legacy relay that explicitly returns HTTP 404/not_found for its initial /v1/sync request uses the original split heartbeat, state and chat requests.

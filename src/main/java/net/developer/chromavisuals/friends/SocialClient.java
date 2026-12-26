@@ -16,12 +16,16 @@ public final class SocialClient {
     public record Snapshot(Peer self,List<Peer> friends,List<Peer> incoming,List<Peer> outgoing,
                            List<Peer> blocked,String error,boolean busy,boolean fresh) {}
     private record Session(long generation,String origin,SocialCredentials.Account account) {}
+    private record ChatPoll(String peer,long cursor,long epoch) {}
+    private enum Protocol { UNKNOWN, COMBINED, LEGACY }
     private static final class Local {
         static final SocialCredentials C=SocialCredentials.load(FabricLoader.getInstance().getGameDir().resolve(".chromavisuals-private").resolve("social.json"));
     }
     private static SocialCredentials config(){return Local.C;}
     private static final ExecutorService IO=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"Chroma Social");t.setDaemon(true);return t;});
-    private static long generation,chatEpoch,nextPoll,acknowledgedSendId;
+    private static final SyncSchedule schedule=new SyncSchedule();
+    private static long generation,chatEpoch,acknowledgedSendId,lastRefresh;
+    private static Protocol protocol=Protocol.UNKNOWN;
     private static boolean polling,busy;
     private static String currentServer,chatPeer="",error="";
     private static Peer self;
@@ -92,13 +96,15 @@ public final class SocialClient {
                     if(g!=generation){c.save();return;}
                     c.origin=origin;c.enabled=true;c.share=false;
                     if(!c.save()){c.enabled=false;throw new Failure("save_failed");}
-                    self=new Peer(a.uid(),a.name(),true,null);fresh=false;error="";busy=false;nextPoll=0;publish();
+                    self=new Peer(a.uid(),a.name(),true,null);fresh=false;lastRefresh=0;protocol=Protocol.UNKNOWN;
+                    schedule.reset();error="";busy=false;publish();
                 }
             }catch(RuntimeException e){synchronized(SocialClient.class){if(g==generation){busy=false;fail(e);}}}
         });
     }
     private static void clearState(){
-        chatEpoch++;acknowledgedSendId=0;chatPeer="";messages=List.of();self=null;friends=incoming=outgoing=blocked=List.of();fresh=false;busy=false;polling=false;
+        chatEpoch++;acknowledgedSendId=0;chatPeer="";messages=List.of();self=null;friends=incoming=outgoing=blocked=List.of();fresh=false;lastRefresh=0;busy=false;polling=false;currentServer=null;
+        schedule.reset();protocol=Protocol.UNKNOWN;
     }
     private static void offline(Session s){if(s!=null)try{exchange(s.origin,s.account.token(),"/v1/presence",json("online",false,"shareServer",false,"server",null));}catch(RuntimeException ignored){}}
     public static synchronized void disable(){
@@ -117,7 +123,8 @@ public final class SocialClient {
             // Do not continue sharing if the opt-out cannot be saved.
             if(!value){disable();return;}
         }
-        nextPoll=0;
+        if(!c.share){schedule.presenceChanged(currentServer!=null);currentServer=null;}
+        else schedule.soon();
     }
     /** Called from the game thread, including title/menu. No requests, name lookups or waits on the render thread. */
     public static synchronized void tick(Minecraft mc){
@@ -130,68 +137,126 @@ public final class SocialClient {
     static synchronized void pump(String publicServer){
         Session s=session();if(s==null)return;
         publicServer=config().share?visibleServer(publicServer):null;
-        if(!Objects.equals(publicServer,currentServer)){currentServer=publicServer;nextPoll=0;}
+        if(!Objects.equals(publicServer,currentServer)){
+            schedule.presenceChanged(currentServer!=null);currentServer=publicServer;
+        }
         long now=System.nanoTime();
-        if(polling||busy||(nextPoll!=0&&now-nextPoll<0))return;
+        if(fresh&&now-lastRefresh>=SyncSchedule.MAX_STALE){fresh=false;publish();}
+        if(polling||busy||!schedule.ready(now))return;
         polling=true;
-        nextPoll=now+TimeUnit.SECONDS.toNanos(chatPeer.isEmpty()?12:3);
+        schedule.begin(now,!chatPeer.isEmpty(),ThreadLocalRandom.current().nextInt(5));
         IO.execute(()->{
             try{
-                boolean share;String host;
-                synchronized(SocialClient.class){if(!current(s))return;share=config().share&&currentServer!=null;host=share?currentServer:null;}
-                exchange(s.origin,s.account.token(),"/v1/presence",json("online",true,"shareServer",share,"server",host));
-                refresh(s);
-                String peer;long cursor,e;
-                synchronized(SocialClient.class){
-                    if(!current(s))return;
-                    peer=chatPeer;e=chatEpoch;cursor=messages.isEmpty()?0:messages.get(messages.size()-1).id;
-                }
-                if(!peer.isEmpty())loadChat(s,peer,cursor,e);
+                synchronize(s);
+                synchronized(SocialClient.class){if(current(s))schedule.success();}
             }catch(RuntimeException ex){
                 synchronized(SocialClient.class){
                     if(current(s)){
                         fresh=false;
-                        if(ex instanceof Failure f&&f.code.equals("not_friends")){closeChat();nextPoll=0;}
-                        if(ex instanceof Failure f&&f.code.equals("rate_limited"))nextPoll=System.nanoTime()+TimeUnit.SECONDS.toNanos(60);
-                        fail(ex);
+                        if(ex instanceof Failure f&&f.code.equals("not_friends"))closeChat();
+                        penalize(ex);fail(ex);
                     }
                 }
             }finally{synchronized(SocialClient.class){if(current(s))polling=false;}}
         });
     }
+    private static void penalize(RuntimeException ex){
+        if(ex instanceof Failure f)schedule.failure(System.nanoTime(),f.status,f.retryAfterSeconds);
+        else schedule.failure(System.nanoTime(),0,0);
+    }
+    /** Used by deliberate UI navigation. Hints obey the same pacing and backoff as background polls. */
+    public static synchronized void refreshSoon(){if(config().enabled)schedule.soon();}
+    private static synchronized ChatPoll chatPoll(){
+        return new ChatPoll(chatPeer,messages.isEmpty()?0:messages.get(messages.size()-1).id,chatEpoch);
+    }
+    private static void synchronize(Session s){
+        boolean share;String host;Protocol mode;ChatPoll chat;
+        synchronized(SocialClient.class){
+            if(!current(s))return;
+            share=config().share&&currentServer!=null;host=share?currentServer:null;
+            mode=protocol;chat=chatPoll();
+        }
+        if(mode!=Protocol.LEGACY){
+            var body=json("online",true,"shareServer",share,"server",host);
+            if(!chat.peer.isEmpty()){body.addProperty("peer",chat.peer);body.addProperty("after",chat.cursor);}
+            JsonObject result=null;
+            try{result=exchange(s.origin,s.account.token(),"/v1/sync",body);}
+            catch(Failure e){
+                // A positively identified legacy endpoint alone is allowed to fall back.
+                // Never retry a denied/throttled or uncertain side-effect as a different request.
+                if(mode!=Protocol.UNKNOWN||e.status!=404||!e.code.equals("not_found"))throw e;
+                synchronized(SocialClient.class){if(!current(s))return;protocol=Protocol.LEGACY;}
+            }
+            if(result!=null){
+                if(!result.has("messagesError"))throw new Failure("invalid_response");
+                var me=result.get("messagesError");
+                if(!me.isJsonNull()&&(!me.isJsonPrimitive()||!me.getAsJsonPrimitive().isString()||!me.getAsString().equals("not_friends")||chat.peer.isEmpty()))
+                    throw new Failure("invalid_response");
+                var fetched=decodeChat(s,chat,result.getAsJsonArray("messages"));
+                if((chat.peer.isEmpty()||!me.isJsonNull())&&!fetched.isEmpty())throw new Failure("invalid_response");
+                // State, chat and pending epoch checks are applied atomically, not half-published.
+                synchronized(SocialClient.class){
+                    if(!current(s))return;
+                    applyState(s,result);protocol=Protocol.COMBINED;
+                    if(!me.isJsonNull()&&chat.epoch==chatEpoch&&chat.peer.equals(chatPeer))closeChat();
+                    else appendChat(s,chat,fetched);
+                    publish();
+                }
+                return;
+            }
+        }
+        synchronized(SocialClient.class){
+            if(!current(s))return;
+            // If privacy changed while probing a legacy relay, never reuse the older address.
+            share=config().share&&currentServer!=null;host=share?currentServer:null;
+        }
+        exchange(s.origin,s.account.token(),"/v1/presence",json("online",true,"shareServer",share,"server",host));
+        refresh(s);
+        synchronized(SocialClient.class){if(!current(s))return;chat=chatPoll();}
+        if(!chat.peer.isEmpty())loadChat(s,chat);
+    }
     private static void refresh(Session s){
         if(!current(s))return;
         var r=exchange(s.origin,s.account.token(),"/v1/state",null);
+        synchronized(SocialClient.class){if(current(s)){applyState(s,r);publish();}}
+    }
+    private static void applyState(Session s,JsonObject r){
         var mine=peer(r.getAsJsonObject("self"));if(!mine.id.equals(s.account.uid()))throw new Failure("invalid_response");
         var f=peers(r,"friends");var i=peers(r,"incoming");var o=peers(r,"outgoing");var b=peers(r,"blocked");
-        synchronized(SocialClient.class){
-            if(!current(s))return;
-            self=mine;friends=f;incoming=i;outgoing=o;blocked=b;fresh=true;
-            if(!chatPeer.isEmpty()&&!hasPeer(chatPeer))closeChat();
-            if(Set.of("service_offline","service_error","invalid_response","rate_limited","unauthorized").contains(error))error="";
-            publish();
-        }
+        self=mine;friends=f;incoming=i;outgoing=o;blocked=b;fresh=true;lastRefresh=System.nanoTime();
+        if(!chatPeer.isEmpty()&&!hasPeer(chatPeer))closeChat();
+        if(Set.of("service_offline","service_error","invalid_response","rate_limited","unauthorized").contains(error))error="";
     }
     private static boolean hasPeer(String id){return friends.stream().anyMatch(p->p.id.equals(id));}
-    private static void loadChat(Session s,String peer,long cursor,long e){
+    private static void loadChat(Session s,ChatPoll chat){
         if(!current(s))return;
-        var a=exchange(s.origin,s.account.token(),"/v1/messages?peer="+peer+"&after="+cursor,null).getAsJsonArray("messages");
-        if(a.size()>100)throw new Failure("invalid_response");
-        var fetched=new ArrayList<Message>();long last=cursor;
+        var a=exchange(s.origin,s.account.token(),"/v1/messages?peer="+chat.peer+"&after="+chat.cursor,null).getAsJsonArray("messages");
+        var fetched=decodeChat(s,chat,a);
+        synchronized(SocialClient.class){appendChat(s,chat,fetched);}
+    }
+    private static List<Message> decodeChat(Session s,ChatPoll chat,JsonArray a){
+        if(a==null||a.size()>100)throw new Failure("invalid_response");
+        var fetched=new ArrayList<Message>();long last=chat.cursor;
         for(var j:a){
             var o=j.getAsJsonObject();long n=o.get("id").getAsLong(),ts=o.get("ts").getAsLong();String from=text(o,"from"),to=text(o,"to"),v=text(o,"text");
-            if(n<=last||!validMessage(v)||ts<0||!((from.equals(s.account.uid())&&to.equals(peer))||(from.equals(peer)&&to.equals(s.account.uid()))))
+            if(chat.peer.isEmpty()||n<=last||!validMessage(v)||ts<0
+                    ||!((from.equals(s.account.uid())&&to.equals(chat.peer))||(from.equals(chat.peer)&&to.equals(s.account.uid()))))
                 throw new Failure("invalid_response");
             fetched.add(new Message(n,from,to,v,ts));last=n;
         }
-        synchronized(SocialClient.class){
-            if(!current(s)||!peer.equals(chatPeer)||e!=chatEpoch||fetched.isEmpty())return;
-            var merged=new ArrayList<>(messages);merged.addAll(fetched);
-            messages=List.copyOf(merged.subList(Math.max(0,merged.size()-200),merged.size()));
-            if(fetched.size()==100)nextPoll=0;
-        }
+        return fetched;
     }
-    public static synchronized void openChat(String p){if(!id(p)||!hasPeer(p)){err("not_friends");return;}if(!p.equals(chatPeer)){chatEpoch++;chatPeer=p;messages=List.of();nextPoll=0;}}
+    private static void appendChat(Session s,ChatPoll chat,List<Message> fetched){
+        if(!current(s)||!chat.peer.equals(chatPeer)||chat.epoch!=chatEpoch||fetched.isEmpty())return;
+        var merged=new ArrayList<>(messages);merged.addAll(fetched);
+        messages=List.copyOf(merged.subList(Math.max(0,merged.size()-200),merged.size()));
+        schedule.chatActivity(System.nanoTime());
+        if(fetched.size()==100)schedule.soon();
+    }
+    public static synchronized void openChat(String p){
+        if(!id(p)||!hasPeer(p)){err("not_friends");return;}
+        if(!p.equals(chatPeer)){chatEpoch++;chatPeer=p;messages=List.of();schedule.chatActivity(System.nanoTime());schedule.soon();}
+    }
     public static synchronized void closeChat(){chatEpoch++;chatPeer="";messages=List.of();}
     public static void request(String p){act("request",p,null);}
     public static void accept(String p){act("accept",p,null);}
@@ -203,6 +268,10 @@ public final class SocialClient {
     private static synchronized void act(String action,String p,String body){
         Session s=session();if(s==null){err("not_connected");return;}
         if(busy){return;}
+        if(!schedule.mayContact(System.nanoTime())){
+            if(error.isEmpty())err("rate_limited");
+            return;
+        }
         boolean deletion="account/delete".equals(action),dm="messages".equals(action);
         if(!deletion&&(!id(p)||p.equals(s.account.uid()))){err("invalid_peer");return;}
         if(dm&&(!validMessage(body)||!hasPeer(p))){err(hasPeer(p)?"invalid_message":"not_friends");return;}
@@ -226,12 +295,16 @@ public final class SocialClient {
                         if(!c.save())error="save_failed";publish();return;
                     }
                     if(!current(s))return;
-                    if(dm)acknowledgedSendId=ack;
+                    if(dm){acknowledgedSendId=ack;schedule.chatActivity(System.nanoTime());schedule.soon();}
                     if(("remove".equals(action)||"block".equals(action))&&Objects.equals(p,chatPeer))closeChat();
-                    nextPoll=0;
                 }
                 if(!dm)refresh(s);
-            }catch(RuntimeException ex){synchronized(SocialClient.class){if(current(s))fail(ex);}}
+            }catch(RuntimeException ex){synchronized(SocialClient.class){
+                if(current(s)){
+                    if(ex instanceof Failure f && (f.status==429||f.status==401))penalize(ex);
+                    fail(ex);
+                }
+            }}
             finally{synchronized(SocialClient.class){if(current(s)){busy=false;publish();}}}
         });
     }
