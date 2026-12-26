@@ -79,6 +79,25 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     int x=pt[0],z=pt[1];
                     s.runCommand("place feature minecraft:cherry "+x+" 111 "+z);
                 }
+                // Curving close-up boughs cross the walk. Give the actual leaf emitter
+                // surfaces directly above and ahead of the moving camera.
+                for(int[] b:new int[][]{{3,16,-1},{-3,10,1},{3,5,-1},{-3,-2,1},{4,-7,-1}}){
+                    int x=b[0],z=b[1],d=b[2];
+                    s.runCommand("fill "+x+" 111 "+z+" "+x+" 114 "+z+" minecraft:cherry_log");
+                    s.runCommand("setblock "+(x+d)+" 115 "+z+" minecraft:cherry_log[axis=x]");
+                    s.runCommand("setblock "+(x+2*d)+" 115 "+z+" minecraft:cherry_log[axis=x]");
+                    int bx=x+2*d;
+                    s.runCommand("fill "+(bx-2)+" 116 "+(z-2)+" "+(bx+2)+" 116 "+(z+2)+" minecraft:cherry_leaves[persistent=true]");
+                    s.runCommand("fill "+(bx-1)+" 115 "+(z-1)+" "+(bx+2)+" 115 "+(z+1)+" minecraft:cherry_leaves[persistent=true]");
+                    s.runCommand("fill "+(bx-1)+" 117 "+(z-1)+" "+(bx+1)+" 117 "+(z+1)+" minecraft:cherry_leaves[persistent=true]");
+                    s.runCommand("setblock "+(bx-2)+" 115 "+(z-1)+" minecraft:cherry_leaves[persistent=true]");
+                    s.runCommand("setblock "+(bx+2)+" 115 "+(z+1)+" minecraft:cherry_leaves[persistent=true]");
+                }
+                for(int x=-18;x<=18;x+=4){
+                    int h=(int)(119+3*Math.cos(x*.3));
+                    s.runCommand("fill "+x+" 110 -26 "+(x+3)+" "+h+" -24 minecraft:moss_block");
+                    s.runCommand("fill "+x+" "+h+" -26 "+(x+3)+" "+(h+2)+" -25 minecraft:azalea_leaves[persistent=true]");
+                }
                 // Roofed pavilion at the end of the walk.
                 s.runCommand("fill -7 110 -21 7 111 -13 minecraft:polished_andesite");
                 s.runCommand("fill -6 112 -20 6 112 -14 minecraft:cherry_planks");
@@ -117,7 +136,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     set("Winter","Snowfall Density","9");set("Winter","Accumulation Time","2");set("Winter","Snow Speed","40");set("Winter","Footprint Size","1.6");enable("Winter");
                 } else if(SHAPE){
                     set("Shape Guide","Shape","0");set("Shape Guide","Radius","3.5");set("Shape Guide","Color","106,238,206,255,c");enable("Shape Guide");
-                } else {set("Falling Leaves","Density","10");enable("Falling Leaves");}
+                } else {set("Falling Leaves","Density","20");enable("Falling Leaves");}
                 mc.options.setCameraType((AURA||WINTER)?CameraType.THIRD_PERSON_BACK:CameraType.FIRST_PERSON);
                 if(SHAPE||LEAF)set("Free Look","View","1");
                 set("Free Look","Distance",Float.toString(DISTANCE));enable("Free Look");FreeLookModule.INSTANCE.onActivationKey(true);
