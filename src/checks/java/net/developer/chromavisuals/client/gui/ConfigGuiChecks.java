@@ -17,6 +17,7 @@ public final class ConfigGuiChecks {
     }
 
     public static void main(String[] args) throws Exception {
+        TextFieldChecks.run();
         var color = new ColorSetting("Color","",20,30,40,50);
         color.makeCustom();
         var before = color.serialize();
