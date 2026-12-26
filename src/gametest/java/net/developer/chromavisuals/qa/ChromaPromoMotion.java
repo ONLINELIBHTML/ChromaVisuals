@@ -42,7 +42,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             s.runCommand("weather clear");
             s.runCommand("time set 9500");
             s.runCommand("time pause");
-            s.runCommand("attribute @a minecraft:movement_speed base set 0.025");
+            s.runCommand("attribute @p minecraft:movement_speed base set 0.025");
             s.runCommand("tp @a 0.5 111 18.5 180 5");
             ctx.waitFor(mc->mc.player!=null&&Math.abs(mc.player.getY()-111)<0.05&&Math.abs(mc.player.getZ()-18.5)<.1,300);
             world.getClientLevel().waitForChunksRender();

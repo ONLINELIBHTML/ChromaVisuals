@@ -3,7 +3,7 @@ set -euo pipefail
 export CV_CAPTURE_DIR="$PWD/promo-capture"
 mkdir -p "$CV_CAPTURE_DIR"
 cd "$GITHUB_WORKSPACE"
-./gradlew --no-daemon runClientGameTest --stacktrace > "$CV_CAPTURE_DIR/client.log" 2>&1 || { tail -170 "$CV_CAPTURE_DIR/client.log"; exit 1; }
+./gradlew --no-daemon runClientGameTest --stacktrace > "$CV_CAPTURE_DIR/client.log" 2>&1 || { grep -E "CV_SMOOTH|AssertionError|ERROR|Exception|Failed|movement_speed" "$CV_CAPTURE_DIR/client.log" | tail -50; tail -40 "$CV_CAPTURE_DIR/client.log"; exit 1; }
 test -f "$CV_CAPTURE_DIR/complete"
 grep -E 'CV_SMOOTH_CAPTURE|CV_SMOOTH_COMPLETE' "$CV_CAPTURE_DIR/client.log"
 accepted=$(find build run -type f -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)
