@@ -2,7 +2,7 @@ name: Smooth actual-frame ChromaVisuals studies
 on:
   push:
     branches:
-      - qa/rc5-promo-koi-crosshair
+      - qa/rc5-promo-night-wardrobe-route
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - scene: koi
+          - scene: hat
+            frames: 240
+          - scene: cape
+            frames: 240
+          - scene: route
             frames: 240
     runs-on: ubuntu-24.04
     timeout-minutes: 16

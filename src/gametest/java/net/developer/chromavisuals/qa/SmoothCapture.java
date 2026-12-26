@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class SmoothCapture {
     private static final Path OUT=Path.of(System.getenv("CV_CAPTURE_DIR"));
     private static final int COUNT=ChromaPromoMotion.COUNT;
-    private static final boolean KOI=ChromaPromoMotion.KOI;
+
     private static double maxY=0;
     private static int swings=0;
     public static int readCount(){return readbacks;}
@@ -39,10 +39,10 @@ public final class SmoothCapture {
         if(!active||readbacks>=COUNT||error.get()!=null||mc.level==null||mc.player==null||mc.screen!=null)return;
         // The exact pose is a smooth function of frame index, not operating system time.
         final double t=readbacks/(COUNT-1.0);
-        final double target=ChromaPromoMotion.ANGLE+(KOI?25:18)*t;
+        final double target=ChromaPromoMotion.ANGLE+(ChromaPromoMotion.HAT?62:ChromaPromoMotion.CAPE?43:-23)*(0.5-0.5*Math.cos(Math.PI*t));
         FreeLookModule.INSTANCE.addMouse((target-angle)/0.15,0);
-        FreeLookModule.INSTANCE.distance.set((float)(4.6+0.10*Math.sin(t*Math.PI)));
-        if(!KOI && readbacks==COUNT/2)ChromaPromoMotion.crosshair(true);
+        FreeLookModule.INSTANCE.distance.set((float)((ChromaPromoMotion.CAPE?2.9:3.4)+0.12*Math.sin(t*Math.PI)));
+        if(readbacks==COUNT/2)ChromaPromoMotion.contrast();
         maxY=Math.max(maxY,mc.player.getY());
         angle=target; prepared=readbacks;
     }
