@@ -58,12 +58,12 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                 set("Motion Art","Footprints","false");
                 enable("Motion Art");
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                set("Free Look","Distance","3.1");
+                set("Free Look","Distance","3.9");
                 enable("Free Look");
                 FreeLookModule.INSTANCE.onActivationKey(true);
                 require(FreeLookModule.INSTANCE.isActive(),"camera orbit inactive");
                 FreeLookModule.resetOffsets();
-                FreeLookModule.INSTANCE.addMouse(13.0/0.15,0);
+                FreeLookModule.INSTANCE.addMouse(25.0/0.15,0);
             });
             ctx.waitTicks(250);
             double startZ=ctx.computeOnClient(mc->mc.player.getZ());
