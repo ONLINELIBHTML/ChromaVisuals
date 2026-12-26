@@ -26,7 +26,7 @@ raw=subprocess.check_output(args); size=144*120*3
 assert len(raw)==size*count
 frames=[raw[i*size:(i+1)*size] for i in range(count)]
 adj=[sum(abs(a-b) for a,b in zip(frames[i-1],frames[i]))/size for i in range(1,count)]
-stats={"source":"Minecraft.renderFrame RETURN hook, official main target Screenshot; successive actual render frames","native_dimensions":dim,"captured_original":len(files),"source_distinct_png":len(set(hashes)),"downscaled_distinct_rgb":len(set(frames)),"adjacent_mean_abs_8bit":statistics.mean(adj),"adjacent_median":statistics.median(adj),"adjacent_p95":sorted(adj)[int(len(adj)*.95)],"adjacent_max":max(adj),"adjacent_max_index":adj.index(max(adj))+1,"adjacent_diffs":adj,"capture_clock":"real capture time separate; offline each frame once at 30 fps","output_seconds":count/30}
+stats={"source":"Minecraft.renderFrame RETURN hook, official main target Screenshot; index-ordered actual rendered frames, producer pauses if readback queue fills","native_dimensions":dim,"captured_original":len(files),"source_distinct_png":len(set(hashes)),"downscaled_distinct_rgb":len(set(frames)),"adjacent_mean_abs_8bit":statistics.mean(adj),"adjacent_median":statistics.median(adj),"adjacent_p95":sorted(adj)[int(len(adj)*.95)],"adjacent_max":max(adj),"adjacent_max_index":adj.index(max(adj))+1,"adjacent_diffs":adj,"capture_clock":"real capture time separate; offline each frame once at 30 fps","output_seconds":count/30}
 assert len(set(frames))==count,stats
 assert min(adj)>0.02 and max(adj)<35,stats
 (out/'source-frames.json').write_text(json.dumps(stats,indent=2)); print({k:v for k,v in stats.items() if k!='adjacent_diffs'})

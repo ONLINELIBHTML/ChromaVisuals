@@ -38,6 +38,9 @@ public final class SmoothCapture {
     public static void before(Minecraft mc){
         if(!active||readbacks>=COUNT||error.get()!=null||mc.level==null||mc.player==null||mc.screen!=null)return;
         // The exact pose is a smooth function of frame index, not operating system time.
+        // Apply producer back-pressure while respecting the frame-index camera clock.
+        // Render callbacks still run so GPU readback and disk workers can drain.
+        if(pending.get()>=12)return;
         final double t=readbacks/(COUNT-1.0);
         final double target=ChromaPromoMotion.ANGLE+(ChromaPromoMotion.AURA?39:ChromaPromoMotion.WINTER?23:ChromaPromoMotion.SHAPE?12:21)*t;
         FreeLookModule.INSTANCE.addMouse((target-angle)/0.15,0);
