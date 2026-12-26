@@ -19,7 +19,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
     public static final String SCENE=System.getenv("CV_SCENE");
     public static final int COUNT=Integer.parseInt(System.getenv("CV_FRAME_COUNT"));
     public static final boolean AURA="astrolabe".equals(SCENE), WINTER="winter".equals(SCENE), SHAPE="dome".equals(SCENE), LEAF="leaves".equals(SCENE);
-    public static final double ANGLE=AURA?-37:WINTER?19:SHAPE?-6:-5;
+    public static final double ANGLE=AURA?-37:WINTER?19:SHAPE?-4:-5;
     public static final float DISTANCE=AURA?9f:WINTER?4.5f:4f;
     static boolean second;
     static void change() {
@@ -105,8 +105,8 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             }
             for(int z=-20;z<22;z+=4)s.runCommand("setblock 0 114 "+z+" minecraft:light[level=13]");
             s.runCommand("attribute @p minecraft:movement_speed base set "+(WINTER?"0.019":"0.007"));
-            s.runCommand("tp @a 0.5 111 17.5 180 "+(AURA?41:WINTER?31:SHAPE?0:-3));
-            ctx.waitFor(mc->mc.player!=null&&Math.abs(mc.player.getY()-111)<0.05&&Math.abs(mc.player.getZ()-17.5)<.15,300);
+            if(SHAPE){s.runCommand("setblock 7 118 21 minecraft:polished_deepslate");s.runCommand("tp @a 7.5 119 21.5 164 18");}else s.runCommand("tp @a 0.5 111 17.5 180 "+(AURA?41:WINTER?31:-3));
+            ctx.waitFor(mc->mc.player!=null&&Math.abs(mc.player.getY()-(SHAPE?119:111))<0.05&&Math.abs(mc.player.getZ()-(SHAPE?21.5:17.5))<.15,300);
             world.getClientLevel().waitForChunksRender();
             ctx.runOnClient(mc->{
                 ModConfig.hudEnabled=false;ModConfig.battery=false;mc.options.hideGui=false;
