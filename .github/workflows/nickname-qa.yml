@@ -1,0 +1,57 @@
+name: Nickname independent migration and boundary smoke
+on:
+  push:
+    branches: [qa/beta17-nickname-independent]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        relay: [python, worker]
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - if: matrix.relay == 'worker'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - if: matrix.relay == 'worker'
+        run: npm ci --no-audit --no-fund
+        working-directory: social-service/cloudflare
+      - uses: actions/setup-java@v5
+        with:
+          java-version: "25"
+          distribution: microsoft
+      - name: Materialize actual pre-upgrade service and verify same SQLite storage
+        shell: bash
+        run: |
+          set -eu
+          old="$RUNNER_TEMP/old-social-schema"
+          mkdir -p "$old"
+          git archive 948841c94a146ef2353302fb20de00629cb515cc social-service | tar -x -C "$old"
+          if [[ "${{ matrix.relay }}" == "worker" ]]; then
+            python3 -B qa/nickname/nick_acceptance.py "$old/social-service/cloudflare" "$PWD/social-service/cloudflare" --wrangler "$PWD/social-service/cloudflare/node_modules/.bin/wrangler"
+          else
+            python3 -B qa/nickname/nick_acceptance.py "$old/social-service/server.py" "$PWD/social-service/server.py"
+          fi
+      - name: Download the normal Gson test dependency
+        run: |
+          curl --fail --silent --show-error --retry 4 -o "$RUNNER_TEMP/gson.jar" https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar
+          echo "dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0  $RUNNER_TEMP/gson.jar" | sha256sum -c
+      - name: Run real production Java client plus restart on this relay
+        shell: bash
+        run: |
+          if [[ "${{ matrix.relay }}" == "worker" ]]; then
+            python3 -B qa/nickname/nick_jvm.py . "$PWD/social-service/cloudflare" --gson "$RUNNER_TEMP/gson.jar" --wrangler "$PWD/social-service/cloudflare/node_modules/.bin/wrangler"
+          else
+            python3 -B qa/nickname/nick_jvm.py . "$PWD/social-service/server.py" --gson "$RUNNER_TEMP/gson.jar"
+          fi
