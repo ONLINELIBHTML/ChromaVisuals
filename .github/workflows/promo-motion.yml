@@ -15,11 +15,9 @@ jobs:
       matrix:
         include:
           - scene: halos
-            frames: 288
+            frames: 330
           - scene: hand
             frames: 280
-          - scene: wisps
-            frames: 288
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     env:

@@ -41,7 +41,7 @@ public final class SmoothCapture {
         final double t=readbacks/(COUNT-1.0);
         final double target=HALO?16+17*t:HAND?-13+26*t:24+27*t;
         FreeLookModule.INSTANCE.addMouse((target-angle)/0.15,0);
-        FreeLookModule.INSTANCE.distance.set((float)((HALO?6.2:4.0)+0.10*Math.sin(t*Math.PI)));
+        FreeLookModule.INSTANCE.distance.set((float)((HALO?7.6:4.0)+0.10*Math.sin(t*Math.PI)));
         if(HAND && (readbacks==40||readbacks==120||readbacks==200)){mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);swings++;}
         maxY=Math.max(maxY,mc.player.getY());
         angle=target; prepared=readbacks;

@@ -68,7 +68,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                 for(int z=-22;z<21;z+=4) s.runCommand("setblock 0 113 "+z+" minecraft:light[level=10]");
             }
             s.runCommand("attribute @p minecraft:movement_speed base set "+(HAND?"0.022":"0.025"));
-            s.runCommand("tp @a 0.5 111 "+startZ+" 180 "+(HALO?38:HAND?2:10));
+            s.runCommand("tp @a 0.5 111 "+startZ+" 180 "+(HALO?46:HAND?2:10));
             ctx.waitFor(mc->mc.player!=null&&Math.abs(mc.player.getY()-111)<0.05&&Math.abs(mc.player.getZ()-startZ)<.1,300);
             world.getClientLevel().waitForChunksRender();
             ctx.runOnClient(mc->{
@@ -79,7 +79,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     set("Neon Studio","Neon Palette","1");
                     set("Neon Studio","World Glow","100");
                     set("Neon Studio","Halo Style","2");
-                    set("Neon Studio","Halo Radius","1.75");
+                    set("Neon Studio","Halo Radius","1.6");
                     enable("Neon Studio");
                 } else if(HAND) {
                     set("Hand Shader","Color Mode","1");
@@ -89,6 +89,13 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     set("Hand Shader","Glow Size","11");
                     set("Hand Shader","Glow Softness","3");
                     enable("Hand Shader");
+                    set("Custom Hand","Offset X","-0.36");
+                    set("Custom Hand","Offset Y","0.16");
+                    set("Custom Hand","Offset Z","0.22");
+                    set("Custom Hand","Scale","0.9");
+                    set("Custom Hand","No Cooldown Dip","true");
+                    set("Custom Hand","Swing Style","1");
+                    enable("Custom Hand");
                 } else {
                     set("Neon Studio","Neon Detail","3");
                     set("Neon Studio","Neon Palette","2");
@@ -104,7 +111,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                 }
                 mc.options.setCameraType(HAND?CameraType.FIRST_PERSON:CameraType.THIRD_PERSON_BACK);
                 if(HAND)set("Free Look","View","1");
-                set("Free Look","Distance",HALO?"6.2":"4.0");
+                set("Free Look","Distance",HALO?"7.6":"4.0");
                 enable("Free Look"); FreeLookModule.INSTANCE.onActivationKey(true);
                 require(FreeLookModule.INSTANCE.isActive(),"camera orbit inactive");
                 FreeLookModule.resetOffsets();
@@ -116,10 +123,10 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             try {
                 if(HALO)ctx.getInput().holdKeyFor(GLFW.GLFW_KEY_SPACE,2);
                 ctx.runOnClient(mc->SmoothCapture.start());
-                if(HALO) for(int n=48;n<COUNT;n+=48) {
+                if(HALO) for(int n=36;n<COUNT;n+=36) {
                     final int idx=n;
                     ctx.waitFor(mc->SmoothCapture.readCount()>=idx||SmoothCapture.finished(),600);
-                    if(idx==144)ctx.runOnClient(mc->{set("Neon Studio","Halo Style","1");set("Neon Studio","Neon Palette","3");});
+                    if(idx==180)ctx.runOnClient(mc->{set("Neon Studio","Halo Style","1");set("Neon Studio","Neon Palette","3");});
                     ctx.getInput().holdKeyFor(GLFW.GLFW_KEY_SPACE,3);
                 }
                 ctx.waitFor(mc->SmoothCapture.finished(),1800);
