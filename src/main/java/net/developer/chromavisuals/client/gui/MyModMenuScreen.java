@@ -42,6 +42,9 @@ public class MyModMenuScreen extends MenuScreenBase {
 
     private Module openModule;
     private String searchText = "";
+    private static final int SETTINGS_PAGE_SIZE = 40;
+    private int settingsPage;
+    private int listingOffset;
     private FeatureSearch.Scope searchScope = FeatureSearch.Scope.ALL;
     private ModuleManager.SettingMatch focusedSetting;
     private TextField search;
@@ -127,6 +130,8 @@ public class MyModMenuScreen extends MenuScreenBase {
                 .maxLength(40)
                 .onChange(text -> {
                     this.searchText = text;
+                    this.settingsPage = 0;
+                    this.listingOffset = 0;
                     this.openModule = null;
                     this.focusedSetting = null;
                     if (text.trim().isEmpty()) this.searchScope = FeatureSearch.Scope.ALL;
@@ -189,6 +194,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         this.openModule = null;
         this.focusedSetting = null;
         this.searchScope = FeatureSearch.Scope.ALL;
+        this.settingsPage = this.listingOffset = 0;
         this.searchText = "";
         this.search.setValue("");
         this.scroll.resetScroll();
@@ -201,6 +207,7 @@ public class MyModMenuScreen extends MenuScreenBase {
 
     private void openModuleView(Module module, ModuleManager.SettingMatch match) {
         revealContent();
+        if (this.openModule == null) this.listingOffset = this.scroll.visibleOffset();
         this.focusedSetting = match;
         ModConfig.recent.remove(module.name());
         ModConfig.recent.add(0,module.name());
@@ -215,8 +222,8 @@ public class MyModMenuScreen extends MenuScreenBase {
         revealContent();
         this.openModule = null;
         this.focusedSetting = null;
-        this.scroll.resetScroll();
         this.rebuildContent();
+        this.scroll.restoreOffset(this.listingOffset);
     }
 
     private void rebuildContent() {
@@ -640,15 +647,44 @@ public class MyModMenuScreen extends MenuScreenBase {
 
     private int searchSettings(List<ModuleManager.SettingMatch> matches, int w, int y) {
         if (matches.isEmpty()) return y;
-        int count = Math.min(40, matches.size());
-        y = this.section(tr("НАСТРОЙКИ", "SETTINGS") + "  " + count
-                + (count < matches.size() ? "/" + matches.size() : ""), w, y);
-        for (int i = 0; i < count; i++) {
+        int lastPage = (matches.size() - 1) / SETTINGS_PAGE_SIZE;
+        this.settingsPage = Math.clamp(this.settingsPage, 0, lastPage);
+        int first = this.settingsPage * SETTINGS_PAGE_SIZE;
+        int end = Math.min(first + SETTINGS_PAGE_SIZE, matches.size());
+        int anchor = y;
+        String range = lastPage == 0 ? String.valueOf(end)
+                : (first + 1) + "–" + end + " / " + matches.size();
+        y = this.section(tr("НАСТРОЙКИ", "SETTINGS") + "  " + range, w, y);
+        // Fixed-size pages keep widget counts bounded even for very broad searches.
+        if (lastPage > 0) y = this.pageControls(w, y, anchor, lastPage);
+        for (int i = first; i < end; i++) {
             SettingResult row = new SettingResult(matches.get(i), w);
             this.scroll.add(row, 0, y);
             y += row.h + 4;
         }
+        if (lastPage > 0) y = this.pageControls(w, y, anchor, lastPage);
         return y + 4;
+    }
+
+    private int pageControls(int w, int y, int anchor, int lastPage) {
+        int gap = 6, left = (w - gap) / 2;
+        if (this.settingsPage > 0) {
+            var prev = new Widgets.Button(tr("Назад", "Previous"), Widgets.Button.NEUTRAL,
+                    () -> this.changeSettingsPage(-1, anchor));
+            this.scroll.add(prev.size(left, 21), 0, y);
+        }
+        if (this.settingsPage < lastPage) {
+            var next = new Widgets.Button(tr("Далее", "Next"), Widgets.Button.NEUTRAL,
+                    () -> this.changeSettingsPage(1, anchor));
+            this.scroll.add(next.size(w - gap - left, 21), left + gap, y);
+        }
+        return y + 25;
+    }
+
+    private void changeSettingsPage(int delta, int anchor) {
+        this.settingsPage += delta;
+        this.rebuildContent();
+        this.scroll.restoreOffset(anchor);
     }
 
     private final class SearchFilterBar extends UiElement {
@@ -690,6 +726,7 @@ public class MyModMenuScreen extends MenuScreenBase {
             if (selected != searchScope) {
                 playClick();
                 searchScope = selected;
+                settingsPage = listingOffset = 0;
                 scroll.resetScroll();
                 rebuildContent();
             }
@@ -1117,6 +1154,7 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private void clearSearch() {
+        this.settingsPage = this.listingOffset = 0;
         this.searchText = "";
         this.searchScope = FeatureSearch.Scope.ALL;
         this.openModule = null;
