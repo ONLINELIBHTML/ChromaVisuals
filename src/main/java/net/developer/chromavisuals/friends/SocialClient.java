@@ -51,6 +51,7 @@ public final class SocialClient {
     private static void fail(Throwable t){err(t instanceof Failure f?f.code:"service_error");}
     private static boolean id(String s){return s!=null && s.matches("[0-9a-f]{12}");}
     private static boolean name(String s){return s!=null && s.matches("[A-Za-z0-9_]{1,16}");}
+    public static boolean validNickname(String s){return name(s);}
     public static boolean validMessage(String s){
         if(s==null||s.isBlank()||s.codePointCount(0,s.length())>500)return false;
         return s.codePoints().noneMatch(c->Character.isISOControl(c)||(Character.getType(c)==Character.FORMAT && c!=0x200c && c!=0x200d)
@@ -227,6 +228,12 @@ public final class SocialClient {
         var mine=peer(r.getAsJsonObject("self"));if(!mine.id.equals(s.account.uid()))throw new Failure("invalid_response");
         var f=peers(r,"friends");var i=peers(r,"incoming");var o=peers(r,"outgoing");var b=peers(r,"blocked");
         self=mine;friends=f;incoming=i;outgoing=o;blocked=b;fresh=true;lastRefresh=System.nanoTime();
+        var c=config();var saved=c.accounts.get(s.origin);
+        // Authoritative name can change without changing ID or token (including after a local save failure).
+        if(saved!=null&&saved.uid().equals(mine.id)&&!saved.name().equals(mine.name)){
+            c.accounts.put(s.origin,new SocialCredentials.Account(saved.uid(),mine.name,saved.token()));
+            if(!c.save())error="save_failed";
+        }
         if(!chatPeer.isEmpty()&&!hasPeer(chatPeer))closeChat();
         if(Set.of("service_offline","service_error","invalid_response","rate_limited","unauthorized").contains(error))error="";
     }
@@ -262,6 +269,8 @@ public final class SocialClient {
     }
     public static synchronized void closeChat(){chatEpoch++;chatPeer="";messages=List.of();}
     public static void request(String p){act("request",p,null);}
+    public static void requestByName(String nickname){act("request",null,nickname);}
+    public static void renameCurrent(String nickname){act("account/name",null,nickname);}
     public static void accept(String p){act("accept",p,null);}
     public static void remove(String p){act("remove",p,null);}
     public static void block(String p){act("block",p,null);}
@@ -276,7 +285,9 @@ public final class SocialClient {
             return;
         }
         boolean deletion="account/delete".equals(action),dm="messages".equals(action);
-        if(!deletion&&(!id(p)||p.equals(s.account.uid()))){err("invalid_peer");return;}
+        boolean byName="request".equals(action)&&p==null,rename="account/name".equals(action);
+        if((byName||rename)&&!name(body)){err("invalid_name");return;}
+        if(!deletion&&!byName&&!rename&&(!id(p)||p.equals(s.account.uid()))){err("invalid_peer");return;}
         if(dm&&(!validMessage(body)||!hasPeer(p))){err(hasPeer(p)?"invalid_message":"not_friends");return;}
         busy=true;error="";publish();
         IO.execute(()->{
@@ -289,8 +300,10 @@ public final class SocialClient {
                         return;
                     }
                 }
-                var data=deletion?json("confirm","DELETE"):(dm?json("id",p,"text",body):json("id",p));
+                var data=deletion?json("confirm","DELETE"):byName||rename?json("name",body):(dm?json("id",p,"text",body):json("id",p));
                 var response=exchange(s.origin,s.account.token(),"/v1/"+action,data);
+                if((byName||rename)&&(!response.has("ok")||!response.get("ok").isJsonPrimitive()
+                        ||!response.get("ok").getAsJsonPrimitive().isBoolean()||!response.get("ok").getAsBoolean()))throw new Failure("invalid_response");
                 long ack=0;
                 if(dm){
                     var message=response.getAsJsonObject("message");
@@ -300,7 +313,8 @@ public final class SocialClient {
                 }
                 synchronized(SocialClient.class){
                     if(deletion){
-                        var c=config();c.accounts.remove(s.origin,s.account);
+                        var c=config();var saved=c.accounts.get(s.origin);
+                        if(saved!=null&&saved.uid().equals(s.account.uid())&&saved.token().equals(s.account.token()))c.accounts.remove(s.origin);
                         if(current(s)){c.enabled=false;c.share=false;generation++;clearState();error="";}
                         if(!c.save())error="save_failed";publish();return;
                     }

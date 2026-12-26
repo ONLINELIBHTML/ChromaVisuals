@@ -98,11 +98,69 @@ def sync_acceptance(bare):
     assert s["friends"]==[] and s["messages"]==[] and s["messagesError"]=="not_friends"
     print("CV_SYNC_ACCEPTANCE_PASS authentication, heartbeat/state, cursor, hide/offline, isolated denied chat, removal")
 
+def nickname_acceptance(launch, script, db, python=False):
+    with launch(script,db) as bare:
+        a,b,c=[bare.register(n) for n in ("Requestor","ExactNick","ThirdPlayer")]
+        assert bare.post("request",{"name":"ExactNick"},(401,))=={"error":"unauthorized"}
+        assert bare.post("account/name",{"name":"Attacker"},(401,))=={"error":"unauthorized"}
+        assert a.post("request",{"name":"eXaCtNiCk"})=={"ok":True}
+        assert b.state()["incoming"]==[{"id":a.id,"name":"Requestor"}]
+        assert a.state()["outgoing"]==[{"id":b.id,"name":"ExactNick"}]
+        assert a.state()["friends"]==[]
+        b.peer("accept",a)
+        first=a.chat(b,"Still friends")["message"]
+        assert b.post("account/name",{"name":"RenamedNick"})=={"ok":True}
+        assert b.state()["self"]=={"id":b.id,"name":"RenamedNick"}
+        assert a.state()["friends"][0]["id"]==b.id
+        assert a.state()["friends"][0]["name"]=="RenamedNick"
+        assert b.read(a)["messages"]==[first]
+        assert c.post("request",{"name":"ExactNick"},(404,))=={"error":"not_found"}
+        duplicate=bare.register("RENAMEDNICK")
+        assert c.post("request",{"name":"renamednick"},(409,))=={"error":"ambiguous_name"}
+        assert not c.state()["outgoing"] and not duplicate.state()["incoming"]
+        assert c.post("request",{"name":"RenamedNick","id":b.id},(400,))=={"error":"invalid_peer"}
+        # Legacy code still selects a particular account, never a silently chosen nickname.
+        c.peer("request",b)
+        assert c.state()["outgoing"]==[{"id":b.id,"name":"RenamedNick"}]
+        b.peer("block",c)
+        duplicate.post("account/name",{"name":"DifferentNick"})
+        assert c.post("request",{"name":"RenamedNick"},(404,))=={"error":"not_found"}
+        assert a.post("request",{"name":"requestor"},(400,))=={"error":"invalid_peer"}
+        duplicate.post("account/name",{"name":"REQUESTOR"})
+        assert a.post("request",{"name":"Requestor"},(409,))=={"error":"ambiguous_name"}
+        assert a.post("request",{"name":"bad name"},(400,))=={"error":"invalid_name"}
+        assert a.post("account/name",{"name":"x\u2028"},(400,))=={"error":"invalid_name"}
+        probe=bare.register("ProbeOnly")
+        for i in range(12):
+            assert probe.post("request",{"name":"Absent_"+str(i)},(404,))=={"error":"not_found"}
+        assert probe.post("request",{"name":"RenamedNick"},(429,))=={"error":"rate_limited"}
+        assert not probe.state()["outgoing"]
+        identities=(a.me,b.me,c.me,duplicate.me)
+        print("CV_NICK_ACCEPTANCE_PASS exact case-insensitive request, consent, rename, duplicate/self/blocked and lookup rate")
+    if python:
+        # Emulate an earlier SQLite schema lacking the new non-unique name index.
+        import sqlite3
+        with contextlib.closing(sqlite3.connect(db)) as con,con:
+            con.execute("DROP INDEX users_by_name_ci")
+    with launch(script,db) as bare:
+        a,b,c,duplicate=(acceptance.Client(bare.root,i) for i in identities)
+        assert b.state()["self"]=={"id":b.id,"name":"RenamedNick"}
+        assert a.state()["friends"][0]["name"]=="RenamedNick"
+        assert b.read(a)["messages"]==[first]
+        assert c.post("request",{"name":"RenamedNick"},(404,))=={"error":"not_found"}
+        assert c.post("request",{"name":"Requestor"},(409,))=={"error":"ambiguous_name"}
+        if python:
+            with contextlib.closing(sqlite3.connect(db)) as con:
+                assert con.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='users_by_name_ci'").fetchone()
+        print("CV_NICK_ACCEPTANCE_PASS identity/friends/chat/blocks/collisions survive restart and safe index migration")
+
 if __name__=="__main__":
     if len(sys.argv)>1 and sys.argv[1]=="--python":
         with tempfile.TemporaryDirectory(prefix="cv-social-sync-") as tmp:
             with acceptance.launch(HERE.parent/"server.py",Path(tmp)/"db.sqlite3") as bare:
                 sync_acceptance(bare)
+        with tempfile.TemporaryDirectory(prefix="cv-social-nick-") as tmp:
+            nickname_acceptance(acceptance.launch,HERE.parent/"server.py",Path(tmp)/"db.sqlite3",python=True)
     else:
         acceptance.launch=worker_launch
         with tempfile.TemporaryDirectory(prefix="cv-social-worker-") as tmp:
@@ -110,3 +168,5 @@ if __name__=="__main__":
         with tempfile.TemporaryDirectory(prefix="cv-social-worker-sync-") as tmp:
             with worker_launch(None,Path(tmp)/"db.sqlite3") as bare:
                 sync_acceptance(bare)
+        with tempfile.TemporaryDirectory(prefix="cv-social-worker-nick-") as tmp:
+            nickname_acceptance(worker_launch,None,Path(tmp)/"db.sqlite3")

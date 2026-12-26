@@ -9,6 +9,8 @@ import net.developer.chromavisuals.friends.SocialClient.Message;
 import net.developer.chromavisuals.friends.SocialClient.Peer;
 import net.developer.chromavisuals.friends.SocialClient.Snapshot;
 import net.developer.chromavisuals.module.hud.FriendsHudModule;
+import net.developer.chromavisuals.module.overview.StreamerModeModule;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,7 +24,8 @@ public final class SocialScreen extends MenuScreenBase {
     private final Screen parent;
     private final Map<String,String> drafts = new HashMap<>();
     private Page page;
-    private String relay, nickname = "", code = "", peerId = "", notice = "";
+    private String relay, requestName = "", code = "", peerId = "", notice = "";
+    private boolean advanced, codeMode;
     private String identity = "", originSeen = "", confirm = "";
     private boolean enabledSeen, shareSeen, follow = true;
     private Snapshot previous;
@@ -37,7 +40,6 @@ public final class SocialScreen extends MenuScreenBase {
         super("Chroma Social");
         this.parent = parent;
         relay = SocialClient.suggestedOrigin();
-        nickname = SocialClient.savedDisplayName(relay);
         page = SocialClient.state().self() == null ? Page.ACCOUNT : Page.PEOPLE;
         SocialClient.refreshSoon();
     }
@@ -52,7 +54,7 @@ public final class SocialScreen extends MenuScreenBase {
     private void navigate(Page next) {
         if (next != Page.CHAT) SocialClient.closeChat();
         if (next != Page.CHAT && next != Page.MANAGE) peerId = "";
-        page = next; confirm = ""; notice = ""; follow = true;
+        page = next; confirm = ""; notice = ""; follow = true; advanced=false;codeMode=false;
         if(next==Page.PEOPLE || next==Page.REQUESTS)SocialClient.refreshSoon();
         scroll.resetScroll(); requestRebuild();
     }
@@ -71,7 +73,7 @@ public final class SocialScreen extends MenuScreenBase {
         notice = ""; action.run();
     }
     private String selfId(Snapshot s) { return s.self() == null ? "" : s.self().id(); }
-    private void purge() { drafts.clear(); pending = null; compose = null; code = ""; peerId = ""; confirm = ""; visibleHistory = List.of(); }
+    private void purge() { drafts.clear(); pending = null; compose = null; requestName="";code = ""; peerId = ""; confirm = "";advanced=false;codeMode=false; visibleHistory = List.of(); }
     private boolean working() { return SocialClient.state().busy(); }
 
     @Override protected void build() {
@@ -93,7 +95,9 @@ public final class SocialScreen extends MenuScreenBase {
         int top = y+26, bottom = winY+winH-23;
         if (page == Page.REQUESTS && s.self()!=null) {
             int bw = Math.min(112,width/3);
-            TextField f = field(t("Public friend code","Код друга"),80,code,v->code=v,this::request);
+            TextField f = codeMode
+                    ? field(t("Public friend code","Код друга"),12,code,v->code=v,this::request)
+                    : field(t("Minecraft nickname","Ник Minecraft"),16,requestName,v->requestName=v,this::request);
             addField(f,x,top,width-bw-5,23);
             addFixed(new Widgets.Button(t("Request","Пригласить"),Widgets.Button.PRIMARY,this::request),x+width-bw,top,bw,23);
             top += 28;
@@ -158,16 +162,29 @@ public final class SocialScreen extends MenuScreenBase {
             line(new Identity(p,true),32);seen++;
         }
         if(seen==0 && (s.fresh()||s.friends().isEmpty())) note(s.friends().isEmpty()
-                ? t("Share your code from Privacy, or send an invitation in Requests.","Поделись кодом из профиля или отправь приглашение во вкладке «Заявки».")
+                ? t("Add a friend's Minecraft nickname in Requests.","Добавь друга по нику Minecraft во вкладке «Заявки».")
                 : t("No friends online. Enable offline friends above to open their chats.","Сейчас никого нет онлайн. Включи показ офлайн-друзей, чтобы открыть их чаты."));
     }
     private void request() {
-        String id=code.strip().toLowerCase(Locale.ROOT);
-        if(id.isEmpty()){say(t("Enter a friend's public code.","Введи публичный код друга."));return;}
-        if(id.equalsIgnoreCase(identity)){say(t("That is your own code.","Это твой собственный код."));return;}
-        network(()->SocialClient.request(id));
+        if(codeMode){
+            String id=code.strip().toLowerCase(Locale.ROOT);
+            if(!id.matches("[0-9a-f]{12}")){say(t("Enter the full friend code.","Введи полный код друга."));return;}
+            if(id.equalsIgnoreCase(identity)){say(t("That is your own code.","Это твой собственный код."));return;}
+            network(()->SocialClient.request(id));return;
+        }
+        String name=requestName.strip();
+        if(!SocialClient.validNickname(name)){
+            say(t("Enter a Minecraft nickname (1–16 letters, digits or _).","Введи ник Minecraft: 1–16 латинских букв, цифр или _."));return;
+        }
+        network(()->SocialClient.requestByName(name));
     }
     private void requests(Snapshot s) {
+        note(codeMode?t("Use a code only if names are duplicated or the custom relay is old.",
+                "Код нужен только при совпадающих никах или на старом сервисе.")
+                :t("Enter your friend's exact Minecraft nickname. They must be connected to the same Chroma service.",
+                "Введи точный ник друга Minecraft. Он должен быть подключён к тому же сервису Chroma."));
+        action(codeMode?t("Use Minecraft nickname","Добавлять по нику"):t("Advanced · friend code","Дополнительно · код друга"),
+                Widgets.Button.NEUTRAL,()->{codeMode=!codeMode;notice="";requestRebuild();});
         if(s.incoming().isEmpty()&&s.outgoing().isEmpty()) {
             note(t("No invitations yet. Only accepted friends can see your presence or send messages.",
                     "Заявок пока нет. Только после взаимного добавления виден онлайн и доступны сообщения."));
@@ -178,7 +195,7 @@ public final class SocialScreen extends MenuScreenBase {
             line(new Identity(p,false),28);
             pair(t("Accept","Принять"),Widgets.Button.PRIMARY,()->network(()->SocialClient.accept(p.id())),
                     t("Decline","Отклонить"),Widgets.Button.NEUTRAL,()->network(()->SocialClient.remove(p.id())));
-            action(t("Block this code","Заблокировать код"),Widgets.Button.NEUTRAL,()->confirmPeer(p, "blockRequest"));
+            action(t("Block this account","Заблокировать аккаунт"),Widgets.Button.NEUTRAL,()->confirmPeer(p, "blockRequest"));
         }
         if(!s.outgoing().isEmpty()) note(t("SENT","ОТПРАВЛЕННЫЕ"));
         for(Peer p:s.outgoing()){
@@ -191,30 +208,55 @@ public final class SocialScreen extends MenuScreenBase {
         scroll.add(new Widgets.Button(a,styleA,first).size(left,22),0,cursorY);
         scroll.add(new Widgets.Button(b,styleB,second).size(width()-left-5,22),left+5,cursorY);cursorY+=26;
     }
+    private static String gameNickname(){
+        var user=Minecraft.getInstance().getUser();return user==null?"":Objects.toString(user.getName(),"");
+    }
+    private static String shownNickname(String actual){
+        return StreamerModeModule.hideName()?t("Hidden by Streamer Mode","Скрыто режимом стримера"):actual;
+    }
+    private void showAdvancedToggle(){
+        action(advanced?t("Hide advanced settings","Скрыть дополнительные настройки"):t("Advanced settings","Дополнительные настройки"),
+                Widgets.Button.NEUTRAL,()->{advanced=!advanced;notice="";requestRebuild();});
+    }
+    private String serviceLabel(String selected){
+        return SocialClient.OFFICIAL_ORIGIN.equals(SocialHttp.origin(selected))?
+                t("Official Chroma · Free beta","Официальная Chroma · Бесплатная бета"):t("Custom Chroma service","Свой сервис Chroma");
+    }
     private void account(Snapshot s) {
+        String game=gameNickname(),shown=shownNickname(game);
         if(!SocialClient.enabled()) {
-            note(t("Use the official free beta or your own relay. Friends must use the same address.",
-                    "Официальная бесплатная бета или свой сервис. У друзей должен быть одинаковый адрес."));
-            note(t("Relay URL (HTTPS) · editable","Адрес сервиса (HTTPS) · можно изменить"));
-            edit("https://…",relay,256,v->relay=v,null);
-            note(t("Display name · 1–16 Latin letters, digits or _","Ник · 1–16 латинских букв, цифр или _"));
-            edit(t("Display name","Отображаемый ник"),nickname,16,v->nickname=v,this::connect);
-            note(t("Connecting sends your chosen name and enables Chroma-only presence. The relay operator can read messages (no E2EE). The official beta has shared limits.",
-                    "При подключении передаётся выбранный ник и включается онлайн только Chroma. Оператор видит переписку (без сквозного шифрования). У официальной беты общие лимиты."));
-            action(t("Connect to this relay","Подключиться к сервису"),Widgets.Button.PRIMARY,this::connect);
-            action(t("Use official Chroma relay","Официальный сервис Chroma"),Widgets.Button.NEUTRAL,this::useOfficialRelay);
-            note(t("Your public code is not a Minecraft login. Reconnect to the same relay to keep your account; a custom relay uses a separate identity.",
-                    "Публичный код не связан со входом Minecraft. Тот же сервис сохранит аккаунт; другой сервис создаёт отдельную личность."));
+            note(serviceLabel(relay));
+            line(new NicknameCard(t("YOUR MINECRAFT NICKNAME","ТВОЙ НИК MINECRAFT"),shown.isEmpty()?t("Unavailable","Недоступен"):shown),42);
+            String saved=SocialClient.savedDisplayName(relay);
+            if(!saved.isEmpty()&&!saved.equals(game))note(t("Your existing Chroma profile will be kept. You can update its nickname after reconnecting.",
+                    "Существующий профиль Chroma сохранится. После входа можно обновить его ник."));
+            note(t("Connect to share your current launcher nickname and Chroma-only presence with friends. The nickname is not verified by Minecraft; the relay can read messages (no E2EE).",
+                    "Подключись, чтобы друзьям был виден игровой ник и онлайн в Chroma. Ник не проверяется Minecraft; оператор видит переписку (без сквозного шифрования)."));
+            action(t("Connect to Chroma Social","Подключиться к Chroma Social"),Widgets.Button.PRIMARY,this::connect);
+            showAdvancedToggle();
+            if(advanced){
+                note(t("Relay address (HTTPS; HTTP only on localhost). Friends must use the same service.",
+                        "Адрес сервиса (HTTPS; HTTP только локально). У друзей должен быть один сервис."));
+                edit("https://…",relay,256,v->relay=v,null);
+                action(t("Use official Chroma relay","Официальный сервис Chroma"),Widgets.Button.NEUTRAL,this::useOfficialRelay);
+                note(t("The official free beta uses shared limits. A different relay creates a separate identity; no credentials move.",
+                        "У бесплатной беты общие лимиты. Другой сервис создаёт отдельный аккаунт; ключи не переносятся."));
+            }
             return;
         }
         if(s.self()==null){
-            note(t("Connecting to the selected relay. If it is unavailable, disconnect to change its address.",
-                    "Подключение к выбранному сервису. Если он недоступен, отключись и проверь адрес."));
+            note(t("Connecting to the selected service. Disconnect to change it if unavailable.",
+                    "Подключение к выбранному сервису. Если он недоступен, отключись и выбери другой."));
         } else {
             line(new Identity(s.self(),false),32);
-            action(t("Copy my public friend code","Скопировать мой код друга"),Widgets.Button.PRIMARY,()->{
-                minecraft.keyboardHandler.setClipboard(s.self().id());say(t("Friend code copied.","Код друга скопирован."));
-            });
+            if(SocialClient.validNickname(game)&&!game.equals(s.self().name())){
+                note(t("Your Chroma nickname differs from the current Minecraft nickname. Updating preserves your account, friends and chat.",
+                        "Ник Chroma отличается от игрового. При обновлении аккаунт, друзья и переписка сохранятся."));
+                line(new NicknameCard(t("CURRENT MINECRAFT NICKNAME","ТЕКУЩИЙ НИК MINECRAFT"),shown),35);
+                action(t("Use current Minecraft nickname","Обновить на игровой ник"),Widgets.Button.PRIMARY,()->{
+                    String actual=gameNickname();if(SocialClient.validNickname(actual))network(()->SocialClient.renameCurrent(actual));
+                });
+            }
             line(new Widgets.ToggleRow(t("Share my Minecraft server","Показывать мой сервер"),"",SocialClient::shareServer,
                     v->network(()->SocialClient.setShareServer(v)),width()),24);
             note(t("Only accepted friends can see your server. Sharing is off by default and paused by Streamer Mode → Hide Server.",
@@ -227,13 +269,24 @@ public final class SocialScreen extends MenuScreenBase {
                 }
             }
         }
-        note(t("Relay: ","Сервис: ")+SocialText.safe(Objects.toString(SocialClient.origin(),""),256));
-        note(t("Online means connected to Chroma Social, not to all of Minecraft. The relay operator can read stored messages.",
-                "Онлайн — это подключение к Chroma Social, а не ко всему Minecraft. Оператор сервиса может читать переписку."));
+        note(serviceLabel(SocialClient.origin()));
+        note(t("Online means connected to Chroma Social, not all Minecraft. The official free beta has shared limits.",
+                "Онлайн — это подключение к Chroma Social, а не ко всему Minecraft. У бесплатной беты общие лимиты."));
+        showAdvancedToggle();
+        if(advanced){
+            note(t("Relay: ","Сервис: ")+SocialText.safe(Objects.toString(SocialClient.origin(),""),256));
+            if(s.self()!=null){
+                action(t("Copy my public friend code","Скопировать мой код друга"),Widgets.Button.NEUTRAL,()->{
+                    minecraft.keyboardHandler.setClipboard(s.self().id());say(t("Friend code copied.","Код друга скопирован."));
+                });
+                note(t("Only use a friend code for duplicate nicknames or legacy relays. The operator can read stored messages.",
+                        "Код нужен для совпадающих ников или старого сервиса. Оператор может читать переписку."));
+            }
+        }
         action(t("Disconnect (keep account)","Отключиться (сохранить аккаунт)"),Widgets.Button.NEUTRAL,()->{
             SocialClient.disable(); purge();navigate(Page.ACCOUNT);
         });
-        if(s.self()!=null) {
+        if(s.self()!=null && advanced) {
             if(confirm.equals("delete")){
                 note(t("Delete this social account, friends and messages on this relay? This cannot be undone.",
                         "Удалить аккаунт Chroma Social, друзей и сообщения на этом сервисе? Это необратимо."));
@@ -244,18 +297,24 @@ public final class SocialScreen extends MenuScreenBase {
     }
     private void useOfficialRelay(){
         if(SocialClient.enabled()||SocialClient.state().busy())return;
-        relay=SocialClient.OFFICIAL_ORIGIN;
-        String saved=SocialClient.savedDisplayName(relay);
-        if(!saved.isEmpty())nickname=saved;
-        requestRebuild();
+        relay=SocialClient.OFFICIAL_ORIGIN;requestRebuild();
     }
     private void connect() {
-        String url=SocialHttp.origin(relay),saved=SocialClient.savedDisplayName(url),name=nickname.strip();
-        if(url.isEmpty()||(saved.isEmpty()&&!name.matches("[A-Za-z0-9_]{1,16}"))){
-            say(t("Check the HTTPS relay address and display name.","Проверь HTTPS-адрес сервиса и ник."));return;
+        String url=SocialHttp.origin(relay),saved=SocialClient.savedDisplayName(url),name=gameNickname();
+        if(url.isEmpty()||(saved.isEmpty()&&!SocialClient.validNickname(name))){
+            say(t("Current nickname or service is unavailable. Check advanced settings.","Игровой ник или сервис недоступен. Проверь дополнительные настройки."));return;
         }
-        // Existing identities are deliberately bound to their original relay; never move a token.
+        // Existing identities stay on their original service. Updating a saved name is a separate action.
         network(()->SocialClient.configure(url,saved.isEmpty()?name:saved));
+    }
+    private final class NicknameCard extends UiElement {
+        final String label,nickname;
+        NicknameCard(String label,String nickname){this.label=label;this.nickname=nickname;}
+        @Override public void render(GuiGraphicsExtractor g,Font font,float dt){
+            UiTheme.rrect(g,x,y,w,h,6,UiTheme.CARD);
+            UiTheme.textFit(g,font,label,x+8,y+5,w-16,UiTheme.TEXT_DIM);
+            literal(g,font,nickname,x+8,y+18,w-16,UiTheme.accentLight());
+        }
     }
     private void confirmPeer(Peer p,String key) {
         peerId=p.id();navigate(Page.MANAGE);confirm=key;
@@ -269,6 +328,7 @@ public final class SocialScreen extends MenuScreenBase {
         line(new Identity(p,false),32);
         if(confirm.isEmpty()) {
             action(t("Return to chat","Вернуться в чат"),Widgets.Button.PRIMARY,()->chat(p));
+            showAdvancedToggle();
             action(t("Remove friend…","Удалить из друзей…"),Widgets.Button.NEUTRAL,()->confirmPeer(p,"remove"));
             action(t("Block friend…","Заблокировать…"),Widgets.Button.NEUTRAL,()->confirmPeer(p,"block"));
         } else {
@@ -346,7 +406,7 @@ public final class SocialScreen extends MenuScreenBase {
         }
         if(page==Page.ACCOUNT){
             shareSeen=SocialClient.shareServer();
-            if(s.self()!=null && (previous==null || !previous.blocked().equals(s.blocked()))) body(s);
+            if(s.self()!=null && (previous==null || !Objects.equals(previous.self(),s.self()) || !previous.blocked().equals(s.blocked()))) body(s);
             return; // Keep focus while typing: polling must not rebuild account fields.
         }
         boolean changed=previous==null || previous.fresh()!=s.fresh() || !previous.friends().equals(s.friends()) || !previous.incoming().equals(s.incoming())
@@ -373,7 +433,9 @@ public final class SocialScreen extends MenuScreenBase {
         return switch(code) {
             case "invalid_origin"->t("Use an HTTPS relay address (HTTP only on localhost).","Нужен адрес HTTPS (HTTP только на localhost).");
             case "invalid_name"->t("Use 1–16 Latin letters, digits or underscores.","Ник: 1–16 латинских букв, цифр или _.");
-            case "invalid_peer","not_found"->t("Unknown friend code or account unavailable.","Неизвестный код или аккаунт недоступен.");
+            case "invalid_peer"->t("This nickname/code is invalid or belongs to you.","Некорректный ник/код или это твой аккаунт.");
+            case "not_found"->t("Player not found. Check their nickname and service; old relays may need a code.","Игрок не найден. Проверь ник и сервис; у старого сервиса может требоваться код.");
+            case "ambiguous_name"->t("Several players have this nickname. Use the advanced friend code.","Несколько игроков с таким ником. Используй дополнительный способ по коду.");
             case "invalid_message"->t("Use up to 500 plain-text characters.","Не более 500 обычных символов.");
             case "invalid_server"->t("Cannot share that server address.","Этот адрес сервера показать нельзя.");
             case "unauthorized"->t("Account unavailable. Check relay settings.","Нет доступа к аккаунту. Проверь настройки сервиса.");
@@ -400,8 +462,10 @@ public final class SocialScreen extends MenuScreenBase {
                 if(fresh && person.online())UiTheme.rrect(g,x+6,y+7,6,6,3,color);
                 else UiTheme.rrectBorder(g,x+6,y+7,6,6,3,color);
             }
-            literal(g,font,SocialText.safe(person.name(),32),x+lead,y+4,w-lead-7,color);
-            String info=person.id();
+            var self=SocialClient.state().self();
+            String shown=self!=null&&person.id().equals(self.id())?shownNickname(person.name()):person.name();
+            literal(g,font,SocialText.safe(shown,32),x+lead,y+4,w-lead-7,color);
+            String info=(advanced||codeMode)?person.id():t("Chroma nickname · unverified","Ник Chroma · без проверки");
             String address=SocialClient.visibleServer(person.server());
             if(roster)info=!fresh?t("Status unknown","Статус неизвестен"):person.online()?
                     (address==null||address.isBlank()?t("Online","Онлайн"):t("Online · ","Онлайн · ")+address)

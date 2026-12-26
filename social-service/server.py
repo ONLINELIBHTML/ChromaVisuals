@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash BLOB NOT NULL UNIQUE,
   seen INTEGER NOT NULL DEFAULT 0, server TEXT
 );
+CREATE INDEX IF NOT EXISTS users_by_name_ci ON users(name COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS edges (
   a TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   b TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -326,6 +327,12 @@ class Store:
                     except Error as exc:
                         failure = exc.code
                 return 200, {**out, "messages": messages, "messagesError": failure}
+            if path == "/v1/account/name" and verb == "POST":
+                self.rates.take(("rename", user), 6, 60)
+                next_name = valid_name(obj.get("name"))
+                if next_name != name:
+                    db.execute("UPDATE users SET name=? WHERE id=?", (next_name, user))
+                return 200, {"ok": True}
             if path == "/v1/account/delete" and verb == "POST":
                 if obj.get("confirm") != "DELETE":
                     raise Error(400, "confirmation_required")
@@ -341,7 +348,26 @@ class Store:
             }
             if path not in actions or (verb == "GET" and path != "/v1/messages"):
                 raise Error(404, "not_found")
-            peer = q.get("peer", [None])[0] if verb == "GET" else obj.get("id")
+            if path == "/v1/request":
+                # Charge failed lookups the same invite rate budget as successful ones.
+                self.rates.take(("invite", user), 12, 60)
+                if ("name" in obj) == ("id" in obj):
+                    raise Error(400, "invalid_peer")
+                if "name" in obj:
+                    requested = valid_name(obj.get("name"))
+                    matches = db.execute(
+                        "SELECT id FROM users WHERE name=? COLLATE NOCASE LIMIT 2",
+                        (requested,),
+                    ).fetchall()
+                    if not matches:
+                        raise Error(404, "not_found")
+                    if len(matches) != 1:
+                        raise Error(409, "ambiguous_name")
+                    peer = matches[0]["id"]
+                else:
+                    peer = obj.get("id")
+            else:
+                peer = q.get("peer", [None])[0] if verb == "GET" else obj.get("id")
             if not isinstance(peer, str) or not ID.fullmatch(peer) or peer == user:
                 raise Error(400, "invalid_peer")
             a, b = sorted((user, peer))
@@ -410,7 +436,6 @@ class Store:
                     "SELECT requester,accepted FROM edges WHERE a=? AND b=?", (a, b)
                 ).fetchone()
                 if path == "/v1/request":
-                    self.rates.take(("invite", user), 12, 60)
                     if edge and edge["accepted"]:
                         raise Error(409, "already_friends")
                     if edge and edge["requester"] != user:

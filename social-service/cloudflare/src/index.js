@@ -15,7 +15,7 @@ const RESPONSE_HEADERS = {
 const ID = /^[0-9a-f]{12}$/;
 const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
 const POST = new Set(["/v1/register", "/v1/presence", "/v1/sync", "/v1/request",
-  "/v1/accept", "/v1/remove", "/v1/block", "/v1/unblock", "/v1/messages", "/v1/account/delete"]);
+  "/v1/accept", "/v1/remove", "/v1/block", "/v1/unblock", "/v1/messages", "/v1/account/delete", "/v1/account/name"]);
 const GET = new Set(["/healthz", "/v1/state", "/v1/messages"]);
 const DDL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS users (
   seen INTEGER NOT NULL DEFAULT 0, server TEXT
 );
 CREATE INDEX IF NOT EXISTS users_by_seen ON users(seen);
+CREATE INDEX IF NOT EXISTS users_by_name_ci ON users(name COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS edges (
   a TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   b TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -320,6 +321,12 @@ export class SocialStore extends DurableObject {
       }
       return [200,{...state,messages,messagesError},wake];
     }
+    if(path==="/v1/account/name"&&verb==="POST"){
+      this.rates.take("rename:"+user,6,60);
+      const next=validName(obj.name);
+      if(next!==name)this.exec("UPDATE users SET name=? WHERE id=?",next,user);
+      return [200,ok];
+    }
     if(path==="/v1/account/delete"&&verb==="POST"){
       if(obj.confirm!=="DELETE")fail(400,"confirmation_required");
       this.exec("DELETE FROM users WHERE id=?",user);
@@ -327,7 +334,20 @@ export class SocialStore extends DurableObject {
     }
     const actions=new Set(["/v1/request","/v1/accept","/v1/remove","/v1/block","/v1/unblock","/v1/messages"]);
     if(!actions.has(path)||verb==="GET"&&path!=="/v1/messages")fail(404,"not_found");
-    const peer=validPeer(verb==="GET"?q.peer:obj.id,user);
+    let peer;
+    if(path==="/v1/request"){
+      // Charge every attempt, including misses and ambiguous matches, before nickname resolution.
+      this.rates.take("invite:"+user,12,60);
+      const byName=Object.hasOwn(obj,"name"),byId=Object.hasOwn(obj,"id");
+      if(byName===byId)fail(400,"invalid_peer");
+      if(byName){
+        const wanted=validName(obj.name);
+        const matches=this.rows("SELECT id FROM users WHERE name=? COLLATE NOCASE LIMIT 2",wanted);
+        if(matches.length===0)fail(404,"not_found");
+        if(matches.length!==1)fail(409,"ambiguous_name");
+        peer=validPeer(matches[0].id,user);
+      }else peer=validPeer(obj.id,user);
+    }else peer=validPeer(verb==="GET"?q.peer:obj.id,user);
     const [a,b]=[user,peer].sort();
     if(path==="/v1/messages"){
       if(verb==="GET")return [200,{messages:this.chat(user,peer,q.after??"0",now)}];
@@ -355,7 +375,6 @@ export class SocialStore extends DurableObject {
         fail(404,"not_found");
       const edge=this.one("SELECT requester,accepted FROM edges WHERE a=? AND b=?",a,b);
       if(path==="/v1/request"){
-        this.rates.take("invite:"+user,12,60);
         if(edge?.accepted)fail(409,"already_friends");
         if(edge&&edge.requester!==user)fail(409,"incoming_request");
         if(!edge){
