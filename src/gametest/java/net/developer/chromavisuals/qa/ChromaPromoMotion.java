@@ -22,7 +22,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
     static final double ANGLE=MAP?-12:FOG?-8:-8;
     static boolean contrasted;
     static void contrast(){
-        if(FOG)set("Fog","Fog Color","246,164,139,255,c");
+        // Fog is graded through the normal ColorSetting during the material transition.
         if(MAP)set("Minimap","Zoom","1.25");
         contrasted=true;
     }

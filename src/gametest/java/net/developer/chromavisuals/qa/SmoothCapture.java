@@ -43,6 +43,11 @@ public final class SmoothCapture {
         FreeLookModule.INSTANCE.addMouse((target-angle)/0.15,0);
         FreeLookModule.INSTANCE.distance.set((float)(3.4+0.12*Math.sin(t*Math.PI)));
         if(readbacks==COUNT/2)ChromaPromoMotion.contrast();
+        if(ChromaPromoMotion.FOG){
+            double g=Math.max(0,Math.min(1,(readbacks-103.0)/34));g=g*g*(3-2*g);
+            int red=(int)Math.round(150+96*g),green=(int)Math.round(184-20*g),blue=(int)Math.round(250-111*g);
+            net.developer.chromavisuals.module.effects.FogModule.INSTANCE.color.setRgb(red<<16|green<<8|blue);
+        }
         maxY=Math.max(maxY,mc.player.getY());
         angle=target; prepared=readbacks;
     }
