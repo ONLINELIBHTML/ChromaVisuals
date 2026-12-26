@@ -60,6 +60,8 @@ def worker_launch(_script,db):
                 proc.wait(5)
 
 def sync_acceptance(bare):
+    for bad in ("A\n","B\r","C\u2028","D\u2029","_é","", "x"*17):
+        assert bare.post("register",{"name":bad},(400,))["error"]=="invalid_name"
     a,b,c=[bare.register(n) for n in ("SyncAlice","SyncBob","SyncCara")]
     def sync(me,**fields):
         return me.post("sync",{"online":True,"shareServer":False,"server":None,**fields})

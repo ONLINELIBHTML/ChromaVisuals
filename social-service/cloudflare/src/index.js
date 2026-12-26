@@ -13,7 +13,6 @@ const RESPONSE_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 };
 const ID = /^[0-9a-f]{12}$/;
-const NAME = /^[A-Za-z0-9_]{1,16}$/;
 const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
 const POST = new Set(["/v1/register", "/v1/presence", "/v1/sync", "/v1/request",
   "/v1/accept", "/v1/remove", "/v1/block", "/v1/unblock", "/v1/messages", "/v1/account/delete"]);
@@ -69,7 +68,7 @@ function boundedInt(x,min,max,defaultVal) {
   return /^\d+$/.test(String(x)) && Number(x)>=min && Number(x)<=max ? Number(x) : defaultVal;
 }
 function validName(x) {
-  if(typeof x!=="string" || !NAME.test(x) || /[\r\n]/.test(x)) fail(400,"invalid_name");
+  if(typeof x!=="string" || x.length<1 || x.length>16 || /[^A-Za-z0-9_]/.test(x)) fail(400,"invalid_name");
   return x;
 }
 function validPeer(x, self) {
