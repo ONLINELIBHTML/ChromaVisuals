@@ -396,7 +396,7 @@ public final class SocialScreen extends MenuScreenBase {
                         "Отправка не подтверждена. Черновик сохранён; проверь историю перед повтором."));
             }
         }
-        if (s.fresh() && previous != null && !previous.friends().equals(s.friends()) && !drafts.isEmpty()) {
+        if (previous != null && !previous.friends().equals(s.friends()) && !drafts.isEmpty()) {
             Set<String> accepted = new HashSet<>();
             for (Peer friend : s.friends()) accepted.add(friend.id());
             drafts.keySet().retainAll(accepted);
@@ -442,6 +442,7 @@ public final class SocialScreen extends MenuScreenBase {
             case "not_friends","forbidden"->t("This action requires an accepted friendship.","Нужно взаимное добавление в друзья.");
             case "no_request"->t("This request is no longer pending.","Эта заявка уже недоступна.");
             case "already_friends"->t("Already friends.","Вы уже друзья.");
+            case "state_refresh_pending"->t("Action saved. The list will refresh when the relay is available.","Действие сохранено. Список обновится, когда сервис ответит.");
             case "rate_limited"->t("Too many requests. Try later.","Слишком часто. Попробуй позже.");
             case "limit_reached"->t("The service's limit has been reached.","Достигнут лимит сервиса.");
             case "service_offline"->t("Relay unavailable. Check the address and connection.","Нет связи. Проверь адрес сервиса и подключение.");
