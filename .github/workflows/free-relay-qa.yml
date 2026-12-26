@@ -1,0 +1,64 @@
+name: Chroma independent relay parity and real clients
+on:
+  push:
+    branches: [qa/beta17-free-relay-smoke]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [python-wire, worker-wire, worker-jvm, python-jvm, worker-negotiation]
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v6
+      - if: startsWith(matrix.target, 'worker')
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - if: startsWith(matrix.target, 'worker')
+        run: npm ci --no-audit --no-fund
+        working-directory: social-service/cloudflare
+      - if: contains(matrix.target, 'jvm') || contains(matrix.target, 'negotiation')
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Fetch test JSON dependency only
+        if: contains(matrix.target, 'jvm') || contains(matrix.target, 'negotiation')
+        run: |
+          curl --fail --silent --show-error --retry 4 -o "$RUNNER_TEMP/gson.jar" https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar
+          echo "dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0  $RUNNER_TEMP/gson.jar" | sha256sum -c
+      - name: Run synthetic isolated relay/client tests
+        shell: bash
+        run: |
+          set -eu
+          w="$PWD/social-service/cloudflare/node_modules/.bin/wrangler"
+          p="$PWD/social-service/server.py"
+          c="$PWD/social-service/cloudflare"
+          case "${{ matrix.target }}" in
+            python-wire)
+              python3 -B qa/free-relay/replay.py "$p"
+              python3 -B qa/free-relay/sync_acceptance.py "$p"
+              ;;
+            worker-wire)
+              python3 -B qa/free-relay/replay.py "$c" --wrangler "$w"
+              python3 -B qa/free-relay/sync_acceptance.py "$c" --wrangler "$w"
+              python3 -B qa/free-relay/worker_abuse.py "$c" "$w"
+              ;;
+            worker-jvm)
+              python3 -B qa/free-relay/actual_clients.py . "$c" --wrangler "$w" --gson "$RUNNER_TEMP/gson.jar" --mode sync
+              ;;
+            python-jvm)
+              python3 -B qa/free-relay/actual_clients.py . "$p" --gson "$RUNNER_TEMP/gson.jar" --mode legacy
+              ;;
+            worker-negotiation)
+              python3 -B qa/free-relay/actual_clients.py . "$c" --wrangler "$w" --gson "$RUNNER_TEMP/gson.jar" --mode negotiation
+              ;;
+          esac
