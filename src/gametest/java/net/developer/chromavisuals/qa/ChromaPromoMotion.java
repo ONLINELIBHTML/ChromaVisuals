@@ -99,6 +99,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             double z1=ctx.computeOnClient(mc->mc.player.getZ());
             require(z1<z0-.4&&z1>-20,"movement outside stage "+z0+" -> "+z1);
             require(contrasted,"timeline incomplete");
+            require(ctx.computeOnClient(mc->module(HAT?"China Hat":CAPE?"Chroma Cape":"Waypoints").isEnabled()),"feature not active at wrap");
             System.out.println("CV_SMOOTH_CAPTURE "+SCENE+" frames="+COUNT+" displacement="+(z1-z0));
             try{Files.writeString(Path.of(System.getenv("CV_CAPTURE_DIR")).resolve("complete"),"ok");}catch(Exception e){throw new AssertionError(e);}
         }
