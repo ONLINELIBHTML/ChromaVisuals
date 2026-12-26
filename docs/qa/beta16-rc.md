@@ -18,6 +18,28 @@ Regular CI now verifies the versioned runtime JAR plus its matching sources JAR.
 
 The component runs above establish their specific sources, not blanket assurance on arbitrary hardware/modpacks. Consult RC.4's exact normal build and separate post-merge client tests for the combined snapshot. Public-server behavior and measured GPU/low-memory performance remain separate checks.
 
+<a id="rc4-artifacts"></a>
+## RC.4: файлы и результаты / Files and results
+
+**For testers / Для тестеров.** [Точный код / Exact source tree](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/d56190c7b4322a9eaf7b622fcdbb05f843597610) · [Сборка / Build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51835104625) · [Архив CI / Tester artifact](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51835104625/artifacts/17868220972). The Actions artifact can require GitHub sign-in and can expire; it is not an anonymous public release page. / Для скачивания артефакта может требоваться вход в GitHub; срок хранения ограничен. Публичный релиз этой ссылкой не заменяется.
+
+| File / Файл | SHA-256 |
+|---|---|
+| `ChromaVisuals-1.0.0-beta.16-rc.4.jar` (install / в папку mods) | `0410487ab7a3333a26d4392d0c5c24e9065e320171434c47885a5cd6aed11078` |
+| `ChromaVisuals-1.0.0-beta.16-rc.4-sources.jar` (source only / не устанавливать) | `cde001fea171b5f6a25eadb3f11b4e54f469b0c51f9c6bc226f1c13041b87246` |
+
+**Что проверено / What was tested on RC.4**
+
+| Test / Проверка | Result / Результат |
+|---|---|
+| [Isolated Fabric client / Локальный Fabric](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51835295359) | Lifecycle: 167 passed, 119 skipped, 0 failed. A toggle/lifecycle pass is not a full gameplay test of a feature. / Успех запуска/отключения не доказывает работу функции во всех игровых сценариях. |
+| [Active Iris and plain Fabric / Iris с тестовым паком и обычный Fabric](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51835165951) | Normal-frame comparison passed for sky, aurora and occlusion in the tested scenes. / Сияние, небо и перекрытие блоками проверены на игровых кадрах. |
+| [HUD](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51835160795) · [Local saves / Локальные миры](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/51835197534) | HUD 8/8; isolated same-name saves 6/6. / HUD: 8 из 8; раздельные сохранения с одинаковым именем: 6 из 6. |
+
+**Один пользовательский тест на ПК, 26 декабря 2026.** За 5–10 минут с визуалами игрок не заметил сбоев, лагов или вылетов. Сообщено 40 FPS без визуалов и 48 с ними. Данные P99, параметры сцены и точная конфигурация для этих двух замеров не записаны в отчёте; из них нельзя заключить, что мод ускорил игру. Производительность на других устройствах, реальный мультиплеер, произвольные шейдерпаки и нативные медиафункции Windows этим не проверены.
+
+**One player test on a physical PC, 26 December 2026.** No noticeable problems, lag or crashes during 5–10 minutes with visuals enabled. The report gave 40 FPS without visuals and 48 with them. It did not include P99, matched scene settings or the exact system configuration; these numbers do not establish a performance gain. Other devices, real multiplayer, arbitrary shader packs and native Windows media were not validated by that test.
+
 ## Historical RC.3 integration
 
 This release-candidate branch is not the stable release. The exact base is cd131923d8caa492646c46642a42ef34cb3f5edd.

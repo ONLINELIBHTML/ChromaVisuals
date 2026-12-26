@@ -100,7 +100,7 @@ public final class TextField extends UiElement {
         this.value = text == null ? "" : text;
 
         if (this.value.length() > this.maxLength) {
-            this.value = this.value.substring(0, this.maxLength);
+            this.value = this.value.substring(0, safeEnd(this.value, this.maxLength));
         }
 
         this.cursor = this.value.length();
@@ -126,26 +126,26 @@ public final class TextField extends UiElement {
     }
 
     private void insert(String text) {
+        text = this.sanitize(text);
+        int room = this.maxLength - (this.selectAll ? 0 : this.value.length());
+        int end = safeEnd(text, Math.max(0, Math.min(room, text.length())));
+        // An empty clipboard, filtered numeric character or incomplete glyph is not a replacement.
+        if (end == 0) return;
+        text = text.substring(0, end);
         if (this.selectAll) {
             this.value = "";
             this.cursor = 0;
             this.selectAll = false;
         }
-
-        text = this.sanitize(text);
-        int room = this.maxLength - this.value.length();
-
-        if (room <= 0 || text.isEmpty()) {
-            return;
-        }
-
-        if (text.length() > room) {
-            text = text.substring(0, room);
-        }
-
         this.value = this.value.substring(0, this.cursor) + text + this.value.substring(this.cursor);
         this.cursor += text.length();
         this.changed();
+    }
+
+    /** Never cut a supplementary character between its two UTF-16 units. */
+    private static int safeEnd(String text, int end) {
+        return end > 0 && end < text.length() && Character.isSurrogatePair(text.charAt(end - 1), text.charAt(end))
+                ? end - 1 : end;
     }
 
     public boolean charTyped(CharacterEvent event) {
@@ -201,7 +201,7 @@ public final class TextField extends UiElement {
                     this.selectAll = false;
                     this.changed();
                 } else if (this.cursor > 0) {
-                    int from = this.cursor - 1;
+                    int from = this.value.offsetByCodePoints(this.cursor, -1);
 
                     if (ctrl) {
                         while (from > 0 && this.value.charAt(from - 1) != ' ') {
@@ -222,19 +222,19 @@ public final class TextField extends UiElement {
                     this.selectAll = false;
                     this.changed();
                 } else if (this.cursor < this.value.length()) {
-                    this.value = this.value.substring(0, this.cursor) + this.value.substring(this.cursor + 1);
+                    this.value = this.value.substring(0, this.cursor) + this.value.substring(this.value.offsetByCodePoints(this.cursor, 1));
                     this.changed();
                 }
                 return true;
             }
             case GLFW.GLFW_KEY_LEFT -> {
                 this.selectAll = false;
-                this.cursor = Math.max(0, this.cursor - 1);
+                if (this.cursor > 0) this.cursor = this.value.offsetByCodePoints(this.cursor, -1);
                 return true;
             }
             case GLFW.GLFW_KEY_RIGHT -> {
                 this.selectAll = false;
-                this.cursor = Math.min(this.value.length(), this.cursor + 1);
+                if (this.cursor < this.value.length()) this.cursor = this.value.offsetByCodePoints(this.cursor, 1);
                 return true;
             }
             case GLFW.GLFW_KEY_HOME -> {
@@ -268,35 +268,34 @@ public final class TextField extends UiElement {
     /** Позиция курсора по X клика (в пределах текстовой области). */
     public void placeCursorAt(Font font, double mx) {
         int textX = this.x + 8 + this.prefixOffset(font);
-        String visible = this.visibleText(font);
-        int offset = this.value.length() - visible.length();
-        int best = this.value.length();
-
-        for (int i = 0; i <= visible.length(); i++) {
-            if (textX + ModFont.width(font, visible.substring(0, i)) >= mx) {
-                best = offset + i;
-                break;
-            }
+        Viewport viewport = this.viewport(font);
+        String visible = viewport.text();
+        int at = 0;
+        int left = 0;
+        for (int next; at < visible.length(); at = next) {
+            next = visible.offsetByCodePoints(at, 1);
+            int right = ModFont.width(font, visible.substring(0, next));
+            if (mx - textX < (left + right) / 2.0) break;
+            left = right;
         }
-
-        this.cursor = Math.max(0, Math.min(this.value.length(), best));
+        this.cursor = viewport.start() + at;
         this.selectAll = false;
         this.caretTime = 0f;
     }
 
-    private String visibleText(Font font) {
+    private record Viewport(int start, String text) {}
+
+    /** Carry the actual start: a clipped window may show a prefix, middle or suffix. */
+    private Viewport viewport(Font font) {
         int maxW = this.w - 16 - this.rightPadding - this.prefixOffset(font);
+        if (ModFont.width(font, this.value) <= maxW) return new Viewport(0, this.value);
         String before = this.value.substring(0, this.cursor);
-
-        if (ModFont.width(font, this.value) <= maxW) {
-            return this.value;
-        }
-
-        // Показываем фрагмент, заканчивающийся на курсоре (или на конце строки)
-        String tail = ModFont.tail(font, before, maxW);
-        int start = this.cursor - tail.length();
+        int start = this.cursor - ModFont.tail(font, before, maxW).length();
+        // The font's width helpers return UTF-16 substrings; skip a partially visible glyph on either edge.
+        if (safeEnd(this.value, start) != start) start++;
         String rest = this.value.substring(start);
-        return ModFont.head(font, rest, maxW);
+        int end = safeEnd(rest, ModFont.head(font, rest, maxW).length());
+        return new Viewport(start, rest.substring(0, end));
     }
 
     @Override
@@ -332,7 +331,8 @@ public final class TextField extends UiElement {
             return;
         }
 
-        String shown = this.visibleText(font);
+        Viewport viewport = this.viewport(font);
+        String shown = viewport.text();
 
         if (this.selectAll && this.focused) {
             UiTheme.fill(g, textX - 1, ty - 2, textX + 1 + ModFont.width(font, shown), ty + font.lineHeight + 1,
@@ -342,8 +342,7 @@ public final class TextField extends UiElement {
         UiTheme.text(g, font, shown, textX, ty, UiTheme.TEXT);
 
         if (this.focused && !this.selectAll && (int) (this.caretTime * 2.2f) % 2 == 0) {
-            int offset = this.value.length() - shown.length();
-            int local = Math.max(0, Math.min(shown.length(), this.cursor - offset));
+            int local = Math.max(0, Math.min(shown.length(), this.cursor - viewport.start()));
             int cx = textX + ModFont.width(font, shown.substring(0, local));
             UiTheme.fill(g, cx, ty - 1, cx + 1, ty + font.lineHeight, UiTheme.TEXT);
         }

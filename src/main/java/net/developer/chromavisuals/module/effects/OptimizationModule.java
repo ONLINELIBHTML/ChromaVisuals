@@ -66,7 +66,7 @@ public class OptimizationModule extends Module {
     }
 
     public final NumberSetting targetFps = register(new NumberSetting(
-            "Target FPS", "Use a target no higher than your FPS cap; Battery saver limits the target to 30", 20, 240, 5, 60, " fps"));
+            "Target FPS", "Target respects the game FPS cap; Battery saver limits it to 30", 20, 240, 5, 60, " fps"));
     public final NumberSetting minRender = register(new NumberSetting(
             "Min Render Distance", "Adaptive mode never goes below this render distance", 2, 16, 1, 6, " chunks"));
 
@@ -622,8 +622,8 @@ public class OptimizationModule extends Module {
 
     private void samplePerformance(Minecraft mc, long now) {
         int fps = mc.getFps();
-        int target = Math.round(targetFps.get());
-        if (ModConfig.battery) target = Math.min(target, 30);
+        int target = PerformanceProfile.effectiveTarget(profile() == ADAPTIVE ? Math.round(targetFps.get()) : 28,
+                mc.options.framerateLimit().get(), ModConfig.battery);
         // A background/paused/menu or intentionally AFK-limited frame rate
         // must not drive quality down as if the computer were overloaded.
         boolean eligible = mc.player != null && mc.level != null && mc.isWindowActive()
@@ -654,8 +654,7 @@ public class OptimizationModule extends Module {
         sampleAt = now + 1_000_000_000L;
 
         var runtime = Runtime.getRuntime();
-        pressure.sample(fps, runtime.totalMemory() - runtime.freeMemory(), runtime.maxMemory(),
-                profile() == ADAPTIVE ? target : 28);
+        pressure.sample(fps, runtime.totalMemory() - runtime.freeMemory(), runtime.maxMemory(), target);
         if (profile() == ADAPTIVE) this.adapt(mc, fps, target);
     }
 

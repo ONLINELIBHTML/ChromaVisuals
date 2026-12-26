@@ -4,6 +4,7 @@ import io
 import json
 import unittest
 import zipfile
+from pathlib import Path
 
 import verify_release_jar as verify
 
@@ -25,6 +26,8 @@ def make_zip(entries):
 
 def fixture():
     entries = {name: b"placeholder resource" for name in verify.REQUIRED_RESOURCES}
+    root = Path(__file__).resolve().parents[1] / "src/main/resources"
+    entries.update({name: (root / name).read_bytes() for name in verify.JLAYER_MATERIALS})
     entries.update({name: CLASS_25_HEADER for name in verify.REQUIRED_CLASSES})
     entries[MIXIN] = CLASS_25_HEADER
     entries["fabric.mod.json"] = json.dumps({
@@ -64,6 +67,20 @@ class ReleaseJarChecks(unittest.TestCase):
 
     def test_valid_structure(self):
         self.check(fixture())
+
+    def test_missing_jlayer_notice_rejected(self):
+        entries = fixture()
+        del entries[verify.JLAYER_NOTICES + "NOTICE.txt"]
+        with self.assertRaisesRegex(verify.VerificationError, "Missing file: .*NOTICE.txt"):
+            self.check(entries)
+
+    def test_modified_jlayer_material_rejected(self):
+        for name in verify.JLAYER_MATERIALS:
+            with self.subTest(name=name):
+                entries = fixture()
+                entries[name] += b"changed"
+                with self.assertRaisesRegex(verify.VerificationError, "Changed JLayer material"):
+                    self.check(entries)
 
     def test_sources_only_rejected(self):
         entries = fixture()

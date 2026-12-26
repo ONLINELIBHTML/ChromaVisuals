@@ -1,31 +1,33 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.16-rc.4** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия: **1.0.0-beta.16-rc.5** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**Beta.16 RC.4** — кандидат на выпуск после объединения исправлений QA; не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
+**Beta.16 RC.5** — кандидат на выпуск после объединения исправлений QA; не стабильный релиз. Мод бесплатный: для использования функций ChromaVisuals
 не нужны подписка, лицензионный ключ или отдельная учётная запись ChromaVisuals.
 
 ## Быстрый старт / Quick start
 
+**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Сборки и контрольные суммы ветки RC.5 / RC.5 builds and hashes](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/workflows/build.yml?query=branch%3Abeta16-ready-rc5). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
+
 **RU**
-1. Запустите Minecraft Java Edition 26.1.2 с Fabric Loader 0.19.5+ и Java 25.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.16-rc.4.jar` (не `-sources.jar`) в папку `mods`
+1. Создайте отдельный экземпляр **Minecraft Java Edition 26.1.2** с Java 25 и Fabric Loader 0.19.5+. Проверенная сборка: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. На сервер мод ставить не нужно.
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.16-rc.5.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
-3. Войдите в одиночный мир и нажмите **J**. На слабом ПК выберите Performance → Optimization → Laptop 4 GB;
-   если этого мало, попробуйте Potato. Откройте Studio, выберите Drift, Aurora или Nova, сравните A/B и примените B.
+3. Войдите в одиночный мир и нажмите **J**. Для слабого ПК включите Performance → Optimization и выберите **Laptop 4 GB**. Начните без шейдерпака со сценой **Drift** (Studio → Drift → Применить B); если всё ещё тормозит, попробуйте **Potato**. «4 GB» в названии не означает, что Java нужно отдать всю память компьютера.
 
 **EN**
 This is a free release candidate, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
-1. Use Minecraft Java Edition 26.1.2, Fabric Loader 0.19.5+ and Java 25.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.16-rc.4.jar` (not the sources JAR) to your instance's
+1. Create a separate **Minecraft Java Edition 26.1.2** instance using Java 25 and Fabric Loader 0.19.5+. Tested build: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. No server installation is needed.
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.16-rc.5.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
-3. Enter a single-player world and press **J**. Try Performance → Optimization → Laptop 4 GB (or Potato)
-   on low-end systems, then open Studio, choose Drift, Aurora or Nova, compare A/B and Apply B.
+3. Enter a single-player world and press **J**. On a low-end PC, enable Performance → Optimization and select **Laptop 4 GB**. Start without a shader pack and try **Studio → Drift → Apply B**; if it still stutters, try **Potato**. The profile name is not a recommendation to allocate all 4 GB of system RAM to Java.
+
+[Сбои, удаление и откат / Troubleshooting, uninstall and rollback](docs/RELEASE-CHECKLIST.md#player-help).
 
 ## Требования
 - Fabric Loader 0.19.5+, Fabric API
@@ -49,7 +51,7 @@ python3 -B scripts/verify_source_jar.py
 © 2026 STRAXVDUSHE, x3demco. Все права защищены. Код открыт только для прозрачности и сообщений об ошибках:
 перезаливать мод, изменять и использовать код или ресурсы без разрешения авторов нельзя.
 
-Внутри jar лежит библиотека [JLayer](https://github.com/umjammer/jlayer) 1.0.1 (декодер MP3 для встроенного плеера), она распространяется по лицензии LGPL 2.1 и на неё правила выше не распространяются.
+JLayer 1.0.1, встроенный декодер MP3, сохраняет собственную лицензию. Заголовки исходных файлов указывают GNU Library General Public License версии 2 или более поздней. [Сведения о JLayer, полный текст и исходники / JLayer notices, license and source](src/main/resources/META-INF/licenses/jlayer-1.0.1/NOTICE.txt) включены в сборку; лицензия ChromaVisuals их не заменяет.
 
 
 ## Оформление и производительность
@@ -89,6 +91,15 @@ Aurora добавляет переливы вокруг персонажа и д
 
 В карточках модулей показываются три основные настройки. Нажмите «Все настройки» для полного списка.
 Поиск всегда открывает подробный вид. Для обычных частиц отключите Glow Effects.
+
+## Beta.16 RC.5: что изменилось / What changed
+
+- **Замер:** J → Studio → Chroma Engine → «Замер FPS и P99». Закройте меню: после 2 секунд прогрева идёт 20-секундная выборка. Не переключайте окна или мир во время замера. В Studio текущий FPS отделён от последнего результата; «Скопировать результат и настройки» сохраняет отчёт в ваш буфер обмена, не отправляя его в сеть.
+- **Adaptive:** профиль не пытается достигнуть цели выше заданного лимита FPS или лимита режима батареи.
+- **Ввод текста:** курсор и клик совпадают в длинных полях поиска и профилей. Удаление символов за пределами BMP не разрывает суррогатную пару; недопустимый ввод не стирает выделенное число.
+- **Установка:** уточнены инструкции по настройке, удалению и откату. Лицензия и исходники JLayer доступны внутри JAR.
+
+**EN.** In J → Studio → Chroma Engine, start the benchmark and close the menu. A 2-second foreground warmup precedes 20 seconds of measured frames. Stay in one world without opening a screen or switching windows. Return to Studio for **Last run**, distinct from **Live**, and choose **Copy result and settings** to copy a local report. Adaptive now respects the FPS and battery caps. Long text-field clicks/edits, non-BMP character handling and rejected numeric input are corrected. Installation/rollback information and JLayer notices and sources are included. [Repeatable test procedure / Протокол сравнения](docs/RELEASE-CHECKLIST.md).
 
 ## Beta.16 RC.4: дополнения QA / QA refinements
 
@@ -173,7 +184,7 @@ complexity. Crosshair and preview share size, offsets, active spread and contras
 | Компактная навигация и поиск функций/настроек по словам / Compact navigation and token search | J → поиск / Search (All / On / Pinned / Settings) |
 | Vitals: читаемый Target HUD, анимация потери здоровья / Target card with damage echo | HUD → Target HUD → Style: Vitals («Smooth Health» включает плавность) |
 
-Замер 20 секунд обновлён: время кадра P95/P99, число кадров от 50 мс, прогрев и явное сообщение при прерывании.
+Замер 20 секунд показывает время кадра P95/P99 и число кадров от 50 мс; при прерывании появится сообщение. Сначала пройдите маршрут для прогрева.
 Адаптация учитывает паузы и неактивный экран, сохраняет старые профили и предлагает Laptop 4 GB/Potato для малой памяти.
 
 Glow Effects использует мягкое затухание у камеры и на расстоянии, более плавное движение и ограничение числа частиц при отрисовке (192/640/1600 по детализации; максимум 640 при малой памяти). Это бюджет, не измеренный FPS.

@@ -11,18 +11,7 @@ public final class StudioChecks {
         assert NeonPalette.slot("play.holyworld.me")==2;
         assert NeonPalette.slot("reallyworld.ru.")==3;
         assert NeonPalette.slot("fakefuntime.su")==4;
-        var meter = new net.developer.chromavisuals.client.FrameMeter();
-        meter.start();
-        meter.frame(1,true);
-        meter.frame(2,false);
-        meter.frame(50_000_000_001L,true);
-        assert meter.running() && meter.seconds()==20;
-        for (int i=1;i<=1000;i++) meter.frame(50_000_000_001L+i*20_000_000L,true);
-        assert !meter.running() && meter.result().equals("50 FPS  ·  P95/P99 20/20 ms  ·  50ms+: 0");
-        meter.start();
-        meter.frame(1,true);
-        meter.frame(20_000_000_001L,true);
-        assert meter.result().equals("0 FPS  ·  P95/P99 1000+/1000+ ms  ·  50ms+: 1");
+        checkBenchmark();
         LandingTracker tracker = new LandingTracker();
         assert tracker.sample(-20,true,false) == 0;
         assert tracker.sample(-18,false,false) == 0;
@@ -48,6 +37,58 @@ public final class StudioChecks {
             assert b.hit(width,0)==-1;
             assert b.hit(width/2,b.height())==-1;
         }
+    }
+
+    private static void checkBenchmark() {
+        var meter = new net.developer.chromavisuals.client.FrameMeter();
+        Object a = new Object(), b = new Object();
+        long second = 1_000_000_000L;
+        // Starting inside Studio is normal. Menu time and an interrupted warmup do not count.
+        meter.start();
+        meter.frame(0, false, a);
+        meter.frame(second, true, a);
+        meter.frame(2*second, true, a);
+        meter.frame(3*second, false, a);
+        meter.frame(50*second, true, a);
+        meter.frame(51*second, true, a);
+        assert meter.warmingUp() && meter.warmupSeconds() == 1 && meter.seconds() == 20;
+        meter.frame(52*second, true, a);
+        assert !meter.warmingUp() && meter.running() && meter.report().isEmpty();
+        for (int i = 1; i <= 1000; i++) meter.frame(52*second + i*20_000_000L, true, a);
+        assert meter.complete() && !meter.running();
+        assert meter.result().equals("50 FPS  ·  P95/P99 20/20 ms  ·  50ms+: 0");
+        assert meter.report().contains("1000 frames / 20.000 s; avg 50.00 FPS; P95 20 ms; P99 20 ms");
+
+        // A single 21s foreground stall after warmup is *not* trimmed or hidden.
+        meter.start();
+        assert !meter.complete() && meter.report().isEmpty();
+        meter.frame(0, true); // nanoTime may legitimately be zero or negative
+        meter.frame(2*second, true);
+        meter.frame(23*second, true);
+        assert meter.result().equals("0 FPS  ·  P95/P99 >1000/>1000 ms  ·  50ms+: 1");
+        assert meter.report().contains("1 frames / 21.000 s; avg 0.05 FPS");
+
+        // Non-uniform data: nearest ranks, integer-ms bucket rounding, whole last frame.
+        meter.start();
+        long t = 2*second;
+        meter.frame(0, true); meter.frame(t, true);
+        for (int i=0; i<94; i++) meter.frame(t += 195_000_000L, true);
+        for (int i=0; i<4; i++) meter.frame(t += 250_100_000L, true);
+        for (int i=0; i<2; i++) meter.frame(t += 400_000_000L, true);
+        assert meter.complete() && meter.result().contains("251/400 ms") && meter.result().endsWith("50ms+: 100");
+        meter.start();
+        meter.frame(-second, true); meter.frame(second, true);
+        for (int i=1; i<=20; i++) meter.frame((i+1)*second, true);
+        assert meter.result().contains("1000/1000 ms"); // exact 1s is not the overflow bucket
+
+        // A different world can appear without any intervening HUD calls.
+        meter.start();
+        meter.frame(0, true, a); meter.frame(2*second, true, a); meter.frame(2*second + 10, true, a);
+        meter.frame(90*second, true, b);
+        assert !meter.complete() && !meter.running() && meter.result().contains("interrupted") && meter.report().isEmpty();
+        meter.start();
+        meter.frame(0, true, b); meter.frame(2*second, true, b); meter.frame(2*second+1, false, b);
+        assert !meter.running() && !meter.complete() && meter.report().isEmpty();
     }
 
     private static void checkStudioComparison() {

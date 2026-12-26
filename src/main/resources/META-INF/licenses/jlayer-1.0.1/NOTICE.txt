@@ -1,0 +1,35 @@
+JLayer 1.0.1 — third-party MP3 decoder
+=====================================
+
+ChromaVisuals embeds the published Maven component javazoom:jlayer:1.0.1.
+JLayer is a separate work by JavaZOOM and its contributors. The individual
+copyright, attribution and warranty notices are preserved in its source
+files. The ChromaVisuals project license does not replace JLayer's terms.
+
+The published Java source headers specify the GNU Library General Public
+License, version 2 or (at your option) any later version. The embedded POM
+names the GNU Lesser General Public License without specifying a version.
+LGPL-2.0.txt in this directory is the full text of the original version 2.
+See the library's source for its notices and disclaimer of warranty.
+
+The decoder lives at META-INF/jars/jlayer-1.0.1.jar in the runtime mod.
+Fabric Loom wraps the Maven binary for jar-in-jar use by adding Fabric
+metadata; upstream classes and resources are unmodified. The upstream
+build descriptor is in that nested JAR at META-INF/maven/javazoom/jlayer/pom.xml.
+
+jlayer-1.0.1-sources.zip in this directory is the unchanged Maven Central
+sources JAR with a .zip extension. It contains the original Java sources
+and decoder data files. It is included as documentation, NOT as a
+runtime classpath entry or a mod to install. Extract with any ZIP tool.
+
+Publisher's project: https://sourceforge.net/projects/javalayer/
+Upstream distribution: https://sourceforge.net/projects/javalayer/files/jlayer1.0.1.zip/
+Maven component: https://central.sonatype.com/artifact/javazoom/jlayer/1.0.1
+Source archive: https://repo.maven.apache.org/maven2/javazoom/jlayer/1.0.1/jlayer-1.0.1-sources.jar
+Build descriptor: https://repo.maven.apache.org/maven2/javazoom/jlayer/1.0.1/jlayer-1.0.1.pom
+License text: https://www.gnu.org/licenses/old-licenses/lgpl-2.0.txt
+
+SHA-256 (upstream source archive, before/after .zip rename):
+ecde410fc8940ab5d8d5a1d5c585870a3a194f4001701e66a27b8dd8cb7b75ce
+SHA-256 (upstream binary, before Fabric packaging):
+850508c837454a1b06017c32a36876fae516de1e89a829f725fee1e6dcc52000
