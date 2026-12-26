@@ -52,12 +52,14 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     s.runCommand("setblock "+x+" 115 "+z+" minecraft:sea_lantern");
                 }
             }
+            // Invisible vanilla light blocks illuminate the actor without altering the mod renderer.
+            for(int z=-24;z<=24;z+=6) s.runCommand("setblock 0 112 "+z+" minecraft:light[level=11]");
             s.runCommand("weather clear");
             s.runCommand("time set 18000");
             s.runCommand("time pause");
-            s.runCommand("tp @a 0.5 111 -15.5 0 -7");
+            s.runCommand("tp @a 0.5 111 15.5 180 -10");
             ctx.waitFor(mc -> mc.player != null && Math.abs(mc.player.getY()-111)<0.05
-                && Math.abs(mc.player.getZ()+15.5)<0.2 && mc.level.getDefaultClockTime()%24000L>=17998L
+                && Math.abs(mc.player.getZ()-15.5)<0.2 && mc.level.getDefaultClockTime()%24000L>=17998L
                 && mc.level.getDefaultClockTime()%24000L<18020L,250);
             world.getClientLevel().waitForChunksRender();
             ctx.runOnClient(mc -> {
@@ -93,12 +95,12 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                 enable("Glow Effects");
                 enable("Jump Effect");
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                set("Free Look","Distance","5.5");
+                set("Free Look","Distance","4.5");
                 enable("Free Look");
                 FreeLookModule.INSTANCE.onActivationKey(true);
                 require(FreeLookModule.INSTANCE.isActive(),"camera orbit inactive");
             });
-            ctx.waitTicks(45);
+            ctx.waitTicks(245); // Let vanilla command-feedback chat fully fade.
             mark("ready");
             System.out.println("CV_PROMO_READY real singleplayer render");
             try {Files.createDirectories(OUT.resolve("frames"));}catch(Exception e){throw new AssertionError(e);}
@@ -112,12 +114,12 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     double t=(System.nanoTime()-start)/1e9;
                     if(t>12.2) break;
                     // Ease the real Free Look camera around a stationary-then-moving avatar.
-                    double desired=100.0*Math.sin(Math.min(1.0,t/12.0)*Math.PI/2);
+                    double desired=65.0*Math.sin(Math.min(1.0,t/12.0)*Math.PI*0.82);
                     double delta=desired-angle;
                     angle=desired;
                     ctx.runOnClient(mc -> {
                         FreeLookModule.INSTANCE.addMouse(delta/0.15,0);
-                        FreeLookModule.INSTANCE.distance.set((float)(5.5+0.7*Math.min(1,t/10)));
+                        FreeLookModule.INSTANCE.distance.set((float)(4.5+0.55*Math.min(1,t/10)));
                     });
                     if(!walk && t>=2.8 && t<9.0) {
                         ctx.getInput().holdKey(GLFW.GLFW_KEY_W); walk=true;
