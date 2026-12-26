@@ -55,16 +55,17 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                 }
                 s.runCommand("fill -1 110 -23 1 110 23 minecraft:deepslate_tiles");
             } else {
-                s.runCommand("fill -8 110 -3 8 119 -3 minecraft:smooth_sandstone");
-                s.runCommand("fill -6 111 -2 6 117 -2 minecraft:dark_prismarine");
-                for(int x:new int[]{-5,5})s.runCommand("fill "+x+" 111 -1 "+x+" 117 -1 minecraft:ochre_froglight");
-                s.runCommand("summon minecraft:item_display -1.5 114 -1.2 {billboard:'center',item_display:'fixed',item:{id:'minecraft:diamond_sword',count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[3f,3f,3f],translation:[0f,0f,0f]}}");
-                s.runCommand("summon minecraft:item_display 2.3 114 -1.2 {billboard:'center',item_display:'fixed',item:{id:'minecraft:netherite_sword',count:1},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[3f,3f,3f],translation:[0f,0f,0f]}}");
+                for(int z=-18;z<=20;z+=6)for(int x:new int[]{-5,5}){
+                    s.runCommand("fill "+x+" 110 "+z+" "+x+" 115 "+z+" minecraft:smooth_red_sandstone");
+                    s.runCommand("fill "+x+" 115 "+z+" "+(x<0?x+1:x-1)+" 115 "+z+" minecraft:cut_copper");
+                    s.runCommand("setblock "+x+" 114 "+(z+1)+" minecraft:ochre_froglight");
+                }
                 s.runCommand("item replace entity @p hotbar.0 with minecraft:diamond_sword");
+                s.runCommand("item replace entity @p hotbar.1 with minecraft:netherite_sword");
             }
             for(int z=-21;z<22;z+=5)s.runCommand("setblock 0 117 "+z+" minecraft:light[level=14]");
             s.runCommand("attribute @p minecraft:movement_speed base set "+(BLADE?"0.0025":"0.010")+"");
-            double origin=BLADE?8.5:17.5; s.runCommand("tp @a 0.5 111 "+origin+" 180 "+(BLADE?-8:MAP?7:-1));
+            double origin=BLADE?8.5:17.5; s.runCommand("tp @a 0.5 111 "+origin+" 180 "+(BLADE?2:MAP?7:-1));
             ctx.waitFor(mc->mc.player!=null&&Math.abs(mc.player.getY()-111)<0.05&&Math.abs(mc.player.getZ()-origin)<.15,300);
             world.getClientLevel().waitForChunksRender();
             ctx.runOnClient(mc->{
@@ -81,19 +82,29 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                     set("Custom Swords","Netherite Sword","7");set("Custom Swords","Netherite Colors","5");
                     set("Custom Swords","Resolution","1");enable("Custom Swords");
                 }
+                if(BLADE){
+                    set("Custom Hand","Offset X","-0.46");set("Custom Hand","Offset Y","0.14");
+                    set("Custom Hand","Offset Z","0.24");set("Custom Hand","Scale","0.95");set("Custom Hand","Turn Left/Right","28");
+                    set("Custom Hand","Roll","16");set("Custom Hand","No Cooldown Dip","true");enable("Custom Hand");
+                }
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
                 set("Free Look","View","1");enable("Free Look");FreeLookModule.INSTANCE.onActivationKey(true);
                 require(FreeLookModule.INSTANCE.isActive(),"free look inactive");
                 FreeLookModule.resetOffsets();FreeLookModule.INSTANCE.addMouse(ANGLE/.15,0);
             });
+            if(BLADE)ctx.getInput().pressKey(GLFW.GLFW_KEY_1);
             ctx.waitTicks(240);
             if(BLADE)ctx.waitFor(mc->((net.developer.chromavisuals.module.visuals.CustomSwordsModule)module("Custom Swords")).status().equals("Active"),800);
             double z0=ctx.computeOnClient(mc->mc.player.getZ());
             ctx.getInput().holdKey(GLFW.GLFW_KEY_W);
-            try{ctx.runOnClient(mc->SmoothCapture.start());ctx.waitFor(mc->SmoothCapture.finished(),2400);SmoothCapture.assertComplete();}
+            if(BLADE)require(ctx.computeOnClient(mc->mc.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SWORD)),"wrong first sword");
+            try{ctx.runOnClient(mc->SmoothCapture.start());
+            if(BLADE){ctx.waitFor(mc->SmoothCapture.readCount()>=118,1000);ctx.getInput().pressKey(GLFW.GLFW_KEY_2);}
+            ctx.waitFor(mc->SmoothCapture.finished(),2400);SmoothCapture.assertComplete();}
             finally{ctx.getInput().releaseKey(GLFW.GLFW_KEY_W);ctx.runOnClient(mc->SmoothCapture.stop());}
             double z1=ctx.computeOnClient(mc->mc.player.getZ());
             require(z1<z0-.08&&z1>-20,"movement outside stage "+z0+" -> "+z1);
+            if(BLADE)require(ctx.computeOnClient(mc->mc.player.getMainHandItem().is(net.minecraft.world.item.Items.NETHERITE_SWORD)),"wrong second sword");
             require(contrasted,"timeline incomplete");
             require(ctx.computeOnClient(mc->module(MAP?"Minimap":FOG?"Fog":"Custom Swords").isEnabled()),"feature not active at wrap");
             System.out.println("CV_SMOOTH_CAPTURE "+SCENE+" frames="+COUNT+" displacement="+(z1-z0));

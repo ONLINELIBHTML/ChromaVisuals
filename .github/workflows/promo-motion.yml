@@ -2,7 +2,7 @@ name: Smooth actual-frame ChromaVisuals studies
 on:
   push:
     branches:
-      - qa/rc5-promo-night-field-notes
+      - qa/rc5-promo-night-blade-pair
   workflow_dispatch:
 
 permissions:
@@ -14,10 +14,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - scene: map
-            frames: 240
-          - scene: fog
-            frames: 240
           - scene: blade
             frames: 240
     runs-on: ubuntu-24.04
