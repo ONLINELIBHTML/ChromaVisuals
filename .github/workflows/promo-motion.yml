@@ -1,4 +1,4 @@
-name: ChromaVisuals RC.5 Northern Lights: real frame capture
+name: ChromaVisuals RC.5 Northern Lights real frame capture
 on:
   push:
     branches:
