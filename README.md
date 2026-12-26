@@ -12,20 +12,22 @@
 
 ## Быстрый старт / Quick start
 
+**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Точная пара файлов и контрольные суммы RC.4 / Exact RC.4 files and hashes](docs/qa/beta16-rc.md#rc4-artifacts). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
+
 **RU**
-1. Запустите Minecraft Java Edition 26.1.2 с Fabric Loader 0.19.5+ и Java 25.
+1. Создайте отдельный экземпляр **Minecraft Java Edition 26.1.2** с Java 25 и Fabric Loader 0.19.5+. Проверенная сборка: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. На сервер мод ставить не нужно.
 2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.16-rc.4.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
-3. Войдите в одиночный мир и нажмите **J**. На слабом ПК выберите Performance → Optimization → Laptop 4 GB;
-   если этого мало, попробуйте Potato. Откройте Studio, выберите Drift, Aurora или Nova, сравните A/B и примените B.
+3. Войдите в одиночный мир и нажмите **J**. Для слабого ПК включите Performance → Optimization и выберите **Laptop 4 GB**. Начните без шейдерпака со сценой **Drift** (Studio → Drift → Применить B); если всё ещё тормозит, попробуйте **Potato**. «4 GB» в названии не означает, что Java нужно отдать всю память компьютера.
 
 **EN**
 This is a free release candidate, not a stable release. No subscription, license key or separate ChromaVisuals account is required.
-1. Use Minecraft Java Edition 26.1.2, Fabric Loader 0.19.5+ and Java 25.
+1. Create a separate **Minecraft Java Edition 26.1.2** instance using Java 25 and Fabric Loader 0.19.5+. Tested build: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. No server installation is needed.
 2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.16-rc.4.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
-3. Enter a single-player world and press **J**. Try Performance → Optimization → Laptop 4 GB (or Potato)
-   on low-end systems, then open Studio, choose Drift, Aurora or Nova, compare A/B and Apply B.
+3. Enter a single-player world and press **J**. On a low-end PC, enable Performance → Optimization and select **Laptop 4 GB**. Start without a shader pack and try **Studio → Drift → Apply B**; if it still stutters, try **Potato**. The profile name is not a recommendation to allocate all 4 GB of system RAM to Java.
+
+[Сбои, удаление и откат / Troubleshooting, uninstall and rollback](docs/RELEASE-CHECKLIST.md#player-help).
 
 ## Требования
 - Fabric Loader 0.19.5+, Fabric API
@@ -173,7 +175,7 @@ complexity. Crosshair and preview share size, offsets, active spread and contras
 | Компактная навигация и поиск функций/настроек по словам / Compact navigation and token search | J → поиск / Search (All / On / Pinned / Settings) |
 | Vitals: читаемый Target HUD, анимация потери здоровья / Target card with damage echo | HUD → Target HUD → Style: Vitals («Smooth Health» включает плавность) |
 
-Замер 20 секунд обновлён: время кадра P95/P99, число кадров от 50 мс, прогрев и явное сообщение при прерывании.
+Замер 20 секунд показывает время кадра P95/P99 и число кадров от 50 мс; при прерывании появится сообщение. Сначала пройдите маршрут для прогрева.
 Адаптация учитывает паузы и неактивный экран, сохраняет старые профили и предлагает Laptop 4 GB/Potato для малой памяти.
 
 Glow Effects использует мягкое затухание у камеры и на расстоянии, более плавное движение и ограничение числа частиц при отрисовке (192/640/1600 по детализации; максимум 640 при малой памяти). Это бюджет, не измеренный FPS.

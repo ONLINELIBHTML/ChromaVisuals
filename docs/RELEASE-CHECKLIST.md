@@ -4,6 +4,7 @@
 Он описывает критерии выпуска, **а не подтверждённые результаты тестов в игре**.
 A build that passes the package checks is not yet a GPU-tested release.
 
+<a id="player-help"></a>
 ## 1. Установка и помощь / Install and troubleshoot
 
 **RU**
@@ -26,7 +27,7 @@ A build that passes the package checks is not yet a GPU-tested release.
 5. Не удаляйте настройки при первом сбое. После выхода из игры сохраните копии
    config/chromavisuals, options.txt и, при наличии, настроек Sodium/Iris.
    Проверьте чистый отдельный экземпляр. Для отката верните один предыдущий JAR
-   и старую копию настроек вместе; не подключайте тестовый мир к серверу.
+   и старую копию настроек вместе. При использовании истории эндер-сундука сохраните также сам мир: файл `chromavisuals-enderchest-v1.json` лежит в папке соответствующего сохранения.
 6. Для обращения в [Issues](https://github.com/ONLINELIBHTML/ChromaVisuals/issues)
    подготовьте версии мода, игры, Loader, API, список остальных модов, модель GPU
    и драйвер, рецепт воспроизведения и нужные строки logs/latest.log или crash-reports.
@@ -50,10 +51,31 @@ A build that passes the package checks is not yet a GPU-tested release.
    active shader pack first; some ChromaVisuals effects deliberately yield to it.
 5. Before changing anything, exit the game and back up config/chromavisuals,
    options.txt and Sodium/Iris configs. Try a fresh separate instance. Restore the
-   previous runtime JAR together with its matching config copies to roll back.
+   previous runtime JAR together with its matching config copies to roll back. Back up the world as well if you use ender-chest history: `chromavisuals-enderchest-v1.json` lives in that world's save folder.
 6. Report issues with versions, GPU/driver, other mods, steps to reproduce and
    relevant logs/latest.log or crash-reports. Remove tokens, private addresses,
    chats and identifiers from the report. Never disable antivirus to install.
+
+### Удаление / Uninstall
+
+**RU.** Если игра открывается, сначала выключите **Optimization**, пока мод установлен: это запускает восстановление прежних настроек. Завершите игру обычным способом. Уберите только `ChromaVisuals-<version>.jar` из `mods` и запустите тот же экземпляр. Оставьте Fabric API и остальные моды на месте: они могут быть нужны друг другу. Не удаляйте миры или `config/chromavisuals`: там могут быть ваши профили, музыка, заметки и точки маршрута. Если игра не запускается, закройте её, сделайте копии файлов из шага 5 и уберите JAR; при необходимости верните сохранённые до установки настройки.
+
+**EN.** If the game opens, switch **Optimization** off while the mod is installed so it can restore your previous settings. Quit normally. Move only `ChromaVisuals-<version>.jar` out of `mods`, then restart the same instance. Leave Fabric API and other mods in place because they may depend on one another. Keep your saves and `config/chromavisuals`: the latter can contain profiles, music, notes and waypoints. If the game cannot start, quit, make the backups in step 5 and remove the JAR; restore your pre-install settings if necessary.
+
+### Короткий баг-репорт / Short bug report
+
+Скопируйте строки ниже в отчёт, заполните только известное. Не отправляйте весь мир или папку настроек. / Copy these fields into a report and fill in what you know. Do not attach an entire save or config folder.
+
+```text
+ChromaVisuals / Minecraft / Java / Fabric Loader / Fabric API:
+Sodium / Iris / shader pack (name + version, or off):
+Steps and chosen profile / Шаги и профиль:
+Expected → actual / Ожидалось → произошло:
+For stutter / Для просадок: GPU, resolution, FPS cap, FPS + P99 (ms):
+Redacted screenshot or relevant log excerpt / Очищенный скриншот или фрагмент лога:
+```
+
+Офлайн-тест: оставьте Chat Translator и FunTime Helper выключенными. Chat Translator при включении может передавать текст чата стороннему сервису. / For an offline test, leave Chat Translator and FunTime Helper off. Enabling Chat Translator can send chat text to a third-party service.
 
 ## 2. Build gate / Проверка сборки
 
@@ -143,9 +165,7 @@ RU: в A–F проверяйте поиск и отмену в Studio, выбо
   Avoid new chunk loads by pre-warming: repeat the route twice before measuring.
 - First hold Optimization and the effective vanilla/Sodium options fixed
   at the chosen profile. Benchmark visual FX OFF vs Drift with minimal
-  details. Keep the same HUD and other options. Use J → Performance →
-  Optimization → Benchmark FPS and P99 (20 s), closing the menu before the
-  route. Repeat each mode 3 times, alternating OFF/on, and report median
+  details. Keep the same HUD and other options. Open **J → Studio → Chroma Engine → Benchmark FPS and P99 (20 s)**. Close the menu, keep Minecraft in the foreground and follow the route. Reopen Studio after the run to read the result. Repeat each mode 3 times, alternating OFF/on, and report median
   average FPS and median P99 frame time (ms, lower is better). If optimization
   itself changes settings, measure its ON/OFF effect in a **separate** series
   and document the changed settings; do not attribute that improvement to FX.
@@ -154,7 +174,7 @@ RU: в A–F проверяйте поиск и отмену в Studio, выбо
   This target is not a measurement or an absolute FPS promise. Do not claim
   superiority over another mod without controlled, comparable measurements.
 
-RU: на HP отдельно замерьте одинаковый прогретый маршрут, по 3×20 сек на
+RU: кнопка замера находится в **J → Studio → Chroma Engine → Замер FPS и P99**, а не в модуле Optimization. Закройте меню, держите окно игры активным, а после прогона вернитесь в Studio за результатом. На HP отдельно замерьте одинаковый прогретый маршрут, по 3×20 сек на
 каждый режим, с одинаковыми эффективными настройками и разрешением.
 Сначала сравнивайте только OFF/Drift FX; включение самого Optimization
 измеряйте отдельно. Для лёгкого пресета цель — P99 не выше OFF на 10%.
@@ -197,7 +217,7 @@ Before any public candidate distribution:
 - [ ] Complete the manual matrix and document known limitations. Do not call
       a preview stable or claim hardware/loader/mod combinations not tested.
 - [ ] Check the third-party notices and attribution (including Roboto and
-      the embedded JLayer decoder; package presence alone is not license review).
+      the embedded JLayer decoder; package presence alone is not license review). RC.4 contains the Roboto OFL text; the nested JLayer POM identifies LGPL, but a standalone LGPL text was not found in the runtime or its nested JAR. Verify the upstream notices and distribution requirements before public packaging.
 - [ ] Ensure download link, metadata version and actual filename match, and
       describe dependencies plus the changelog. The Modrinth slug was not publicly
       available at preparation; do not link to a nonexistent listing.
