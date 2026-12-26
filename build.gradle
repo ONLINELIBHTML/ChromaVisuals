@@ -108,3 +108,12 @@ def syncScheduleChecks = tasks.register('syncScheduleChecks', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 check.dependsOn syncScheduleChecks
+
+def socialCredentialsChecks = tasks.register('socialCredentialsChecks', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'net.developer.chromavisuals.friends.SocialCredentialsChecks'
+    enableAssertions = true
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+check.dependsOn socialCredentialsChecks

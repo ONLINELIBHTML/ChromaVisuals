@@ -12,6 +12,8 @@ import java.util.*;
 /** Contains a credential. Kept OUTSIDE shareable configs/profiles; never log or back up its content. */
 final class SocialCredentials {
     record Account(String uid,String name,String token) {}
+    static final String OFFICIAL_ORIGIN="https://chroma-social.zeevbac2.workers.dev";
+    // The suggested service is a UI convenience, never a stored enrollment or network instruction.
     String origin="";
     boolean enabled, share;
     final Map<String,Account> accounts=new HashMap<>();
@@ -34,6 +36,11 @@ final class SocialCredentials {
             c.share=c.enabled && obj.get("share").getAsBoolean();
             return c;
         }catch(RuntimeException|IOException ignored){ return new SocialCredentials(path); }
+    }
+    String suggestedOrigin(){return origin.isEmpty()?OFFICIAL_ORIGIN:origin;}
+    String savedDisplayName(String rawOrigin){
+        var known=accounts.get(SocialHttp.origin(rawOrigin));
+        return known==null?"":known.name;
     }
     boolean save(){
         Path temp=null;

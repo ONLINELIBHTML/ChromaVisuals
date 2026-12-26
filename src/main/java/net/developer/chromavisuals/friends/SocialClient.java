@@ -36,6 +36,9 @@ public final class SocialClient {
     private SocialClient(){}
     public static synchronized boolean enabled(){return config().enabled;}
     public static synchronized String origin(){return config().origin;}
+    public static final String OFFICIAL_ORIGIN=SocialCredentials.OFFICIAL_ORIGIN;
+    public static synchronized String suggestedOrigin(){return config().suggestedOrigin();}
+    public static synchronized String savedDisplayName(String origin){return config().savedDisplayName(origin);}
     public static synchronized boolean shareServer(){return config().share;}
     /** Evaluate on the game thread or while drawing: Hide Server masks peer addresses immediately. */
     public static String visibleServer(String address){return StreamerModeModule.hideServer()?null:address;}

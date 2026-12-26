@@ -4,6 +4,7 @@ import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.client.gui.components.*;
 import net.developer.chromavisuals.config.ModuleConfigStore;
 import net.developer.chromavisuals.friends.SocialClient;
+import net.developer.chromavisuals.friends.SocialHttp;
 import net.developer.chromavisuals.friends.SocialClient.Message;
 import net.developer.chromavisuals.friends.SocialClient.Peer;
 import net.developer.chromavisuals.friends.SocialClient.Snapshot;
@@ -35,7 +36,8 @@ public final class SocialScreen extends MenuScreenBase {
     public SocialScreen(Screen parent) {
         super("Chroma Social");
         this.parent = parent;
-        relay = Objects.toString(SocialClient.origin(), "");
+        relay = SocialClient.suggestedOrigin();
+        nickname = SocialClient.savedDisplayName(relay);
         page = SocialClient.state().self() == null ? Page.ACCOUNT : Page.PEOPLE;
         SocialClient.refreshSoon();
     }
@@ -191,15 +193,18 @@ public final class SocialScreen extends MenuScreenBase {
     }
     private void account(Snapshot s) {
         if(!SocialClient.enabled()) {
-            note(t("Use the same trusted relay as your friends. The operator can read stored messages (no end-to-end encryption). This is not Minecraft login.",
-                    "Используй тот же доверенный сервис, что и друзья. Его оператор может читать переписку: сквозного шифрования нет. Это не вход в Minecraft."));
-            note(t("Relay URL (HTTPS)","Адрес сервиса (HTTPS)"));
+            note(t("Use the official free beta or your own relay. Friends must use the same address.",
+                    "Официальная бесплатная бета или свой сервис. У друзей должен быть одинаковый адрес."));
+            note(t("Relay URL (HTTPS) · editable","Адрес сервиса (HTTPS) · можно изменить"));
             edit("https://…",relay,256,v->relay=v,null);
             note(t("Display name · 1–16 Latin letters, digits or _","Ник · 1–16 латинских букв, цифр или _"));
             edit(t("Display name","Отображаемый ник"),nickname,16,v->nickname=v,this::connect);
+            note(t("Connecting sends your chosen name and enables Chroma-only presence. The relay operator can read messages (no E2EE). The official beta has shared limits.",
+                    "При подключении передаётся выбранный ник и включается онлайн только Chroma. Оператор видит переписку (без сквозного шифрования). У официальной беты общие лимиты."));
             action(t("Connect to this relay","Подключиться к сервису"),Widgets.Button.PRIMARY,this::connect);
-            note(t("The public code identifies you, not the nickname. Reconnecting to the same relay keeps the registered name.",
-                    "Тебя узнают по коду, а не по нику. При повторном входе на тот же сервис сохраняется зарегистрированный ник."));
+            action(t("Use official Chroma relay","Официальный сервис Chroma"),Widgets.Button.NEUTRAL,this::useOfficialRelay);
+            note(t("Your public code is not a Minecraft login. Reconnect to the same relay to keep your account; a custom relay uses a separate identity.",
+                    "Публичный код не связан со входом Minecraft. Тот же сервис сохранит аккаунт; другой сервис создаёт отдельную личность."));
             return;
         }
         if(s.self()==null){
@@ -223,6 +228,8 @@ public final class SocialScreen extends MenuScreenBase {
             }
         }
         note(t("Relay: ","Сервис: ")+SocialText.safe(Objects.toString(SocialClient.origin(),""),256));
+        note(t("Online means connected to Chroma Social, not to all of Minecraft. The relay operator can read stored messages.",
+                "Онлайн — это подключение к Chroma Social, а не ко всему Minecraft. Оператор сервиса может читать переписку."));
         action(t("Disconnect (keep account)","Отключиться (сохранить аккаунт)"),Widgets.Button.NEUTRAL,()->{
             SocialClient.disable(); purge();navigate(Page.ACCOUNT);
         });
@@ -235,12 +242,20 @@ public final class SocialScreen extends MenuScreenBase {
             } else action(t("Delete social account…","Удалить аккаунт Chroma Social…"),Widgets.Button.NEUTRAL,()->{confirm="delete";requestRebuild();});
         }
     }
+    private void useOfficialRelay(){
+        if(SocialClient.enabled()||SocialClient.state().busy())return;
+        relay=SocialClient.OFFICIAL_ORIGIN;
+        String saved=SocialClient.savedDisplayName(relay);
+        if(!saved.isEmpty())nickname=saved;
+        requestRebuild();
+    }
     private void connect() {
-        String url=relay.strip(),name=nickname.strip();
-        if(url.isEmpty()||!name.matches("[A-Za-z0-9_]{1,16}")){
-            say(t("Check the relay address and display name.","Проверь адрес сервиса и ник."));return;
+        String url=SocialHttp.origin(relay),saved=SocialClient.savedDisplayName(url),name=nickname.strip();
+        if(url.isEmpty()||(saved.isEmpty()&&!name.matches("[A-Za-z0-9_]{1,16}"))){
+            say(t("Check the HTTPS relay address and display name.","Проверь HTTPS-адрес сервиса и ник."));return;
         }
-        network(()->SocialClient.configure(url,name));
+        // Existing identities are deliberately bound to their original relay; never move a token.
+        network(()->SocialClient.configure(url,saved.isEmpty()?name:saved));
     }
     private void confirmPeer(Peer p,String key) {
         peerId=p.id();navigate(Page.MANAGE);confirm=key;
