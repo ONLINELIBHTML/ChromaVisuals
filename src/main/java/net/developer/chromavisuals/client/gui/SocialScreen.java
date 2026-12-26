@@ -210,8 +210,8 @@ public final class SocialScreen extends MenuScreenBase {
             });
             line(new Widgets.ToggleRow(t("Share my Minecraft server","Показывать мой сервер"),"",SocialClient::shareServer,
                     v->network(()->SocialClient.setShareServer(v)),width()),24);
-            note(t("Only accepted friends can see the server you choose to share. Off by default.",
-                    "Сервер видят только взаимные друзья и только с твоего разрешения. По умолчанию выключено."));
+            note(t("Only accepted friends can see your server. Sharing is off by default and paused by Streamer Mode → Hide Server.",
+                    "Сервер видят только взаимные друзья. По умолчанию показ выключен. Режим стримера → «Скрывать сервер» приостанавливает показ."));
             if (!s.blocked().isEmpty()) {
                 note(t("BLOCKED ACCOUNTS","ЗАБЛОКИРОВАННЫЕ"));
                 for (Peer excluded : s.blocked()) {
@@ -385,8 +385,9 @@ public final class SocialScreen extends MenuScreenBase {
             }
             literal(g,font,SocialText.safe(person.name(),32),x+lead,y+4,w-lead-7,color);
             String info=person.id();
+            String address=SocialClient.visibleServer(person.server());
             if(roster)info=!fresh?t("Status unknown","Статус неизвестен"):person.online()?
-                    (person.server()==null||person.server().isBlank()?t("Online","Онлайн"):t("Online · ","Онлайн · ")+person.server())
+                    (address==null||address.isBlank()?t("Online","Онлайн"):t("Online · ","Онлайн · ")+address)
                     :t("Offline","Офлайн");
             literal(g,font,SocialText.safe(info,252),x+lead,y+15,w-lead-7,UiTheme.TEXT_DIM);
         }

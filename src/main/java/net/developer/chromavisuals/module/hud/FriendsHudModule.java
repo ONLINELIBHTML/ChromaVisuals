@@ -110,7 +110,8 @@ public final class FriendsHudModule extends Module implements HudDraggable {
             String name = mc.font.plainSubstrByWidth(row.name(), w-22);
             g.text(mc.font, name, left+17, cy, c, true);
             if (SocialClient.enabled()) {
-                String sub = row.server()!=null && !net.developer.chromavisuals.module.overview.StreamerModeModule.hideServer() ? row.server()
+                String address=SocialClient.visibleServer(row.server());
+                String sub = address!=null ? address
                       : (row.online() ? (ModConfig.descriptionsRussian?"Онлайн":"Online") : (ModConfig.descriptionsRussian?"Офлайн":"Offline"));
                 g.text(mc.font,mc.font.plainSubstrByWidth(sub,w-22),left+17,cy+10,0xFFB0B7CA,true);
             }

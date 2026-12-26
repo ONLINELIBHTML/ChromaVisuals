@@ -3,6 +3,7 @@ package net.developer.chromavisuals.friends;
 import com.google.gson.*;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.developer.chromavisuals.module.overview.StreamerModeModule;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -32,6 +33,8 @@ public final class SocialClient {
     public static synchronized boolean enabled(){return config().enabled;}
     public static synchronized String origin(){return config().origin;}
     public static synchronized boolean shareServer(){return config().share;}
+    /** Evaluate on the game thread or while drawing: Hide Server masks peer addresses immediately. */
+    public static String visibleServer(String address){return StreamerModeModule.hideServer()?null:address;}
     public static Snapshot state(){return view;}
     public static List<Message> messages(){return messages;}
     public static synchronized String chatPeer(){return chatPeer;}
@@ -120,12 +123,13 @@ public final class SocialClient {
     public static synchronized void tick(Minecraft mc){
         if(!enabled())return;
         String host=null;
-        if(config().share&&mc.player!=null&&mc.level!=null&&mc.getCurrentServer()!=null)
+        if(config().share&&!StreamerModeModule.hideServer()&&mc.player!=null&&mc.level!=null&&mc.getCurrentServer()!=null)
             host=displayServer(mc.getCurrentServer().ip);
         pump(host);
     }
     static synchronized void pump(String publicServer){
         Session s=session();if(s==null)return;
+        publicServer=config().share?visibleServer(publicServer):null;
         if(!Objects.equals(publicServer,currentServer)){currentServer=publicServer;nextPoll=0;}
         long now=System.nanoTime();
         if(polling||busy||(nextPoll!=0&&now-nextPoll<0))return;
@@ -134,7 +138,7 @@ public final class SocialClient {
         IO.execute(()->{
             try{
                 boolean share;String host;
-                synchronized(SocialClient.class){if(!current(s))return;share=config().share;host=share?currentServer:null;}
+                synchronized(SocialClient.class){if(!current(s))return;share=config().share&&currentServer!=null;host=share?currentServer:null;}
                 exchange(s.origin,s.account.token(),"/v1/presence",json("online",true,"shareServer",share,"server",host));
                 refresh(s);
                 String peer;long cursor,e;
