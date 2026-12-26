@@ -16,11 +16,7 @@ jobs:
         include:
           - scene: astrolabe
             frames: 240
-          - scene: winter
-            frames: 240
           - scene: dome
-            frames: 240
-          - scene: leaves
             frames: 240
     runs-on: ubuntu-24.04
     timeout-minutes: 16

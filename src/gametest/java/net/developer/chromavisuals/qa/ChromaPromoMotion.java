@@ -20,7 +20,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
     public static final int COUNT=Integer.parseInt(System.getenv("CV_FRAME_COUNT"));
     public static final boolean AURA="astrolabe".equals(SCENE), WINTER="winter".equals(SCENE), SHAPE="dome".equals(SCENE), LEAF="leaves".equals(SCENE);
     public static final double ANGLE=AURA?-37:WINTER?19:SHAPE?-6:-5;
-    public static final float DISTANCE=AURA?5f:WINTER?4.5f:4f;
+    public static final float DISTANCE=AURA?9f:WINTER?4.5f:4f;
     static boolean second;
     static void change() {
         if(AURA) set("Ground Aura","Style","3");
@@ -31,7 +31,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
         try{
             Module m=module("Shape Guide");
             var v=m.getClass().getDeclaredField("center");v.setAccessible(true);
-            v.set(m,new net.minecraft.core.BlockPos(0,111,0));
+            v.set(m,new net.minecraft.core.BlockPos(0,111,-3));
         }catch(Exception e){throw new AssertionError("fixture origin",e);}
     }
     @Override public void runTest(ClientGameTestContext ctx) {
@@ -78,18 +78,18 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
             }
             for(int z=-20;z<22;z+=4)s.runCommand("setblock 0 114 "+z+" minecraft:light[level=13]");
             s.runCommand("attribute @p minecraft:movement_speed base set "+(WINTER?"0.019":"0.007"));
-            s.runCommand("tp @a 0.5 111 17.5 180 "+(AURA?32:WINTER?31:SHAPE?0:-3));
+            s.runCommand("tp @a 0.5 111 17.5 180 "+(AURA?41:WINTER?31:SHAPE?0:-3));
             ctx.waitFor(mc->mc.player!=null&&Math.abs(mc.player.getY()-111)<0.05&&Math.abs(mc.player.getZ()-17.5)<.15,300);
             world.getClientLevel().waitForChunksRender();
             ctx.runOnClient(mc->{
                 ModConfig.hudEnabled=false;ModConfig.battery=false;mc.options.hideGui=false;
                 for(Module m:ModuleManager.all())if(m.isEnabled())m.setEnabled(false);
                 if(AURA){
-                    set("Ground Aura","Style","6");set("Ground Aura","Radius","1.75");set("Ground Aura","Speed","0.6");set("Ground Aura","Brightness","100");set("Ground Aura","Color Mode","1");set("Ground Aura","Color","255,192,95,255,c");set("Ground Aura","Second Color","124,225,255,255,c");enable("Ground Aura");
+                    set("Ground Aura","Style","6");set("Ground Aura","Radius","1.35");set("Ground Aura","Speed","0.6");set("Ground Aura","Brightness","100");set("Ground Aura","Color Mode","1");set("Ground Aura","Color","255,192,95,255,c");set("Ground Aura","Second Color","124,225,255,255,c");enable("Ground Aura");
                 } else if(WINTER) {
                     set("Winter","Snowfall Density","9");set("Winter","Accumulation Time","2");set("Winter","Snow Speed","40");set("Winter","Footprint Size","1.6");enable("Winter");
                 } else if(SHAPE){
-                    set("Shape Guide","Shape","0");set("Shape Guide","Radius","5");set("Shape Guide","Color","106,238,206,255,c");enable("Shape Guide");
+                    set("Shape Guide","Shape","0");set("Shape Guide","Radius","3.5");set("Shape Guide","Color","106,238,206,255,c");enable("Shape Guide");
                 } else {set("Falling Leaves","Density","10");enable("Falling Leaves");}
                 mc.options.setCameraType((AURA||WINTER)?CameraType.THIRD_PERSON_BACK:CameraType.FIRST_PERSON);
                 if(SHAPE||LEAF)set("Free Look","View","1");
