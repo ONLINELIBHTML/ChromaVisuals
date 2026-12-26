@@ -82,7 +82,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                 for(int z=-22;z<21;z+=4) s.runCommand("setblock 0 113 "+z+" minecraft:light[level=14]");
             }
             double z0=block?4.48:13.5;
-            s.runCommand("tp @a 0.5 111 "+z0+" 180 "+(block?4:koi?6:24));
+            s.runCommand("tp @a 0.5 111 "+z0+" 180 "+(block?4:koi?7:29));
             ctx.waitFor(mc -> mc.player!=null && Math.abs(mc.player.getY()-111)<0.1 && Math.abs(mc.player.getZ()-z0)<0.2,250);
             world.getClientLevel().waitForChunksRender();
             ctx.runOnClient(mc -> {
@@ -111,7 +111,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                         enable("Motion Art");
                     }
                     mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                    set("Free Look","Distance",koi?"2.5":"4.4");
+                    set("Free Look","Distance",koi?"3.6":"5.6");
                     enable("Free Look");
                     FreeLookModule.INSTANCE.onActivationKey(true);
                     require(FreeLookModule.INSTANCE.isActive(),"no camera orbit");
@@ -136,7 +136,7 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                         ctx.runOnClient(mc->{mc.player.setYRot(yaw); mc.player.setXRot(pitch);});
                         if(ctx.computeOnClient(mc->mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult h && h.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK)) targetHits++;
                     } else {
-                        double desired=koi?27*Math.sin(t*.74):13*Math.sin(t*.8);
+                        double desired=koi?18*Math.sin(t*.74):13*Math.sin(t*.8);
                         double delta=desired-angle; angle=desired;
                         ctx.runOnClient(mc->FreeLookModule.INSTANCE.addMouse(delta/0.15,0));
                         boolean shouldWalk=koi?t>=1.2&&t<7.4:t>=.7&&t<10.0;
@@ -145,8 +145,8 @@ public final class ChromaPromoMotion implements FabricClientGameTest {
                         if(koi && !switched && t>4.0) {ctx.runOnClient(mc->set("Motion Art","Companion","1"));switched=true;}
                         if(koi && !third && t>8.0) {ctx.runOnClient(mc->set("Motion Art","Companion","3"));third=true;}
                         if(jump) {
-                            if(t>0.54+2.5*jumps && jumps<5) {
-                                if(jumps==2) ctx.runOnClient(mc->{set("Neon Studio","Halo Style","4");set("Neon Studio","Neon Palette","3");});
+                            if(t>0.38+1.82*jumps && jumps<7) {
+                                if(jumps==3) ctx.runOnClient(mc->{set("Neon Studio","Halo Style","4");set("Neon Studio","Neon Palette","3");});
                                 ctx.getInput().holdKeyFor(GLFW.GLFW_KEY_SPACE,2); jumps++;
                             }
                             maxHeight=Math.max(maxHeight,ctx.computeOnClient(mc->mc.player.getY()));

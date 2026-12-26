@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [companions, outlines, halos]
+        scene: [companions, halos]
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     env:
