@@ -90,3 +90,12 @@ def friendBookChecks = tasks.register('friendBookChecks', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 check.dependsOn friendBookChecks
+
+def socialTextChecks = tasks.register('socialTextChecks', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'net.developer.chromavisuals.client.gui.SocialTextChecks'
+    enableAssertions = true
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+check.dependsOn socialTextChecks

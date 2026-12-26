@@ -1,4 +1,14 @@
-# Friends · preview
+# Chroma Social + Friends · preview
+
+**Глобальные друзья.** Меню (клавиша **J**) → **HUD → Friends → настройки → Chroma Social**. Всем участникам нужен один доверенный HTTPS-сервис. Встроенного общедоступного сервиса в этой предварительной сборке нет; [запуск своего сервиса](../social-service/README.md). Адрес должен быть адресом Chroma Social, а не игрового Minecraft-сервера. Пока пользователь сам не подключится, клиент ничего в сеть Chroma Social не отправляет.
+
+Выбери псевдоним и подключись, скопируй свой публичный код. Во вкладке заявок можно пригласить друга по его коду. После принятия заявки появляются статус, межсерверные личные сообщения и, только если друг отдельно разрешил, адрес его текущего публичного игрового сервера. Онлайн означает «подключён к Chroma Social»; одиночные миры и локальные адреса не публикуются. При потере связи интерфейс не выдаёт устаревшее состояние за онлайн/офлайн. Для удаления друга/блокировки открой его карточку. Переписку может прочитать оператор выбранного сервиса: сквозного шифрования нет. Chroma ID не подтверждает владение Minecraft-ником. Не передавай файл из `.chromavisuals-private/`: это приватный доступ, не код друга.
+
+**Global friends.** J → HUD → Friends settings → Chroma Social. Connect to the same trusted relay as your friends; this preview does not bundle a hosted public endpoint. Add each other by public code; accepted friends can exchange private messages even on different Minecraft servers. Sharing your current public server address is a separate opt-in. The secret is private to that relay and is not a Minecraft login. A signed-in relay operator can read stored messages. Use profile controls to disconnect without deleting or to delete your social account.
+
+**HUD.** При включённом Chroma Social виджет показывает только принятых друзей этого сервиса. По умолчанию видны только онлайн (зелёный). Чтобы видеть отсутствующих, включи «Показывать офлайн» (серый); оба цвета настраиваются независимо. Открой чат: ЛКМ перетаскивает, колёсико масштабирует, ПКМ переключает страницы длинного списка.
+
+## Локальный режим без сервиса / Local-only mode
 
 **Русский.** Открой меню (по умолчанию **J**) → **HUD → Friends → шестерёнка → Управление друзьями**. Введи игровой ник и нажми «Добавить» или Enter. Добавить можно и отсутствующего игрока. Чтобы удалить такого друга, включи «Показывать офлайн», затем нажми «Удалить» у нужной строки.
 

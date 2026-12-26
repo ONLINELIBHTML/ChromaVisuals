@@ -130,6 +130,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
 
         // При закрытии игры сохраняем конфиг и возвращаем изменённые настройки игры (FOV, гамма и т.д.)
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            net.developer.chromavisuals.friends.SocialClient.shutdown();
             saveAll();
             ModuleManager.shutdownAll();
             net.developer.chromavisuals.media.MediaSession.shutdown();
@@ -480,6 +481,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
     }
 
     private static void onClientTick(Minecraft client) {
+        net.developer.chromavisuals.friends.SocialClient.tick(client);
         WorldPreview.tick(client);
         net.developer.chromavisuals.client.track.PlaceTracker.tick(client);
         while (openMenuKey.consumeClick()) {
