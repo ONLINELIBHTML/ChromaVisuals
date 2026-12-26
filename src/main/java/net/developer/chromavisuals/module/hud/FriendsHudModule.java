@@ -18,9 +18,9 @@ import java.util.List;
 /** Compact, paged HUD; the chat editor handles dragging, wheel scale and right-click paging. */
 public final class FriendsHudModule extends Module implements HudDraggable {
     public static FriendsHudModule INSTANCE;
-    public final BooleanSetting showOffline = register(new BooleanSetting("Show offline", "Include saved friends who are not in the current server list", false));
+    public final BooleanSetting showOffline = register(new BooleanSetting("Show offline", "Include offline friends in the active friends list", false));
     // Status colors intentionally do not follow the menu accent or rainbow setting.
-    public final ColorSetting onlineColor = register(new ColorSetting("Online color", "Nickname color for friends on this server", 91, 222, 139, 255));
+    public final ColorSetting onlineColor = register(new ColorSetting("Online color", "Nickname color for online friends", 91, 222, 139, 255));
     public final ColorSetting offlineColor = register(new ColorSetting("Offline color", "Nickname color for absent friends", 157, 163, 175, 255));
     private final NumberSetting x = register(new NumberSetting("X", "Horizontal position", 0, 16384, 1, 12, " px"));
     private final NumberSetting y = register(new NumberSetting("Y", "Vertical position", 0, 16384, 1, 65, " px"));
@@ -33,7 +33,7 @@ public final class FriendsHudModule extends Module implements HudDraggable {
     private List<Display> cachedRows = List.of();
 
     public FriendsHudModule() {
-        super("Friends", "A local friends list with live status on the current server", Category.HUD, true);
+        super("Friends", "Friend status from Chroma Social or the local player list", Category.HUD, true);
         x.setVisible(false);
         y.setVisible(false);
         INSTANCE = this;

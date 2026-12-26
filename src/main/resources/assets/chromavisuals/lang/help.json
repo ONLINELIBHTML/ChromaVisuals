@@ -1,6 +1,6 @@
 {
   "en": {
-    "Friends": "Save a Minecraft username in Manage friends. Online means visible in the current server’s player list, not global activity. Turn on Show offline to include absent friends. Each status has its own nickname color. Open chat to drag, scroll to resize, or right-click the panel for the next page.",
+    "Friends": "Connect to the same trusted relay in Chroma Social to add friends by code, see who is online across servers and send messages. Without a relay, Manage friends tracks nicknames in your current player list only. Enable Show offline or pick either nickname color in settings. In chat, drag the panel, scroll to resize or right-click for the next page.",
     "AFK FPS Limit": "When you stop touching the keyboard and mouse, the game lowers its FPS to save power and keep your PC cool. Moving brings the FPS back at once.",
     "Armor Durability": "Shows how much durability each worn armor piece has left, so you know when to repair or swap it before it breaks in a fight.",
     "Attack Cooldown": "In modern Minecraft a hit is strongest only when the weapon is fully recharged. This bar shows the recharge, so you can time full-power hits.",
@@ -100,7 +100,7 @@
     "Zoom": "Hold C to zoom in (or switch Key Mode to Toggle). Zooming in and out each have their own curve and time, so it can be instant, even or soft like a camera lens. The wheel changes the zoom in smooth steps and shows the level under the crosshair. The mouse slows down the closer you zoom; set your own zoom sensitivity or turn on the cinematic camera. Extras: hide the hand or the whole HUD, dark screen edges or a spyglass circle, spyglass sounds. Far Zoom Key: a separate very strong zoom that slides in slowly, for screenshots and videos."
   },
   "ru": {
-    "Friends": "Введите ник в разделе «Управление друзьями». Онлайн означает, что друг виден в списке игроков текущего сервера, а не вообще в Minecraft. Чтобы увидеть отсутствующих, включите «Показывать офлайн». Цвет ников каждого статуса задаётся отдельно. Откройте чат: ЛКМ перемещает панель, колёсико меняет размер, ПКМ листает страницы.",
+    "Friends": "В Chroma Social подключитесь к одному доверенному сервису: добавляйте друзей по коду, следите за онлайном на разных серверах и переписывайтесь. Без сервиса «Управление друзьями» показывает онлайн только по Tab текущего сервера. В настройках можно включить офлайн и выбрать оба цвета. В чате ЛКМ перемещает панель, колёсико меняет размер, ПКМ листает страницы.",
     "AFK FPS Limit": "Когда вы не трогаете клавиатуру и мышь, игра снижает FPS, чтобы меньше грузить и греть компьютер. Стоит пошевелиться, и FPS сразу вернётся.",
     "Armor Durability": "Показывает, сколько прочности осталось у каждой надетой части брони, чтобы вовремя починить или сменить её, пока она не сломалась в бою.",
     "Attack Cooldown": "В современном Minecraft удар бьёт в полную силу, только когда оружие перезарядилось. Полоска показывает перезарядку, чтобы бить вовремя.",

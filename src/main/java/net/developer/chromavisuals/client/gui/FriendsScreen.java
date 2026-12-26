@@ -37,6 +37,7 @@ public final class FriendsScreen extends MenuScreenBase {
         addFixed(new Widgets.Button("Add friend",Widgets.Button.PRIMARY,this::addFriend),x+w-bw,y,bw,24);
         addFixed(new Widgets.ToggleRow("Show offline","",hud.showOffline::get,v -> {
             hud.showOffline.set(v);
+            status = ""; // A previous add hint described the old filter.
             ModuleConfigStore.save();
             scroll.resetScroll();
             fill();
@@ -107,7 +108,8 @@ public final class FriendsScreen extends MenuScreenBase {
             UiTheme.textFit(g,f,Translations.ui(row.online()?"Online here":"Offline here"),x+17,y+15,w-89,UiTheme.TEXT_DIM);
             int bx = x+w-62;
             UiTheme.rrect(g,bx,y+4,58,19,5,UiTheme.withAlpha(UiTheme.DANGER,0.13f));
-            UiTheme.textCentered(g,f,Translations.ui("Remove friend"),bx+29,y+10,UiTheme.DANGER);
+            String label = UiTheme.fit(f,Translations.ui("Remove"),50);
+            UiTheme.textCenteredRaw(g,f,label,bx+29,y+10,UiTheme.DANGER);
         }
         @Override public boolean mouseClicked(double mx,double my,int button) {
             if (button!=0 || mx<x+w-62 || mx>=x+w-4 || my<y+4 || my>=y+23) return false;
