@@ -1,0 +1,79 @@
+name: Friends.7 serial integrated Minecraft verification
+on:
+  push:
+    branches: [qa/night-integrated-7-27dec]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    env:
+      PRODUCT: 1cbc918fddff96ee5aec4ef61c9c0d7114d1531c
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+      CV_CONFIG_QA: ${{ github.workspace }}/qa-runs/config/config-proof
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Prepare three isolated game directories on exact production commit
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$PRODUCT"
+          test "$(git rev-parse FETCH_HEAD)" = "$PRODUCT"
+          mkdir -p qa-runs
+          for case in menu arena config; do
+            git worktree add --detach "qa-runs/$case" "$PRODUCT"
+            test "$(git -C "qa-runs/$case" rev-parse HEAD)" = "$PRODUCT"
+            cp -a "qa/night7-harness/$case/." "qa-runs/$case/"
+            git -C "qa-runs/$case" diff --exit-code -- src/main social-service build.gradle gradle.properties
+          done
+      - name: Install headless graphics and block real relay
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+          echo '127.0.0.1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts
+      - name: Actual compact menu and clipped translated labels
+        working-directory: qa-runs/menu
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          printf '\napply from: "qa/menu-readability.gradle"\n' >> build.gradle
+          timeout --signal=TERM --kill-after=15s 640s xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee menu-readability.log
+          for stage in MODE SOCIAL BUTTON; do grep -F "CV_READABILITY_${stage}_PASS" menu-readability.log; done
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+      - name: Actual world geometry allocation, idle close, reuse and disconnect
+        working-directory: qa-runs/arena
+        run: |
+          set -euo pipefail
+          printf '\napply from: "qa/world-arena.gradle"\n' >> build.gradle
+          chmod +x gradlew
+          timeout --signal=TERM --kill-after=15s 630s xvfb-run -a -s "-screen 0 1024x768x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee arena-qa.log
+          grep -E 'CV_ARENA_PASS emptyCallbacks=30 idleReopens=0 grownCapacity=[0-9]+ nativeClose=ok activeReuse=ok recreated=ok disconnectClose=ok' arena-qa.log
+          if grep -E 'ChromaVisuals.*(render batch failed|Could not discard|Render layer .* failed)' arena-qa.log; then exit 1; fi
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+      - name: Actual local profile preview, stale backup review, apply, undo and overwrite
+        working-directory: qa-runs/config
+        run: |
+          set -euo pipefail
+          printf '\napply from: "qa/local-profiles.gradle"\n' >> build.gradle
+          chmod +x gradlew
+          timeout --signal=TERM --kill-after=15s 630s xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee profiles-qa.log
+          for stage in PREVIEW OVERWRITE; do grep -F "CV_PROFILE_BACKUP_${stage}_PASS" profiles-qa.log; done
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+      - name: Store logs and synthetic screenshots only
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: friends7-integrated-proof
+          retention-days: 7
+          path: |
+            qa-runs/menu/menu-readability.log
+            qa-runs/menu/**/menu-readability-proof/*.png
+            qa-runs/arena/arena-qa.log
+            qa-runs/config/profiles-qa.log
+            qa-runs/config/config-proof/

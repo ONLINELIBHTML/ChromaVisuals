@@ -1,0 +1,10 @@
+// QA-only local profile recovery; applied only to a disposable client test checkout.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-config-qa"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
