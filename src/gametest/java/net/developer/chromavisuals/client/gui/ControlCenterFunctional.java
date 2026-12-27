@@ -127,20 +127,22 @@ public final class ControlCenterFunctional implements FabricClientGameTest {
     private void hudRound(){
         clickFixed(e->e==read(menu(),"search"));ctx.getInput().typeChars("Keystrokes");ctx.waitTicks(5);
         String name="Keystrokes";
+        String cardName=ctx.computeOnClient(mc->module(name).menuGroup()==null?name:module(name).menuGroup().name());
+        require("Keystrokes & CPS".equals(cardName),"expected grouped HUD search fixture");
         boolean prior=ctx.computeOnClient(mc->module(name).isEnabled());
-        if(!prior) clickScrolled(e->card(e,name),e->new XY(e.x+10,e.y+e.h/2));
+        if(!prior) clickScrolled(e->card(e,cardName),e->new XY(e.x+10,e.y+e.h/2));
         require(ctx.computeOnClient(mc->module(name).isEnabled()),"HUD card didn't toggle real module");
-        clickScrolled(e->card(e,name),e->new XY(e.x+e.w-35,e.y+e.h/2));
-        require(ctx.computeOnClient(mc->ModConfig.favorites.contains(name)),"star didn't pin module");
+        clickScrolled(e->card(e,cardName),e->new XY(e.x+e.w-35,e.y+e.h/2));
+        require(ctx.computeOnClient(mc->ModConfig.favorites.contains(cardName)),"star didn't pin module");
         tab(Category.FAVORITES);
-        require(ctx.computeOnClient(mc->items(menu()).stream().anyMatch(e->card(e,name))),"pinned HUD card missing");
-        clickScrolled(e->card(e,name),e->new XY(e.x+e.w-35,e.y+e.h/2));
-        require(ctx.computeOnClient(mc->!ModConfig.favorites.contains(name) && items(menu()).stream().noneMatch(e->card(e,name))),"unpin did not clear Favorite");
+        require(ctx.computeOnClient(mc->items(menu()).stream().anyMatch(e->card(e,cardName))),"pinned HUD card missing");
+        clickScrolled(e->card(e,cardName),e->new XY(e.x+e.w-35,e.y+e.h/2));
+        require(ctx.computeOnClient(mc->!ModConfig.favorites.contains(cardName) && items(menu()).stream().noneMatch(e->card(e,cardName))),"unpin did not clear Favorite");
         tab(Category.ACTIVE);
-        require(ctx.computeOnClient(mc->items(menu()).stream().anyMatch(e->card(e,name))),"enabled HUD missing in Active");
-        clickScrolled(e->card(e,name),e->new XY(e.x+10,e.y+e.h/2));
-        require(ctx.computeOnClient(mc->!module(name).isEnabled() && items(menu()).stream().noneMatch(e->card(e,name))),"Active card not disabled/refreshed");
-        if(prior){tab(Category.HUD);clickScrolled(e->card(e,name),e->new XY(e.x+10,e.y+e.h/2));}
+        require(ctx.computeOnClient(mc->items(menu()).stream().anyMatch(e->card(e,cardName))),"enabled HUD missing in Active");
+        clickScrolled(e->card(e,cardName),e->new XY(e.x+10,e.y+e.h/2));
+        require(ctx.computeOnClient(mc->!module(name).isEnabled() && items(menu()).stream().noneMatch(e->card(e,cardName))),"Active card not disabled/refreshed");
+        if(prior){tab(Category.HUD);clickScrolled(e->card(e,cardName),e->new XY(e.x+10,e.y+e.h/2));}
         System.out.println("CV_CENTER_HUD_SEARCH_PASS");
     }
     private void selectMode(String name,int choice){
