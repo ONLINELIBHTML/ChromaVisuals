@@ -1,0 +1,78 @@
+name: Compare sky and fog palette opacity in Minecraft
+on:
+  push:
+    branches: [qa/atmosphere-alpha-pixels-27dec]
+permissions:
+  contents: read
+jobs:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: baseline
+            ref: 8a71ffb33e05d3418c8f43d6c7c215456f47ad95
+          - mode: candidate
+            ref: 89fc192c8776b1fa6a72d60ceed63dd50907f63f
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      ALSOFT_DRIVERS: 'null'
+      CV_ATMOS_MODE: ${{ matrix.mode }}
+      CV_ATMOS_DIR: ${{ github.workspace }}/proof
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: qa/atmosphere
+      - uses: actions/checkout@v6
+        with:
+          path: game
+          ref: ${{ matrix.ref }}
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Install isolated graphics and image verification runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1 adwaita-icon-theme python3-pil
+      - name: Capture actual Minecraft world and the renderer's deterministic vertex payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          cd game
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}"
+          cp -r ../harness/qa/atmosphere/src/gametest src/
+          cp ../harness/qa/atmosphere/functional.gradle atmosphere-qa.gradle
+          printf '\napply from: "atmosphere-qa.gradle"\n' >> build.gradle
+          chmod +x gradlew
+          timeout --signal=TERM --kill-after=15s 630s xvfb-run -a -s "-screen 0 1152x864x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee ../proof/game.log
+          grep -F "CV_ATMOSPHERE_GAME_PASS ${{ matrix.mode }}" ../proof/game.log
+      - name: Validate transparent, intermediate, and opaque real pixels
+        if: always()
+        run: |
+          /usr/bin/python3 harness/qa/atmosphere/pixels.py proof "${{ matrix.mode }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: atmosphere-proof-${{ matrix.mode }}
+          retention-days: 7
+          path: proof/
+  compare:
+    needs: capture
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: atmosphere-proof-*
+      - name: Ensure default aurora vertices and colors match exactly at all detail levels
+        run: |
+          for mode in baseline candidate; do
+            grep 'CV_ATMOS_GEOM' atmosphere-proof-$mode/game.log | sed -E 's/^.*CV_ATMOS_GEOM //;s/ zero=.*$//' | sort -u > "$mode.txt"
+            test "$(wc -l < "$mode.txt")" -eq 3
+          done
+          diff -u baseline.txt candidate.txt
