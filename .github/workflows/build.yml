@@ -21,7 +21,7 @@ jobs:
       - name: Install virtual display
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1 python3-pil
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1 flite1-dev python3-pil
       - name: Actual Fabric game menu in disposable runtime
         run: |
           chmod +x gradlew
@@ -32,7 +32,9 @@ jobs:
           for stage in RECOVERY OPTOUT; do grep -F "CV_SOCIAL_STATUS_${stage}_PASS" social-status.log; done
           /usr/bin/python3 qa/status-health/pixels.py
           test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
-          if grep -E '\[Render thread/ERROR\]|\[ChromaVisuals\].*(failed|Failure|Exception)' social-status.log; then exit 1; fi
+          # The exact vanilla startup option error was reproduced on the previous verified .8 runtime.
+          # Do not permit any Chroma error or a different render/client crash.
+          if grep -E '\[Render thread/ERROR\]|\[ChromaVisuals\].*(failed|Failure|Exception)' social-status.log | grep -vF '(Minecraft) Illegal option value 0 for Anisotropic Filtering'; then exit 1; fi
       - name: Capture QA results
         if: always()
         uses: actions/upload-artifact@v7

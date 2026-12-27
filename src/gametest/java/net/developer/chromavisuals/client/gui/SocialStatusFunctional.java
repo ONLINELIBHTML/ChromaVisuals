@@ -182,6 +182,7 @@ public final class SocialStatusFunctional implements FabricClientGameTest {
             shot("retry-saved");
             check(ERRORS.isEmpty(),"unexpected synthetic route failed");
             System.out.println("CV_SOCIAL_STATUS_OPTOUT_PASS");
+            ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);ctx.waitForScreen(TitleScreen.class);
         }catch(Exception ex){throw new AssertionError("GUI fixture failed",ex);}
         finally{if(relay!=null)relay.stop(0);}
     }
