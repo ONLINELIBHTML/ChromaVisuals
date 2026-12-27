@@ -82,6 +82,8 @@ public class DiscordRpcModule extends Module {
     private record Pending(DiscordPermission.State permission, String json) {}
     private volatile Pending pending;
     private Streaming stream;
+    private java.lang.ref.WeakReference<Level> lastWorld = new java.lang.ref.WeakReference<>(null);
+    private boolean inWorld;
     private volatile boolean running;
     private volatile Thread worker;
     private long sessionStart;
@@ -91,6 +93,10 @@ public class DiscordRpcModule extends Module {
 
     public DiscordRpcModule() {
         super("Discord RPC", "Show game activity in Discord (local permission required)", Category.MEDIA, false);
+        // The regular module tick stops at the title screen; retire stale world status there too.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (mc.player == null) onTick();
+        });
     }
 
     private BooleanSetting localFlag(String name, String description, int flag) {
@@ -177,6 +183,15 @@ public class DiscordRpcModule extends Module {
             if (running) stopWorker();
             return;
         }
+        Minecraft mc = Minecraft.getInstance();
+        Level current = mc.player == null ? null : mc.level;
+        boolean playing = current != null;
+        if (playing != inWorld || (playing && current != lastWorld.get())) {
+            inWorld = playing;
+            lastWorld = new java.lang.ref.WeakReference<>(current);
+            sessionKey = "";
+            if (running) stopWorker();
+        }
         // A privacy-level change must invalidate queued text and clear the previous presence.
         Streaming now = new Streaming(StreamerModeModule.active(), StreamerModeModule.hideName(), StreamerModeModule.hideServer());
         if (!now.equals(stream)) {
@@ -187,7 +202,7 @@ public class DiscordRpcModule extends Module {
         if (!running) return;
         setMedia(scope.line() == 2 && !now.active());
         if (ticks++ % 20 != 0) return;
-        pending = new Pending(scope, build(Minecraft.getInstance(), scope, now).toString());
+        pending = new Pending(scope, build(mc, scope, now).toString());
     }
 
     private String effectiveId() {
