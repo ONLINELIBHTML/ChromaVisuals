@@ -1,0 +1,1 @@
+{"required":true,"package":"net.developer.chromavisuals.qa.mixin","compatibilityLevel":"JAVA_25","client":["WingStageMixin"],"injectors":{"defaultRequire":1}}
