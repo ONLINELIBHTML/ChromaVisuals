@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "chromavisuals-minimap-title-qa",
+  "version": "1.0.0",
+  "name": "ChromaVisuals Minimap Title QA",
+  "environment": "client",
+  "depends": {
+    "chromavisuals": "*",
+    "fabric-client-gametest-api-v1": "*"
+  },
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "net.developer.chromavisuals.qa.minimaptitle.MinimapTitleFunctional"
+    ]
+  },
+  "mixins": [
+    "minimap-title-qa.mixins.json"
+  ]
+}

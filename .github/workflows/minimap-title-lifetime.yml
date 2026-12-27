@@ -1,0 +1,65 @@
+name: Reproduce and verify minimap title-screen retention
+on:
+  push:
+    branches: [qa/minimap-title-lifetime-27dec]
+permissions:
+  contents: read
+jobs:
+  title-lifetime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: qa/minimap-title-lifetime
+      - uses: actions/checkout@v6
+        with:
+          path: baseline
+          ref: 1cbc918fddff96ee5aec4ef61c9c0d7114d1531c
+      - uses: actions/checkout@v6
+        with:
+          path: candidate
+          ref: 143a0cb4a02fea29bc84b7dbf3162d0da17e3df6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Install software graphics runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+      - name: Reproduce baseline and test corrected title disconnect and reconnect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          for variant in baseline candidate; do
+            if [ "$variant" = baseline ]; then expected=1cbc918fddff96ee5aec4ef61c9c0d7114d1531c; else expected=143a0cb4a02fea29bc84b7dbf3162d0da17e3df6; fi
+            (
+              cd "$variant"
+              test "$(git rev-parse HEAD)" = "$expected"
+              cp -r ../harness/qa/minimap-title-lifetime/src/gametest src/
+              cp ../harness/qa/minimap-title-lifetime/functional.gradle title-qa.gradle
+              printf '\napply from: "title-qa.gradle"\n' >> build.gradle
+              chmod +x gradlew
+              CV_MINIMAP_TITLE_MODE="$variant" timeout --signal=TERM --kill-after=15s 360s xvfb-run -a -s "-screen 0 1024x768x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee "../proof/$variant.log"
+              grep -F "CV_MINIMAP_TITLE_PASS mode=$variant" "../proof/$variant.log"
+              if [ "$variant" = candidate ]; then
+                grep -F "CV_MINIMAP_TITLE_FIXED oldLevelRetained=false oldTextureRetained=false closeCount=1 idleReopens=0" "../proof/$variant.log"
+                if grep -F "Could not release retired minimap texture" "../proof/$variant.log"; then exit 1; fi
+              else
+                grep -F "CV_MINIMAP_TITLE_BASELINE oldLevelRetained=true oldTextureRetained=true" "../proof/$variant.log"
+              fi
+            )
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: minimap-title-proof
+          retention-days: 7
+          path: proof/
