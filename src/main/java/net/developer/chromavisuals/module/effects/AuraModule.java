@@ -81,6 +81,24 @@ public final class AuraModule extends Module {
             return;
         }
         int n = finish.index() == 2 ? LightMesh.segments()/3 : 3;
+        if (shape.index() == 4) {
+            // Silk already used the player's interpolated torso. Jewels must stay on the same back
+            // when looking sideways, including across the ±180° seam between physics ticks.
+            float yaw = bodyYaw(p, f.partial);
+            float cy = (float)Math.cos(yaw), sy = (float)Math.sin(yaw);
+            float spread = 0.32f + 0.15f * (float)Math.sin(spin);
+            for (int i = 0; i < n; i++) {
+                float u = (i + 1f) / n;
+                float back = 0.3f + u * spread;
+                int tint = UiTheme.lerpColor(primary, second, u);
+                for (int side = -1; side <= 1; side += 2) {
+                    float lateral = side * (0.14f + u * r);
+                    LightMesh.crystal(f, x + lateral * cy + back * sy, y + h * (0.55f + u * 0.5f),
+                            z + lateral * sy - back * cy, 0.08f + 0.05f * u, tint);
+                }
+            }
+            return;
+        }
         for (int i = 0; i < n; i++) {
             float a = spin + i * 6.283185f / n;
             float cy = y + 0.09f, slope = 0;
@@ -93,17 +111,6 @@ public final class AuraModule extends Module {
             } else if (shape.index() == 3) {
                 cy = y + h * (0.5f + 0.3f*(float)Math.sin(a*2));
                 slope = h*0.4f*(float)Math.cos(a*2);
-            } else if (shape.index() == 4) {
-                float yaw = p.getYRot() * 0.017453293f;
-                float u = (i+1f)/n;
-                for (int side = -1; side <= 1; side += 2) {
-                    float sideX = side * (0.14f + u*r);
-                    float back = 0.3f + u*(0.32f + 0.15f*(float)Math.sin(spin));
-                    LightMesh.crystal(f, x + sideX*(float)Math.cos(yaw) + back*(float)Math.sin(yaw),
-                            y+h*(0.55f+u*0.5f), z+sideX*(float)Math.sin(yaw)-back*(float)Math.cos(yaw),
-                            0.08f+0.05f*u, net.developer.chromavisuals.client.gui.components.UiTheme.lerpColor(primary,second,u));
-                }
-                continue;
             }
             if (finish.index() == 1)
                 LightMesh.arc(f,x,cy,z,r,0.085f,a,1.75f,slope,0.92f,primary,second);
@@ -118,7 +125,7 @@ public final class AuraModule extends Module {
         var mesh = PrismWingMesh.forTier(NeonStudioModule.detailLevel());
         refreshWingPalette(from, to);
         // Body yaw (not look direction): turning the head alone must not swivel the wings.
-        float yaw = (p.yBodyRotO + f.partial * Mth.wrapDegrees(p.yBodyRot - p.yBodyRotO)) * 0.017453293f;
+        float yaw = bodyYaw(p, f.partial);
         float cy = (float)Math.cos(yaw), sy = (float)Math.sin(yaw);
         float flap = (float)Math.sin(spin * 0.62f);
         float sweep = 0.45f + 0.19f * flap;
@@ -134,6 +141,10 @@ public final class AuraModule extends Module {
                         .setColor(wingPalette[v.band() * PrismWingMesh.SHADES + v.shade()]);
             }
         }
+    }
+
+    private static float bodyYaw(LocalPlayer p, float partial) {
+        return (p.yBodyRotO + partial * Mth.wrapDegrees(p.yBodyRot - p.yBodyRotO)) * 0.017453293f;
     }
 
     private void refreshWingPalette(int from, int to) {

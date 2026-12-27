@@ -11,7 +11,7 @@ import net.minecraft.client.gui.screens.Screen;
 import java.util.List;
 
 /** A private address book, usable even while its HUD is disabled. */
-public final class FriendsScreen extends MenuScreenBase {
+public final class FriendsScreen extends FriendsWindowScreen {
     private final Screen parent;
     private final FriendsHudModule hud = FriendsHudModule.INSTANCE;
     private TextField input;
@@ -24,7 +24,7 @@ public final class FriendsScreen extends MenuScreenBase {
     @Override protected int preferredHeight() { return 320; }
     @Override protected void onEscape() { minecraft.setScreen(parent); }
 
-    @Override protected void build() {
+    @Override protected void buildWindow() {
         Friends.sync(true);
         int x = winX+14, w = winW-28;
         addFixed(new Widgets.IconButton(Widgets.Icon.BACK, false, this::onEscape),winX+9,winY+6,21,21);

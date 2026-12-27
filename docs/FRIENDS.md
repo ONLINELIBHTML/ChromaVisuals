@@ -35,3 +35,9 @@ Presence means listed on this connection, not global Minecraft activity. The loc
 Фоновая синхронизация отправляет один запрос раз в 36–40 секунд вместо двух запросов каждые 12 секунд. При открытой активной переписке обновление раз в 8 секунд, после двух минут без новых сообщений — раз в 20 секунд. Переход на другую страницу, смена сервера и отключение показа вызывают досрочное обновление с ограничением частоты. При ошибках пауза автоматически увеличивается, при 429 учитывается Retry-After. Если соединение не подтверждалось 65 секунд, состояние перестаёт считаться актуальным. Это экономит квоты бесплатного хостинга, но не делает их безлимитными. Старый Python-сервис по-прежнему поддерживается: только явный 404/not_found на первом запросе /v1/sync включает совместимый режим.
 
 One combined request every 36–40s in the background; 8s in an active DM and 20s in an idle open DM. Explicit navigation and presence changes request an earlier refresh, with coalescing and throttling. Failed requests back off (honoring Retry-After), and stale state is no longer marked fresh. The free hosting tier is finite. A legacy relay that explicitly returns HTTP 404/not_found for its initial /v1/sync request uses the original split heartbeat, state and chat requests.
+
+### Position of the Friends windows / Положение окон друзей
+
+Drag the title of either **Manage friends** or **Chroma Social** to move the window; right-click its title to center it. The two windows remember the same relative position across resolutions. To move the separate in-game Friends HUD, open Minecraft chat and drag the HUD itself.
+
+Перетащи окно **Список друзей** или **Chroma Social** за заголовок. ПКМ по заголовку вернёт его в центр. Положение общее для обоих окон и сохраняется при смене разрешения. Список друзей поверх игры перемещается отдельно: открой чат и потяни сам список.
