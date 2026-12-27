@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "chromavisuals-world-arena-qa",
+  "version": "1.0.0",
+  "name": "ChromaVisuals Native Arena QA",
+  "environment": "client",
+  "depends": {
+    "chromavisuals": "*",
+    "fabric-client-gametest-api-v1": "*"
+  },
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "net.developer.chromavisuals.qa.worldarena.WorldArenaFunctional"
+    ]
+  },
+  "mixins": [
+    "world-arena-qa.mixins.json"
+  ]
+}

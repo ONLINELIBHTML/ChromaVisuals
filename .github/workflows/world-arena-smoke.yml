@@ -1,0 +1,50 @@
+name: Actual Minecraft native arena lifecycle
+on:
+  push:
+    branches: [qa/night-perf-world-arena-27dec]
+permissions:
+  contents: read
+jobs:
+  world-arena:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: qa/world-arena
+      - uses: actions/checkout@v6
+        with:
+          path: game
+          ref: b898750e098cebd1b16b0711c8c2d9c16e50c866
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Install offscreen graphics runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+      - name: Verify native allocator reuse, idle close and world teardown in actual Fabric client
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd game
+          test "$(git rev-parse HEAD)" = b898750e098cebd1b16b0711c8c2d9c16e50c866
+          cp -r ../harness/qa/world-arena/src/gametest src/
+          cp ../harness/qa/world-arena/functional.gradle arena-qa.gradle
+          printf '\napply from: "arena-qa.gradle"\n' >> build.gradle
+          chmod +x gradlew
+          timeout --signal=TERM --kill-after=15s 630s xvfb-run -a -s "-screen 0 1024x768x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee arena-qa.log
+          grep -F "CV_ARENA_PASS emptyCallbacks=30 idleReopens=0" arena-qa.log
+          if grep -E 'ChromaVisuals.*(render batch failed|Could not discard|Render layer .* failed)' arena-qa.log; then exit 1; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: world-arena-proof
+          retention-days: 7
+          path: game/arena-qa.log
