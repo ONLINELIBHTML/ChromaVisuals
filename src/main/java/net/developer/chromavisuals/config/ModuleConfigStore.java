@@ -40,6 +40,11 @@ public final class ModuleConfigStore {
     }
 
     public static void save() {
+        saveChecked();
+    }
+
+    /** Profile changes need to know whether the write actually succeeded. */
+    public static boolean saveChecked() {
         Map<String, Map<String, String>> data = new LinkedHashMap<>();
 
         for (Module module : ModuleManager.all()) {
@@ -47,6 +52,7 @@ public final class ModuleConfigStore {
             entry.put("enabled", Boolean.toString(module.isEnabled()));
 
             for (Setting setting : module.settings()) {
+                if (!setting.portable()) continue;
                 entry.put(setting.name(), setting.serialize());
             }
 
@@ -58,7 +64,7 @@ public final class ModuleConfigStore {
             data.put(module.name(), entry);
         }
 
-        SafeJsonFile.write(filePath(), GSON.toJson(data, MAP_TYPE));
+        return SafeJsonFile.write(filePath(), GSON.toJson(data, MAP_TYPE));
     }
 
     public static void load() {
@@ -96,6 +102,7 @@ public final class ModuleConfigStore {
         // Restore settings before enabling: onEnable must see the configured mode/limits.
         String enabledRaw = entry.get("enabled");
         for (Setting setting : module.settings()) {
+            if (!setting.portable()) continue;
             String raw = entry.get(setting.name());
 
             if (raw == null && Translations.legacyName(setting.name()) != null) {

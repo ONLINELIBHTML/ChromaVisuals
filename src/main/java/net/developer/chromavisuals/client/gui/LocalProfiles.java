@@ -9,7 +9,8 @@ import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.ModuleGroup;
 import net.developer.chromavisuals.api.module.ModuleManager;
 import net.developer.chromavisuals.api.module.Setting;
-import net.developer.chromavisuals.client.ChromaVisualsClient;
+import net.developer.chromavisuals.config.LegacyConfigIO;
+import net.developer.chromavisuals.config.ModuleConfigStore;
 import net.developer.chromavisuals.config.SafeJsonFile;
 
 import java.io.IOException;
@@ -46,6 +47,7 @@ final class LocalProfiles {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("enabled", module.isEnabled());
             for (Setting setting : module.settings()) {
+                if (!setting.portable()) continue;
                 entry.put(setting.name(), setting.serialize());
             }
             entry.put("__key", module.keybind().serialize());
@@ -148,6 +150,7 @@ final class LocalProfiles {
             Object on = e.get("enabled");
             if (on != null && !(on instanceof Boolean)) throw new IllegalArgumentException("Invalid module state");
             for (Setting setting : module.settings()) {
+                if (!setting.portable()) continue;
                 Object raw = e.get(setting.name());
                 if (raw != null && (!(raw instanceof String text) || !validSerialized(setting, text)))
                     throw new IllegalArgumentException("Invalid module setting: " + setting.name());
@@ -204,6 +207,7 @@ final class LocalProfiles {
                 if (b) enabled++; else disabled++;
             }
             for (Setting setting : module.settings()) {
+                if (!setting.portable()) continue;
                 if (e.get(setting.name()) instanceof String s && !Objects.equals(s, setting.serialize())) {
                     if (setting instanceof KeybindSetting) keys++; else settings++;
                 }
@@ -243,6 +247,7 @@ final class LocalProfiles {
         for (Module module : ModuleManager.all()) {
             Map<?, ?> entry = map(modules.get(module.name()));
             for (Setting setting : module.settings()) {
+                if (!setting.portable()) continue;
                 if (keepKeys && setting instanceof KeybindSetting) continue;
                 if (entry.get(setting.name()) instanceof String s && !Objects.equals(s, setting.serialize())) {
                     setting.deserialize(s);
@@ -273,20 +278,43 @@ final class LocalProfiles {
         } catch (RuntimeException e) {
             return new ApplyResult(null, "Invalid profile");
         }
+        boolean legacyAttempted = false, modulesAttempted = false;
         try {
             apply(data, keepKeys);
+            // A profile affects these two config files, not waypoint/HUD-layout history.
+            // The ordinary autosave deliberately tolerates IO errors, but Apply/Undo must not
+            // report success when the new settings are not on disk.
+            legacyAttempted = true;
+            if (!LegacyConfigIO.saveChecked()) throw new IllegalStateException("legacy settings not saved");
+            modulesAttempted = true;
+            if (!ModuleConfigStore.saveChecked()) throw new IllegalStateException("module settings not saved");
             StudioPanel.invalidateHistory();
-            ChromaVisualsClient.saveAll();
             return new ApplyResult(before, null);
         } catch (RuntimeException failure) {
             try {
                 apply(before, false);
-                ChromaVisualsClient.saveAll();
-                return new ApplyResult(null, "Profile failed; previous settings restored");
             } catch (RuntimeException rollback) {
                 System.err.println("[ChromaVisuals] Profile apply/restore failed: " + failure + "; " + rollback);
                 return new ApplyResult(null, "Profile failed; could not restore all settings");
             }
+            // Independently attempt to restore each file that may have changed; a first
+            // failure must not prevent recovery of a second file. No disk transaction or
+            // rollback guarantee is claimed if the filesystem is still unavailable.
+            boolean saved = true;
+            if (legacyAttempted) saved &= tryRestore(LegacyConfigIO::saveChecked);
+            if (modulesAttempted) saved &= tryRestore(ModuleConfigStore::saveChecked);
+            if (!saved) return new ApplyResult(null, "Profile save failed; previous settings restored in memory, disk not verified");
+            if (legacyAttempted || modulesAttempted)
+                return new ApplyResult(null, "Profile save failed; previous settings restored");
+            return new ApplyResult(null, "Profile failed; previous settings restored");
+        }
+    }
+
+    private static boolean tryRestore(java.util.function.BooleanSupplier write){
+        try{return write.getAsBoolean();}
+        catch(RuntimeException ex){
+            System.err.println("[ChromaVisuals] Could not persist restored profile settings: " + ex);
+            return false;
         }
     }
 }

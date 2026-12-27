@@ -1,0 +1,11 @@
+{
+  "net.fabricmc.loader.api.FabricLoader": "class FabricLoader { public static FabricLoader getInstance(){return new FabricLoader();} public java.nio.file.Path getConfigDir(){return java.nio.file.Path.of(System.getProperty(\"cv.configDir\"));} }",
+  "net.minecraft.client.DeltaTracker": "class DeltaTracker {}",
+  "net.minecraft.client.gui.GuiGraphicsExtractor": "class GuiGraphicsExtractor { public void nextStratum(){} public Pose pose(){return new Pose();} public static class Pose { public void pushMatrix(){} public void popMatrix(){} public void translate(float x,float y){} public void scale(float x,float y){} } }",
+  "net.developer.chromavisuals.api.module.HudDraggable": "interface HudDraggable { default float hudScale(){return 1f;} default int hudDrawX(){return 0;} default int hudDrawY(){return 0;} }",
+  "net.developer.chromavisuals.client.ChromaEngine": "class ChromaEngine { public static final Meter meter=new Meter(); public static class Meter { public boolean running(){return false;} } public static void record(net.developer.chromavisuals.api.module.Module m,long start){} }",
+  "net.developer.chromavisuals.client.gui.ConfigsScreen": "class ConfigsScreen { public static java.util.List<String> profileNames(){return java.util.List.of();} }",
+  "net.developer.chromavisuals.client.gui.StudioPanel": "class StudioPanel { public static int invalidated; public static void invalidateHistory(){invalidated++;} }",
+  "net.developer.chromavisuals.client.gui.components.UiTheme": "class UiTheme { public static final String[] THEMES={\"Default\",\"Other\"}; public static int hudAccent(){return -1;} public static int argb(int r,int g,int b){return 0xff000000|r<<16|g<<8|b;} }",
+  "net.developer.chromavisuals.module.assist.AssistModule": "class AssistModule { public static final char ICON=1, ICON_END=2, ITEM=3; }"
+}
