@@ -1,0 +1,68 @@
+name: Friends.10 real pixels and active shaderpack
+on:
+  push:
+    branches: [qa/morning-f10-active-sky-27dec]
+permissions:
+  contents: read
+jobs:
+  framebuffer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [vanilla, iris-active]
+    env:
+      CV_COMPAT_PROFILE: ${{ matrix.profile }}
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify production tree is byte-identical to tester source
+        run: |
+          git diff --exit-code 8a71ffb33e05d3418c8f43d6c7c215456f47ad95 HEAD -- src/main gradle gradlew gradle.properties settings.gradle build.gradle
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Prepare software graphics, prevent external Social traffic
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qy --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1 python3-pil
+          echo '127.0.0.1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts >/dev/null
+          mkdir -p client-smoke-logs qa-mods
+          xvfb-run -a -s "-screen 0 1440x900x24" glxinfo -B | tee client-smoke-logs/graphics.txt
+          if [ "$CV_COMPAT_PROFILE" = "iris-active" ]; then
+            python3 qa/download-official.py qa-mods sodium | tee client-smoke-logs/sodium-release.txt
+            python3 qa/download-official.py qa-mods iris | tee client-smoke-logs/iris-release.txt
+          fi
+          printf '\napply from: "qa/client-smoke.gradle"\n' >> build.gradle
+      - name: Launch normal Fabric game and capture isolated scene pixels
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dfabric.addMods=$GITHUB_WORKSPACE/qa-mods"
+          set +e
+          timeout --signal=TERM --kill-after=15s 540s xvfb-run -a -s "-screen 0 1440x900x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee client-smoke-logs/console.log
+          code=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$code" >client-smoke-logs/launcher-exit.txt
+          grep -F 'CV_FRAME_DISCONNECT_CLEAN' client-smoke-logs/console.log
+          grep -F 'CV_FRAME_PROBE_FINISHED' client-smoke-logs/console.log
+          if [ "$CV_COMPAT_PROFILE" = "iris-active" ]; then grep -F CV_PACK_BUILTIN_GUARD_PASS client-smoke-logs/console.log; fi
+          /usr/bin/python3 qa/check_normal_frames.py
+          if grep -E 'Missing program chromavisuals:pipeline/sky_glow|ChromaVisuals.*(render batch failed|Could not discard|Render layer .* failed|turned off|Iris sky program could not be assigned)' client-smoke-logs/console.log; then exit 1; fi
+          test "$code" -eq 0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: friends10-${{ matrix.profile }}-normal-frame-evidence
+          retention-days: 7
+          path: |
+            client-smoke-logs/
+            build/run/clientGameTest/cv-normal-frames/
+            build/run/clientGameTest/crash-reports/
