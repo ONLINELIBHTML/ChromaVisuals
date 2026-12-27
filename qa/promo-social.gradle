@@ -1,0 +1,10 @@
+// Test-only isolated capture client, not included in normal release build.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-promo-qa"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
