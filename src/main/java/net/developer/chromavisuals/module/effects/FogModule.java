@@ -20,7 +20,7 @@ public class FogModule extends Module {
     public final BooleanSetting end = register(new BooleanSetting("End", "Remove fog in the End", true));
 
     public final BooleanSetting customColor = register(new BooleanSetting("Custom Fog Color", "Replaces the fog color with the chosen one", false));
-    public final ColorSetting color = register(new ColorSetting("Fog Color", "Fog color (alpha is not used)", 128, 0, 255, 255));
+    public final ColorSetting color = register(new ColorSetting("Fog Color", "Fog tint; opacity blends with the original fog color", 128, 0, 255, 255));
 
     public final BooleanSetting customDistance = register(new BooleanSetting("Custom Distances", "Set where fog starts and ends manually", false));
     public final NumberSetting fogStart = register(new NumberSetting("Fog Start", "Distance where fog starts", 0, 512, 1, 10, " bl."));

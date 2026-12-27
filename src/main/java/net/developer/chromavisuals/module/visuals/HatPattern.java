@@ -6,16 +6,23 @@ final class HatPattern {
     private static final double TAU = 2.0 * Math.PI;
     private static final float[] PHASE = new float[SEGMENTS * (RINGS + 1)];
     private static final float[] RATE = new float[PHASE.length];
+    record Star(int col, int row, float size, float tiltSin, float tiltCos) {}
+    static final Star[] STARS;
     static {
+        var anchors = new java.util.ArrayList<Star>();
         for (int col = 0; col < SEGMENTS; col++) {
             for (int row = 1; row <= RINGS; row++) {
                 int i = col * (RINGS + 1) + row;
                 if (hash(i * 667 + 23) > 0.93f) {
                     PHASE[i] = hash(i + 91);
                     RATE[i] = 0.38f + 0.34f * hash(i * 13 + 7);
+                    double tilt = (hash(i + 117) - 0.5) * 0.72;
+                    anchors.add(new Star(col, row, 0.040f + 0.026f * hash(i + 11),
+                            (float)Math.sin(tilt), (float)Math.cos(tilt)));
                 }
             }
         }
+        STARS = anchors.toArray(Star[]::new);
     }
 
     static int next(int column) { return column == SEGMENTS - 1 ? 0 : column + 1; }
