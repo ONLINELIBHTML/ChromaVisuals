@@ -26,7 +26,7 @@ public final class SocialClient {
     private static final SyncSchedule schedule=new SyncSchedule();
     private static long generation,chatEpoch,acknowledgedSendId,lastRefresh;
     private static Protocol protocol=Protocol.UNKNOWN;
-    private static boolean polling,busy;
+    private static boolean polling,busy,rejectedAccount;
     private static String currentServer,chatPeer="",error="";
     private static Peer self;
     private static List<Peer> friends=List.of(),incoming=List.of(),outgoing=List.of(),blocked=List.of();
@@ -40,6 +40,26 @@ public final class SocialClient {
     public static synchronized String suggestedOrigin(){return config().suggestedOrigin();}
     public static synchronized String savedDisplayName(String origin){return config().savedDisplayName(origin);}
     public static synchronized boolean shareServer(){return config().share;}
+    /** Only a real authenticated HTTP 401 makes local account recovery available. */
+    public static synchronized boolean canForgetRejectedAccount(){
+        return rejectedAccount&&self==null&&!busy&&session()!=null;
+    }
+    /**
+     * Explicitly confirmed LOCAL recovery. No account-delete request, no automatic registration,
+     * and no change to credentials belonging to another origin. Keep the saved profile on disk
+     * and in memory if the new settings cannot be persisted.
+     */
+    public static synchronized boolean forgetRejectedAccount(){
+        if(!canForgetRejectedAccount())return false;
+        Session old=session();var c=config();
+        boolean share=c.share;
+        c.accounts.remove(old.origin);c.enabled=false;c.share=false;
+        if(!c.save()){
+            c.accounts.put(old.origin,old.account);c.enabled=true;c.share=share;
+            err("save_failed");return false;
+        }
+        generation++;clearState();error="";publish();return true;
+    }
     /** Evaluate on the game thread or while drawing: Hide Server masks peer addresses immediately. */
     public static String visibleServer(String address){return StreamerModeModule.hideServer()?null:address;}
     public static Snapshot state(){return view;}
@@ -100,7 +120,7 @@ public final class SocialClient {
                     if(g!=generation){c.save();return;}
                     c.origin=origin;c.enabled=true;c.share=false;
                     if(!c.save()){c.enabled=false;throw new Failure("save_failed");}
-                    self=new Peer(a.uid(),a.name(),true,null);fresh=false;lastRefresh=0;protocol=Protocol.UNKNOWN;
+                    self=new Peer(a.uid(),a.name(),true,null);fresh=false;lastRefresh=0;protocol=Protocol.UNKNOWN;rejectedAccount=false;
                     schedule.reset();error="";busy=false;publish();
                 }
             }catch(RuntimeException e){synchronized(SocialClient.class){if(g==generation){busy=false;fail(e);}}}
@@ -108,7 +128,7 @@ public final class SocialClient {
     }
     private static void clearState(){
         chatEpoch++;acknowledgedSendId=0;chatPeer="";messages=List.of();self=null;friends=incoming=outgoing=blocked=List.of();fresh=false;lastRefresh=0;busy=false;polling=false;currentServer=null;
-        schedule.reset();protocol=Protocol.UNKNOWN;
+        schedule.reset();protocol=Protocol.UNKNOWN;rejectedAccount=false;
     }
     private static void offline(Session s){if(s!=null)try{exchange(s.origin,s.account.token(),"/v1/presence",json("online",false,"shareServer",false,"server",null));}catch(RuntimeException ignored){}}
     public static synchronized void disable(){
@@ -228,7 +248,7 @@ public final class SocialClient {
     private static void applyState(Session s,JsonObject r){
         var mine=peer(r.getAsJsonObject("self"));if(!mine.id.equals(s.account.uid()))throw new Failure("invalid_response");
         var f=peers(r,"friends");var i=peers(r,"incoming");var o=peers(r,"outgoing");var b=peers(r,"blocked");
-        self=mine;friends=f;incoming=i;outgoing=o;blocked=b;fresh=true;lastRefresh=System.nanoTime();
+        self=mine;friends=f;incoming=i;outgoing=o;blocked=b;fresh=true;lastRefresh=System.nanoTime();rejectedAccount=false;
         var c=config();var saved=c.accounts.get(s.origin);
         // Authoritative name can change without changing ID or token (including after a local save failure).
         if(saved!=null&&saved.uid().equals(mine.id)&&!saved.name().equals(mine.name)){
@@ -240,7 +260,7 @@ public final class SocialClient {
     }
     // Drop access-dependent data without deleting the saved account or resetting HTTP backoff.
     private static void forgetPrivateView(){
-        closeChat();self=null;friends=incoming=outgoing=blocked=List.of();fresh=false;lastRefresh=0;
+        closeChat();self=null;friends=incoming=outgoing=blocked=List.of();fresh=false;lastRefresh=0;rejectedAccount=true;
     }
     private static List<Peer> without(List<Peer> peers,String id){
         return peers.stream().anyMatch(p->p.id.equals(id))?peers.stream().filter(p->!p.id.equals(id)).toList():peers;

@@ -27,7 +27,7 @@ public final class SocialScreen extends MenuScreenBase {
     private String relay, requestName = "", code = "", peerId = "", notice = "";
     private boolean advanced, codeMode;
     private String identity = "", originSeen = "", confirm = "";
-    private boolean enabledSeen, shareSeen, follow = true;
+    private boolean enabledSeen, shareSeen, recoverySeen, follow = true;
     private Snapshot previous;
     private List<Message> visibleHistory = List.of();
     private TextField compose;
@@ -83,7 +83,7 @@ public final class SocialScreen extends MenuScreenBase {
         }
         identity = selfId(s); originSeen = SocialClient.origin();
         if (s.self() == null) page = Page.ACCOUNT;
-        enabledSeen = SocialClient.enabled(); shareSeen = SocialClient.shareServer();
+        enabledSeen = SocialClient.enabled(); shareSeen = SocialClient.shareServer(); recoverySeen=SocialClient.canForgetRejectedAccount();
         compose = null;
         addFixed(new Widgets.IconButton(Widgets.Icon.BACK,false,this::onEscape),winX+8,winY+6,21,21);
         addFixed(new Widgets.IconButton(Widgets.Icon.CLOSE,true,this::onClose),winX+winW-29,winY+6,21,21);
@@ -245,7 +245,18 @@ public final class SocialScreen extends MenuScreenBase {
             return;
         }
         if(s.self()==null){
-            note(t("Connecting to the selected service. Disconnect to change it if unavailable.",
+            if(SocialClient.canForgetRejectedAccount()){
+                note(t("The relay rejected your saved login. You can keep this profile and try again later, or forget it locally to register a new one.",
+                        "Сервис отклонил сохранённый вход. Можно сохранить профиль и попробовать позже или забыть его и создать новый."));
+                if(confirm.equals("forgetRejected")){
+                    note(t("Forget only this device's saved profile? You will lose access to its old friends and chats. This does not delete the account on the relay. Other services are unaffected.",
+                            "Забыть сохранённый профиль только на этом устройстве? Доступ к старым друзьям и чатам будет потерян. Аккаунт на сервере не удаляется; другие сервисы не затрагиваются."));
+                    pair(t("Forget locally","Забыть локально"),Widgets.Button.DANGER,()->{
+                        if(SocialClient.forgetRejectedAccount()){purge();navigate(Page.ACCOUNT);}
+                    },t("Keep profile","Сохранить профиль"),Widgets.Button.NEUTRAL,()->{confirm="";requestRebuild();});
+                }else action(t("Forget invalid local profile…","Забыть недействительный профиль…"),
+                        Widgets.Button.NEUTRAL,()->{confirm="forgetRejected";requestRebuild();});
+            }else note(t("Connecting to the selected service. Disconnect to change it if unavailable.",
                     "Подключение к выбранному сервису. Если он недоступен, отключись и выбери другой."));
         } else {
             line(new Identity(s.self(),false),32);
@@ -377,7 +388,8 @@ public final class SocialScreen extends MenuScreenBase {
     }
     @Override protected void frameUpdate() {
         Snapshot s=SocialClient.state();
-        if(enabledSeen!=SocialClient.enabled()||!identity.equals(selfId(s))||!Objects.equals(originSeen,SocialClient.origin())) {
+        if(enabledSeen!=SocialClient.enabled()||recoverySeen!=SocialClient.canForgetRejectedAccount()
+                ||!identity.equals(selfId(s))||!Objects.equals(originSeen,SocialClient.origin())) {
             boolean joined=identity.isEmpty()&&s.self()!=null;
             if(joined)page=Page.PEOPLE;
             requestRebuild();return;
@@ -431,6 +443,7 @@ public final class SocialScreen extends MenuScreenBase {
     }
     private static String errorText(String code) {
         return switch(code) {
+            case "save_failed"->t("Could not save settings locally. Check storage and file permissions.","Не удалось сохранить настройки. Проверь свободное место и права доступа.");
             case "invalid_origin"->t("Use an HTTPS relay address (HTTP only on localhost).","Нужен адрес HTTPS (HTTP только на localhost).");
             case "invalid_name"->t("Use 1–16 Latin letters, digits or underscores.","Ник: 1–16 латинских букв, цифр или _.");
             case "invalid_peer"->t("This nickname/code is invalid or belongs to you.","Некорректный ник/код или это твой аккаунт.");

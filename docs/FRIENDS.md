@@ -8,6 +8,12 @@
 
 **HUD.** При включённом Chroma Social виджет показывает только принятых друзей этого сервиса. По умолчанию видны только онлайн (зелёный). Чтобы видеть отсутствующих, включи «Показывать офлайн» (серый); оба цвета настраиваются независимо. Открой чат: ЛКМ перетаскивает, колёсико масштабирует, ПКМ переключает страницы длинного списка.
 
+## Недействительный профиль / Rejected saved profile
+
+**RU.** Если сервис явно отклонил ваш сохранённый вход (HTTP 401), в разделе профиля появится «Забыть недействительный профиль…». «Сохранить профиль» ничего не удаляет. «Забыть локально» стирает только локальный ключ выбранного сервиса: вы потеряете доступ к прежним друзьям и чатам с этого устройства. Данные на сервере не удаляются, другие сервисы не затрагиваются. Для нового профиля отдельно нажмите «Подключиться к Chroma Social». Временный сбой сети или сервера сам по себе не открывает эту возможность.
+
+**EN.** If the relay explicitly rejects the saved login (HTTP 401), open the profile and choose **Forget invalid local profile…**. **Keep profile** changes nothing. Confirming **Forget locally** removes only this device’s login for that relay; it loses access to the former friends and chats without deleting data on the relay or touching other relay profiles. Creating a new identity requires a separate **Connect to Chroma Social** action. A temporary outage alone does not offer this reset.
+
 ## Локальный режим без сервиса / Local-only mode
 
 **Русский.** Открой меню (по умолчанию **J**) → **HUD → Friends → шестерёнка → Управление друзьями**. Введи игровой ник и нажми «Добавить» или Enter. Добавить можно и отсутствующего игрока. Чтобы удалить такого друга, включи «Показывать офлайн», затем нажми «Удалить» у нужной строки.

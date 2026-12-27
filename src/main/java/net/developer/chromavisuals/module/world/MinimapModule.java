@@ -46,7 +46,8 @@ public class MinimapModule extends Module implements HudDraggable {
 
     private DynamicTexture texture;
     private ClientLevel world;
-    private final int[] pixels = new int[RES * RES];
+    private final MinimapPixels pixels = new MinimapPixels(RES, RES);
+    private NativeImage uploadedImage;
     private int row;
     private int centerX = Integer.MIN_VALUE;
     private int centerZ;
@@ -56,6 +57,13 @@ public class MinimapModule extends Module implements HudDraggable {
         super("Minimap", "Map of the area around you", Category.WORLD, false);
         this.x.setVisible(false);
         this.y.setVisible(false);
+        net.fabricmc.fabric.api.resource.v1.ResourceLoader.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)
+                .registerReloadListener(Identifier.fromNamespaceAndPath("chromavisuals", "minimap_pixels"),
+                        (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> {
+                            // Resource reloads can replace a dynamic texture or its backing image.
+                            uploadedImage = null;
+                            pixels.invalidate();
+                        });
     }
 
     @Override
@@ -68,8 +76,11 @@ public class MinimapModule extends Module implements HudDraggable {
         this.row = 0;
         this.world = null;
         if (releaseTexture && this.texture != null) {
-            Minecraft.getInstance().getTextureManager().release(TEXTURE);
+            var manager = Minecraft.getInstance().getTextureManager();
+            if (manager.getTexture(TEXTURE) == this.texture) manager.release(TEXTURE);
             this.texture = null;
+            this.uploadedImage = null;
+            this.pixels.invalidate();
         }
     }
 
@@ -119,7 +130,7 @@ public class MinimapModule extends Module implements HudDraggable {
         for (int c = 0; c < RES; c++) {
             int wx = this.centerX + Math.round((c - RES / 2f) * z);
             if (!level.hasChunk(wx >> 4, wz >> 4)) {
-                this.pixels[r * RES + c] = 0xFF1A1B22;
+                this.pixels.set(c, r, 0xFF1A1B22);
                 prevHeight = Integer.MIN_VALUE;
                 continue;
             }
@@ -161,7 +172,7 @@ public class MinimapModule extends Module implements HudDraggable {
                 rgb = shade(rgb, d > 0 ? 1.12f : d < 0 ? 0.82f : 1f);
             }
             prevHeight = yy;
-            this.pixels[r * RES + c] = 0xFF000000 | rgb;
+            this.pixels.set(c, r, 0xFF000000 | rgb);
         }
     }
 
@@ -173,20 +184,33 @@ public class MinimapModule extends Module implements HudDraggable {
     }
 
     private void upload(Minecraft mc) {
+        var manager = mc.getTextureManager();
+        if (this.texture != null && manager.getTexture(TEXTURE) != this.texture) {
+            this.texture = null; // manager no longer owns this image
+            this.uploadedImage = null;
+        }
         if (this.texture == null) {
-            this.texture = new DynamicTexture(() -> "chromavisuals minimap", RES, RES, false);
-            mc.getTextureManager().register(TEXTURE, this.texture);
+            this.pixels.invalidate();
+            DynamicTexture created = new DynamicTexture(() -> "chromavisuals minimap", RES, RES, false);
+            manager.register(TEXTURE, created);
+            this.texture = created;
         }
         NativeImage img = this.texture.getPixels();
         if (img == null) {
+            // A closed/replaced backing image must not leave the dirty state satisfied.
+            if (manager.getTexture(TEXTURE) == this.texture) manager.release(TEXTURE);
+            this.texture = null;
+            this.uploadedImage = null;
+            this.pixels.invalidate();
             return;
         }
-        for (int yy = 0; yy < RES; yy++) {
-            for (int xx = 0; xx < RES; xx++) {
-                img.setPixel(xx, yy, this.pixels[yy * RES + xx]);
-            }
+        if (img != this.uploadedImage) {
+            this.pixels.invalidate();
+            this.uploadedImage = img;
         }
-        this.texture.upload();
+        // Exactly the same scan results as before. Unchanged pixels no longer cross
+        // the NativeImage boundary, and no GPU upload is submitted on a clean tick.
+        if (this.pixels.pending()) this.pixels.flush(img::setPixel, this.texture::upload);
     }
 
     @Override

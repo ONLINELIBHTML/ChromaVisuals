@@ -37,6 +37,10 @@ public final class Dropdown {
     private final boolean upward;
     private int scroll;
     private int highlight;
+    // Rendering a stationary pointer must not steal keyboard selection.
+    private boolean pointerKnown;
+    private int pointerX;
+    private int pointerY;
     private float anim;
     private long lastNanos;
 
@@ -110,8 +114,14 @@ public final class Dropdown {
         int shownH = Math.max(ITEM_H, Math.round(d.h * (0.6f + 0.4f * e)));
         int top = d.upward ? d.y + d.h - shownH : d.y;
 
-        int hit = d.hitRow(mouseX, mouseY);
-        if (hit >= 0) d.highlight = hit;
+        boolean pointerMoved = d.pointerKnown && (mouseX != d.pointerX || mouseY != d.pointerY);
+        d.pointerKnown = true;
+        d.pointerX = mouseX;
+        d.pointerY = mouseY;
+        if (pointerMoved) {
+            int hit = d.hitRow(mouseX, mouseY);
+            if (hit >= 0) d.highlight = hit;
+        }
 
         g.nextStratum();
         float oldFade = UiTheme.fade;
@@ -197,7 +207,13 @@ public final class Dropdown {
         }
 
         int visible = d.visibleRows;
-        d.scroll = Math.max(0, Math.min(d.options.length - visible, d.scroll - (int) Math.signum(amount)));
+        int previousScroll = d.scroll;
+        d.scroll = Math.clamp(d.scroll - (int) Math.signum(amount), 0, d.options.length - visible);
+        if (d.scroll != previousScroll) {
+            // An intentional mouse wheel action resumes mouse navigation, even without cursor motion.
+            int hit = d.hitRow(mx, my);
+            d.highlight = hit >= 0 ? hit : Math.clamp(d.highlight, d.scroll, d.scroll + visible - 1);
+        }
         return true;
     }
 
@@ -213,6 +229,10 @@ public final class Dropdown {
             case GLFW.GLFW_KEY_ESCAPE -> close();
             case GLFW.GLFW_KEY_DOWN -> d.highlight = Math.min(d.options.length - 1, d.highlight + 1);
             case GLFW.GLFW_KEY_UP -> d.highlight = Math.max(0, d.highlight - 1);
+            case GLFW.GLFW_KEY_HOME -> d.highlight = 0;
+            case GLFW.GLFW_KEY_END -> d.highlight = d.options.length - 1;
+            case GLFW.GLFW_KEY_PAGE_UP -> d.highlight = Math.max(0, d.highlight - visible);
+            case GLFW.GLFW_KEY_PAGE_DOWN -> d.highlight = Math.min(d.options.length - 1, d.highlight + visible);
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> d.pick(d.highlight);
             default -> {
                 return true; // остальные клавиши не уходят в меню, пока список открыт

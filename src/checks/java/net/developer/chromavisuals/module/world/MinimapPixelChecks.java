@@ -1,0 +1,107 @@
+package net.developer.chromavisuals.module.world;
+
+import java.util.Arrays;
+import java.util.Random;
+
+/** Runs without native graphics; verify every pixel as well as the work count. */
+public class MinimapPixelChecks {
+    private static final int N = 128;
+    private final MinimapPixels map = new MinimapPixels(N, N);
+    private final int[] expected = new int[N * N];
+    private final int[] image = new int[N * N];
+    private final int[] uploaded = new int[N * N];
+    private int writes, uploads;
+
+    private void set(int x, int y, int c) {
+        map.set(x, y, c);
+        expected[y * N + x] = c;
+    }
+    private void write(int x, int y, int c) {
+        image[y * N + x] = c;
+        writes++;
+    }
+    private void upload() {
+        System.arraycopy(image, 0, uploaded, 0, image.length);
+        uploads++;
+    }
+    private void flush(int expectedWrites, int expectedUploads) {
+        writes = uploads = 0;
+        check(map.pending() == (expectedWrites > 0), "incorrect pending state");
+        map.flush(this::write, this::upload);
+        check(!map.pending(),"successful upload left pending");
+        check(Arrays.equals(image, expected), "native image differs from full upload");
+        check(Arrays.equals(uploaded, expected), "GPU image differs from full upload");
+        check(writes == expectedWrites && uploads == expectedUploads,
+                "wrong work: " + writes + " writes, " + uploads + " uploads");
+    }
+    private static void check(boolean value, String why) {
+        if (!value) throw new AssertionError(why);
+    }
+
+    private void run() {
+        // Full initial load: including pixels whose cache value equals a blank initialization.
+        for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            set(x, y, x == 0 ? 0 : 0xFF000000 | x << 8 | y);
+        flush(N * N, 1);
+
+        // Twenty complete ticks with the unchanged scan results.
+        for (int tick = 0; tick < 20; tick++) {
+            for (int row = 0; row < 16; row++) {
+                int y = (tick * 16 + row) % N;
+                for (int x = 0; x < N; x++) set(x, y, expected[y * N + x]);
+            }
+            flush(0, 0);
+        }
+
+        // One edited column of the currently scanned map.
+        set(12, 3, 0xFFFF0000);
+        set(12, 3, 0xFFEE1122);
+        set(N - 1, N - 1, 0xFF123456);
+        flush(2, 1);
+
+        // A GPU failure must retain all pending updates, including a pixel already
+        // copied into the native image, until the driver accepts the upload.
+        set(5, 7, 0xFF123456);
+        set(7, 5, 0xFFAABBCC);
+        try {
+            map.flush(this::write, () -> { throw new IllegalStateException("test GPU upload failure"); });
+            throw new AssertionError("failure not propagated");
+        } catch (IllegalStateException ok) {}
+        set(7, 5, 0xFFEEDDCC);
+        try {
+            map.flush((x, y, c) -> {
+                if (x == 7 && y == 5) throw new IllegalStateException("test native write failure");
+                write(x, y, c);
+            }, () -> { throw new AssertionError("must not submit a partially painted image"); });
+            throw new AssertionError("native failure not propagated");
+        } catch (IllegalStateException ok) {}
+        flush(2, 1);
+
+        // A changed backing texture/resource reload cannot omit unchanged map cells.
+        Arrays.fill(image, 0);
+        Arrays.fill(uploaded, 0);
+        map.invalidate();
+        flush(N * N, 1);
+
+        // Simulate 128x128 terrain plus periodic re-centering, changes near row boundaries,
+        // zoom/world updates, and duplicate rewrites. Compare all pixels after every flush.
+        Random r = new Random(419);
+        for (int t = 0; t < 150; t++) {
+            boolean reset = t % 17 == 0;
+            if (reset) map.invalidate();
+            int[] prior = expected.clone();
+            for (int y = 0; y < (reset ? N : 16); y++) for (int x = 0; x < N; x++) {
+                int row = (t * 16 + y) % N;
+                int i = row * N + x;
+                set(x, row, r.nextInt(5) == 0 ? r.nextInt() | 0xFF000000 : prior[i]);
+            }
+            int count = 0;
+            for (int i=0; i<expected.length; i++) if (expected[i] != prior[i]) count++;
+            if (reset) count = N * N;
+            flush(count, count == 0 ? 0 : 1);
+        }
+        System.out.println("MinimapPixelChecks: stable 20 ticks=0 pixel writes/0 uploads, 150 pixel-equivalent scan sequences passed, retry and recreation passed.");
+    }
+
+    public static void main(String[] args) { new MinimapPixelChecks().run(); }
+}

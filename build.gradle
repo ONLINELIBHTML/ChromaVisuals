@@ -126,3 +126,12 @@ def motionPassChecks = tasks.register('motionPassChecks', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 check.dependsOn motionPassChecks
+
+def minimapPixelChecks = tasks.register('minimapPixelChecks', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.runtimeClasspath
+    mainClass = 'net.developer.chromavisuals.module.world.MinimapPixelChecks'
+    enableAssertions = true
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+check.dependsOn minimapPixelChecks
