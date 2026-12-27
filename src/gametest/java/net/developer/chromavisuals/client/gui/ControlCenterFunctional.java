@@ -204,7 +204,6 @@ public final class ControlCenterFunctional implements FabricClientGameTest {
             System.out.println("CV_CENTER_ONBOARDING_PASS");
         }
     }
-}
     private void clickFixed(Predicate<UiElement> target){
         Position p=ctx.computeOnClient(mc->{
             var s=menu();var e=find(s.fixed,target);
