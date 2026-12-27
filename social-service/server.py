@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 
 MAX_BODY = 8192
 MAX_NAMES = 256
+MAX_INCOMING_PENDING = 64
 MAX_MESSAGES = 200
 MAX_AGE = 30 * 86400
 GLOBAL_MESSAGE_LIMIT = 20000
@@ -196,9 +197,17 @@ class Store:
         )
         db.execute("DELETE FROM messages WHERE ts<?", (now - MAX_AGE,))
 
-    def count_edges(self, db, who):
+    def count_owned_edges(self, db, who):
+        # Accepted and outgoing use the owner's friend budget, not strangers' incoming requests.
         return db.execute(
-            "SELECT count(*) FROM edges WHERE a=? OR b=?", (who, who)
+            "SELECT count(*) FROM edges WHERE (a=? OR b=?) AND (accepted=1 OR requester=?)",
+            (who, who, who),
+        ).fetchone()[0]
+
+    def count_incoming(self, db, who):
+        return db.execute(
+            "SELECT count(*) FROM edges WHERE (a=? OR b=?) AND accepted=0 AND requester<>?",
+            (who, who, who),
         ).fetchone()[0]
 
     def state(self, db, user, name, now):
@@ -442,14 +451,20 @@ class Store:
                         raise Error(409, "incoming_request")
                     if not edge:
                         if (
-                            max(self.count_edges(db, user), self.count_edges(db, peer))
-                            >= MAX_NAMES
+                            self.count_owned_edges(db, user) >= MAX_NAMES
+                            or self.count_incoming(db, peer) >= MAX_INCOMING_PENDING
                         ):
                             raise Error(409, "limit_reached")
                         db.execute("INSERT INTO edges VALUES(?,?,?,0)", (a, b, user))
                 else:
                     if not edge or edge["requester"] != peer or edge["accepted"]:
                         raise Error(409, "no_request")
+                    # The sender's existing outgoing request already reserved its owned slot.
+                    if (
+                        self.count_owned_edges(db, user) >= MAX_NAMES
+                        or self.count_owned_edges(db, peer) > MAX_NAMES
+                    ):
+                        raise Error(409, "limit_reached")
                     db.execute("UPDATE edges SET accepted=1 WHERE a=? AND b=?", (a, b))
             return 200, {"ok": True}
 

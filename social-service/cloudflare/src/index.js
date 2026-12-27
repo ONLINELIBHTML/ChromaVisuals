@@ -3,6 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 /** Single-owner, opt-in Chroma Social pilot. One SQLite store, no external calls or telemetry. */
 const MAX_BODY = 8192;
 const MAX_LINKS = 256;
+const MAX_INCOMING_PENDING = 64;
 const MAX_MESSAGES = 200;
 const MAX_AGE = 30 * 86400;
 const GLOBAL_MESSAGE_LIMIT = 20_000;
@@ -244,8 +245,14 @@ export class SocialStore extends DurableObject {
     });
     if(next!==null)await this.schedule(next);
   }
-  countEdges(who) {
-    return this.one("SELECT count(*) AS n FROM edges WHERE a=? OR b=?",who,who).n;
+  // Accepted edges and outgoing pending requests use the owner's link budget.
+  // Incoming pending requests use a separate recipient inbox; strangers cannot consume
+  // the owner's own friend slots. Existing larger legacy inboxes remain intact.
+  countOwnedEdges(who) {
+    return this.one("SELECT count(*) AS n FROM edges WHERE (a=? OR b=?) AND (accepted=1 OR requester=?)",who,who,who).n;
+  }
+  countIncoming(who) {
+    return this.one("SELECT count(*) AS n FROM edges WHERE (a=? OR b=?) AND accepted=0 AND requester<>?",who,who,who).n;
   }
   state(user,name,now) {
     const friends=[],incoming=[],outgoing=[];
@@ -378,11 +385,14 @@ export class SocialStore extends DurableObject {
         if(edge?.accepted)fail(409,"already_friends");
         if(edge&&edge.requester!==user)fail(409,"incoming_request");
         if(!edge){
-          if(Math.max(this.countEdges(user),this.countEdges(peer))>=MAX_LINKS)fail(409,"limit_reached");
+          if(this.countOwnedEdges(user)>=MAX_LINKS||this.countIncoming(peer)>=MAX_INCOMING_PENDING)fail(409,"limit_reached");
           this.exec("INSERT INTO edges(a,b,requester,accepted) VALUES(?,?,?,0)",a,b,user);
         }
       }else{
         if(!edge||edge.requester!==peer||edge.accepted)fail(409,"no_request");
+        // Accepting spends a new owned slot for the recipient. The sender already
+        // reserved its outgoing slot, so exactly MAX_LINKS remains valid for it.
+        if(this.countOwnedEdges(user)>=MAX_LINKS||this.countOwnedEdges(peer)>MAX_LINKS)fail(409,"limit_reached");
         this.exec("UPDATE edges SET accepted=1 WHERE a=? AND b=?",a,b);
       }
     }

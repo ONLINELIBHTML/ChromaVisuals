@@ -30,6 +30,7 @@ jobs:
           python3 -B -m unittest discover -s social-service -v
           python3 -B social-service/tests/acceptance.py social-service/server.py
           python3 -B social-service/cloudflare/test_cloud.py --python
+          python3 -B social-service/tests/pending_limits.py
       - name: Install pinned Wrangler (local runtime)
         working-directory: social-service/cloudflare
         run: npm ci --no-audit --no-fund
@@ -37,4 +38,6 @@ jobs:
         working-directory: social-service/cloudflare
         run: ./node_modules/.bin/wrangler deploy --dry-run --outdir /tmp/chroma-social-bundle
       - name: Local Worker with real SQLite Durable Object and HTTP clients
-        run: python3 -B social-service/cloudflare/test_cloud.py
+        run: |
+          python3 -B social-service/cloudflare/test_cloud.py
+          python3 -B social-service/cloudflare/test_pending_http.py
