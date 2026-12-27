@@ -1190,5 +1190,18 @@
   "Size of the marker text": "Размер текста метки",
   "How long to show an event after it really started, if the server did not say it ended. Regular events come every 15 minutes, so one never lasts longer": "Сколько показывать ивент после его настоящего начала, если сервер не написал о конце. Стандартные ивенты идут каждые 15 минут, поэтому дольше ни один не длится"
 ,
-  "Clicked block face and your facing direction": "Грань выбранного блока и направление взгляда"
+  "Clicked block face and your facing direction": "Грань выбранного блока и направление взгляда",
+  "Show game activity in Discord (local permission required)": "Показывать активность в Discord (нужно локальное разрешение)",
+  "Explicitly allow Discord to receive your game activity. Review the local sharing options below; Discord may display data to others.": "Разрешить Discord получать сведения об игре и показывать их другим. Проверь параметры передачи ниже; разрешение хранится на этом устройстве.",
+  "Image asset key or HTTPS link (separate URL permission required). Empty = built-in logo if available.": "Ключ картинки или HTTPS-ссылка (нужно отдельное разрешение). Пусто — встроенный логотип, если доступен.",
+  "Share the server address in Discord; Streamer Mode can hide it.": "Показывать адрес сервера в Discord; режим стримера может его скрыть.",
+  "Share the singleplayer world name in Discord; hidden during Streamer Mode.": "Показывать имя одиночного мира; при режиме стримера скрывается.",
+  "Share dimension, health, or current music metadata with Discord. Off sends no second line.": "Передавать измерение, здоровье или сведения о текущей музыке. Выкл. — без второй строки.",
+  "Share your Minecraft nickname and UUID-based avatar URL; Discord may fetch the image from mc-heads.net.": "Передавать игровой ник и URL аватара с UUID; Discord может загрузить картинку с mc-heads.net.",
+  "Share when you entered the current game session.": "Передавать время начала текущей игровой сессии.",
+  "Share player counts as text only, never a server-derived party ID.": "Показывать число игроков только текстом, без идентификатора группы на основе адреса сервера.",
+  "Share when you are recording a video.": "Показывать, когда идёт запись видео.",
+  "Allow Discord to fetch the configured HTTPS picture. The remote image host may receive requests.": "Разрешить Discord загружать заданную HTTPS-картинку. Внешний хост может получить запрос.",
+  "Could not save the local Discord permission. Sharing is off for this session; check file permissions before restarting.": "Не удалось сохранить локальное разрешение Discord. Передача в этой сессии выключена; проверь доступ к файлам перед перезапуском.",
+  "Could not connect to Discord": "Не удалось подключиться к Discord"
 }

@@ -5,6 +5,8 @@
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
+Неофициальный мод, не связан с Mojang или Microsoft. / Unofficial mod, not associated with Mojang or Microsoft.
+
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
 **Friends.7** — тестовая сборка, не публичный стабильный релиз. Обрезанные подписи элементов и длинные статусы Chroma Social доступны полностью при наведении. Буфер геометрии мира выделяется только по запросу слоя и освобождается после двух секунд без запросов. При повреждении основного файла локального профиля можно явно применить проверенную резервную копию после предпросмотра; настройки до подтверждения не меняются. Сохранение исправного профиля не затирает валидную резервную копию повреждённым основным файлом. Исправления Friends.6 сохранены. В выпадающих списках неподвижная мышь больше не мешает управлению клавишами; работают Home/End и Page Up/Down. Миникарта пропускает обновление текстуры, когда сканирование не обнаружило изменений. После явного отказа сервиса (401) можно по подтверждению забыть только недействительный локальный профиль; повторное подключение остаётся добровольным. Исправления Friends.5 сохранены. В поиске настроек есть страницы, а выход из настройки возвращает к месту в списке. Motion Blur пропускает ненужный проход при строго неподвижной камере и неизменной проекции. После подтверждённого удаления или блокировки друга его статус и открытая переписка исчезают даже при сбое обновления списка. Для обычных визуальных эффектов не нужны подписка, ключ или отдельный аккаунт. [Chroma Social](docs/FRIENDS.md) включается отдельно по желанию.
@@ -13,7 +15,7 @@
 
 ## Быстрый старт / Quick start
 
-**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Сборки тестовой ветки / Test branch builds](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/workflows/build.yml?query=branch%3Abeta17-night-polish-2). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
+**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Сборки тестовой ветки / Test branch builds](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52031443168). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
 
 **RU**
 1. Создайте отдельный экземпляр **Minecraft Java Edition 26.1.2** с Java 25 и Fabric Loader 0.19.5+. Проверенная сборка: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. На сервер мод ставить не нужно.
@@ -29,6 +31,12 @@ This free test build requires no subscription or license key. Visuals work witho
 3. Enter a single-player world and press **J**. On a low-end PC, enable Performance → Optimization and select **Laptop 4 GB**. Start without a shader pack and try **Studio → Drift → Apply B**; if it still stutters, try **Potato**. The profile name is not a recommendation to allocate all 4 GB of system RAM to Java.
 
 [Сбои, удаление и откат / Troubleshooting, uninstall and rollback](docs/RELEASE-CHECKLIST.md#player-help).
+
+## Discord Rich Presence / Приватность Discord
+
+Discord RPC требует отдельного локального согласия в настройках модуля; старое состояние «включено» и импортированные профили не разрешают отправку. По умолчанию дополнительные сведения выключены. По желанию можно явно разрешить адрес сервера, имя мира, ник и UUID-URL аватара, число игроков, прошедшее время, статус записи, вторую строку (измерение/здоровье/текущий трек) и внешнюю HTTPS-картинку. Discord получает активность через свой локальный IPC и может показывать её другим или загрузить внешнее изображение с указанного хоста, включая mc-heads.net для аватара. Число игроков передаётся только текстом, без идентификатора/хэша адреса. Разрешения хранятся отдельно на устройстве, без ников или серверных адресов. Отключение разрешения останавливает новые отправки и по возможности очищает активность, но не отзывает ранее переданные данные. Настройки оформления (например, язык и ключ картинки) сохраняются отдельно.
+
+Discord RPC is optional. Enable the module and explicitly allow sharing in its settings; legacy saved module state and portable profiles cannot grant device-local consent or private data scopes. Optional fields can disclose server address, world name, Minecraft nickname and UUID-based avatar URL, player count, elapsed time, recording, dimension/health/music metadata, and configured HTTPS image URL. Discord receives activity through local IPC and may display it to others or fetch external images (including mc-heads.net for avatars). Counts are text only; no address-derived party ID. Permission is stored separately on this device without nicknames or server addresses. Revocation stops new sends and attempts to clear activity; it cannot undo previously received data.
 
 ## Требования
 - Fabric Loader 0.19.5+, Fabric API

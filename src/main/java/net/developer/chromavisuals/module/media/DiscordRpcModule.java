@@ -1,6 +1,5 @@
 package net.developer.chromavisuals.module.media;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.developer.chromavisuals.api.module.BooleanSetting;
@@ -20,43 +19,57 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 
-import java.util.Objects;
+import net.fabricmc.loader.api.FabricLoader;
+import net.developer.chromavisuals.Translations;
+import net.developer.chromavisuals.module.overview.StreamerModeModule;
 
-/**
- * Discord Rich Presence: в профиле Discord видно, что вы играете - одиночная игра или сервер,
- * измерение, здоровье или текущий трек, время в игре и голова вашего скина.
- * Нужен ID приложения из Discord Developer Portal (бесплатно, 1 минута).
- */
+/** Optional Discord Rich Presence, gated by separate device-local permission. */
 public class DiscordRpcModule extends Module {
 
-    /**
-     * Встроенное приложение ChromaVisuals в Discord Developer Portal: игрокам ничего не нужно настраивать.
-     * В приложении в Rich Presence → Art Assets загружена картинка с ключом {@link #DEFAULT_IMAGE}.
-     */
+    /** Built-in Discord application with the ChromaVisuals logo asset. */
     private static final String DEFAULT_APP_ID = "1582514150150508636";
-    private static final String DEFAULT_IMAGE = "logo";
+    private final DiscordPermission permission = new DiscordPermission(FabricLoader.getInstance().getConfigDir()
+            .resolve("chromavisuals").resolve("discord-permission.txt"));
+
+    private final BooleanSetting allowSharing = register(localFlag("Allow Discord Sharing",
+            "Explicitly allow Discord to receive your game activity. Review the local sharing options below; Discord may display data to others.", DiscordPermission.ALLOW));
 
     private final TextSetting appId = register(new TextSetting("Application ID",
             "Your own Discord app ID. Empty = ChromaVisuals",
             "", "empty = ChromaVisuals", 24));
     private final TextSetting largeImage = register(new TextSetting("Large Image",
-            "Image name from your app or an https link. Empty = logo",
-            "", "empty = skin head", 200));
-    private final BooleanSetting showServer = register(new BooleanSetting("Show Server Address",
-            "Show which server you play on (off: just \"Multiplayer\")", false));
-    private final BooleanSetting showWorld = register(new BooleanSetting("Show World Name",
-            "Show the name of your singleplayer world", true));
+            "Image asset key or HTTPS link (separate URL permission required). Empty = built-in logo if available.",
+            "", "empty = logo", 200));
+    private final BooleanSetting showServer = register(localFlag("Show Server Address",
+            "Share the server address in Discord; Streamer Mode can hide it.", DiscordPermission.SERVER));
+    private final BooleanSetting showWorld = register(localFlag("Show World Name",
+            "Share the singleplayer world name in Discord; hidden during Streamer Mode.", DiscordPermission.WORLD));
     private final ModeSetting secondLine = register(new ModeSetting("Second Line",
-            "Second line: the playing track or the dimension",
-            new String[]{"Dimension", "Health", "Music", "Off"}, 0));
-    private final BooleanSetting head = register(new BooleanSetting("Skin Head",
-            "Small picture of your skin's head with your nickname", true));
-    private final BooleanSetting elapsed = register(new BooleanSetting("Elapsed Time",
-            "Show how long you have been in this world", true));
-    private final BooleanSetting players = register(new BooleanSetting("Player Count",
-            "Show the number of players on the server, e.g. (12 of 100)", true));
-    private final BooleanSetting recording = register(new BooleanSetting("Show Recording",
-            "Show \"Recording a video\" while the Video Recorder is on", true));
+            "Share dimension, health, or current music metadata with Discord. Off sends no second line.",
+            new String[]{"Dimension", "Health", "Music", "Off"}, DiscordPermission.LINE_OFF) {
+        @Override public int index() { return permission.state().line(); }
+        @Override public String get() { return modes()[index()]; }
+        @Override public void setIndex(int index) {
+            if (Math.clamp(index, 0, DiscordPermission.LINE_OFF) == index()) return;
+            stopWorker();
+            if (!permission.setLine(index)) permissionError();
+        }
+        @Override public void next() { setIndex((index()+1)%modes().length); }
+        // Local scope cannot be granted or changed by the ordinary config/profile import.
+        public boolean portable() { return false; }
+        @Override public String serialize() { return "3"; }
+        @Override public void deserialize(String raw) {}
+    });
+    private final BooleanSetting head = register(localFlag("Skin Head",
+            "Share your Minecraft nickname and UUID-based avatar URL; Discord may fetch the image from mc-heads.net.", DiscordPermission.HEAD));
+    private final BooleanSetting elapsed = register(localFlag("Elapsed Time",
+            "Share when you entered the current game session.", DiscordPermission.ELAPSED));
+    private final BooleanSetting players = register(localFlag("Player Count",
+            "Share player counts as text only, never a server-derived party ID.", DiscordPermission.PLAYERS));
+    private final BooleanSetting recording = register(localFlag("Show Recording",
+            "Share when you are recording a video.", DiscordPermission.RECORDING));
+    private final BooleanSetting externalImage = register(localFlag("Allow External Image URL",
+            "Allow Discord to fetch the configured HTTPS picture. The remote image host may receive requests.", DiscordPermission.IMAGE_URL));
 
     private final BooleanSetting priority = register(new BooleanSetting("Priority Over Other Apps",
             "Keep this status on top of other activities like launchers: it is placed again every half a minute, "
@@ -65,28 +78,62 @@ public class DiscordRpcModule extends Module {
     private final ModeSetting language = register(new ModeSetting("Status Language",
             "Language of the text your friends see in Discord", new String[]{"English", "Русский"}, 0));
 
-    private volatile String pending;
+    private record Streaming(boolean active, boolean hideName, boolean hideServer) {}
+    private record Pending(DiscordPermission.State permission, String json) {}
+    private volatile Pending pending;
+    private Streaming stream;
     private volatile boolean running;
     private volatile Thread worker;
     private long sessionStart;
     private String sessionKey = "";
     private int ticks;
     private boolean usesMedia;
-    private boolean askForId;
 
     public DiscordRpcModule() {
-        super("Discord RPC", "Show your game in Discord", Category.MEDIA, true);
+        super("Discord RPC", "Show game activity in Discord (local permission required)", Category.MEDIA, false);
+    }
+
+    private BooleanSetting localFlag(String name, String description, int flag) {
+        return new BooleanSetting(name, description, false) {
+            @Override public boolean get() { return permission.state().has(flag); }
+            @Override public void set(boolean value) {
+                if (value == get()) return;
+                stopWorker();
+                if (!permission.setFlag(flag, value)) permissionError();
+            }
+            @Override public void toggle() { set(!get()); }
+            // The device-local marker, never a config value, authorizes sharing.
+            public boolean portable() { return false; }
+            @Override public String serialize() { return "false"; }
+            @Override public void deserialize(String raw) {}
+        };
+    }
+
+    private static void permissionError() {
+        notify("Discord RPC", Translations.description("Could not save the local Discord permission. Sharing is off for this session; check file permissions before restarting."), true);
     }
 
     @Override
     protected void onEnable() {
-        this.running = true;
-        this.pending = null;
-        this.ticks = 0;
-        this.worker = new Thread(this::loop, "ChromaVisuals-DiscordRPC");
-        this.worker.setDaemon(true);
-        this.worker.start();
-        this.askForId = true;
+        // A legacy saved enabled=true or a scene may enable the card but cannot start IPC.
+        // Only the separate device permission + an active module allow the tick to start it.
+        ticks = 0;
+    }
+
+    private boolean canWork() {
+        return running && worker == Thread.currentThread() && permission.state().has(DiscordPermission.ALLOW);
+    }
+
+    private void startWorker() {
+        // Do not overlap an old worker still clearing its previous activity.
+        if (worker != null) return;
+        pending = null;
+        ticks = 0;
+        running = true;
+        Thread t = new Thread(this::loop, "ChromaVisuals-DiscordRPC");
+        t.setDaemon(true);
+        worker = t;
+        t.start();
     }
 
     private static void notify(String title, String text, boolean error) {
@@ -94,12 +141,17 @@ public class DiscordRpcModule extends Module {
                 error ? 0xFFE5484D : 0xFF5865F2, new ItemStack(error ? Items.BARRIER : Items.NAME_TAG)));
     }
 
+    private void stopWorker() {
+        running = false;
+        pending = null;
+        Thread t = worker;
+        if (t != null) t.interrupt();
+        setMedia(false);
+    }
+
     @Override
     protected void onDisable() {
-        this.running=false;
-        Thread t=worker;worker=null;
-        if(t!=null)t.interrupt();
-        this.setMedia(false);
+        stopWorker();
     }
 
     @Override
@@ -120,17 +172,22 @@ public class DiscordRpcModule extends Module {
 
     @Override
     public void onTick() {
-        this.setMedia(this.secondLine.get().equals("Music"));
-        if (this.askForId && Minecraft.getInstance().player != null) {
-            this.askForId = false;
-            if (this.effectiveId().isBlank()) {
-                notify("Discord RPC", "Paste your Application ID in the settings", false);
-            }
-        }
-        if (this.ticks++ % 20 != 0) {
+        DiscordPermission.State scope = permission.state();
+        if (!isEnabled() || !scope.has(DiscordPermission.ALLOW)) {
+            if (running) stopWorker();
             return;
         }
-        this.pending = this.build(Minecraft.getInstance()).toString();
+        // A privacy-level change must invalidate queued text and clear the previous presence.
+        Streaming now = new Streaming(StreamerModeModule.active(), StreamerModeModule.hideName(), StreamerModeModule.hideServer());
+        if (!now.equals(stream)) {
+            stream = now;
+            if (running) stopWorker();
+        }
+        if (worker == null) startWorker();
+        if (!running) return;
+        setMedia(scope.line() == 2 && !now.active());
+        if (ticks++ % 20 != 0) return;
+        pending = new Pending(scope, build(Minecraft.getInstance(), scope, now).toString());
     }
 
     private String effectiveId() {
@@ -142,7 +199,7 @@ public class DiscordRpcModule extends Module {
         return this.language.index() == 1 ? ru : en;
     }
 
-    private JsonObject build(Minecraft mc) {
+    private JsonObject build(Minecraft mc, DiscordPermission.State scope, Streaming stream) {
         JsonObject a = new JsonObject();
         String details;
         String state = null;
@@ -155,41 +212,38 @@ public class DiscordRpcModule extends Module {
             ServerData server = mc.getCurrentServer();
             if (mc.hasSingleplayerServer() && mc.getSingleplayerServer() != null) {
                 String world = mc.getSingleplayerServer().getWorldData().getLevelName();
-                details = this.showWorld.get() ? t("Singleplayer", "Одиночная игра") + " · " + world : t("Singleplayer", "Одиночная игра");
+                details = DiscordPresencePolicy.singleplayer(t("Singleplayer", "Одиночная игра"), scope.has(DiscordPermission.WORLD), stream.active(), () -> world);
                 key = "sp:" + world;
             } else if (server != null) {
-                details = this.showServer.get() && !net.developer.chromavisuals.module.overview.StreamerModeModule.hideServer() ? t("Playing on ", "Играет на ") + server.ip : t("Multiplayer", "Сетевая игра");
-                key = "mp:" + server.ip;
-                if (this.players.get() && server.players != null && server.players.max() > 0) {
-                    JsonObject party = new JsonObject();
-                    party.addProperty("id", Integer.toHexString(Objects.hash(server.ip)));
-                    JsonArray size = new JsonArray();
-                    int online = mc.getConnection() != null ? mc.getConnection().getOnlinePlayers().size() : server.players.online();
-                    size.add(Math.max(1, online));
-                    size.add(Math.max(online, server.players.max()));
-                    party.add("size", size);
-                    a.add("party", party);
+                key = "mp:" + server.ip; // local session timer only, never part of the activity payload
+                int online = -1, max = 0;
+                if (scope.has(DiscordPermission.PLAYERS) && !stream.hideServer() && server.players != null) {
+                    online = mc.getConnection() != null ? mc.getConnection().getOnlinePlayers().size() : server.players.online();
+                    max = server.players.max();
                 }
+                details = DiscordPresencePolicy.multiplayer(t("Multiplayer", "Сетевая игра"), t("Playing on ", "Играет на "),
+                        scope.has(DiscordPermission.SERVER), stream.hideServer(), scope.has(DiscordPermission.PLAYERS),
+                        () -> server.ip, online, max);
             } else {
                 details = t("Multiplayer", "Сетевая игра");
                 key = "mp";
             }
 
-            String dim = this.dimension(mc.level);
-            state = switch (this.secondLine.get()) {
-                case "Health" -> "❤ " + Math.round(mc.player.getHealth()) + "/" + Math.round(mc.player.getMaxHealth()) + " · " + dim;
-                case "Music" -> {
+            String dim = scope.line() == DiscordPermission.LINE_OFF || stream.active() ? "" : dimension(mc.level);
+            state = switch (stream.active() ? DiscordPermission.LINE_OFF : scope.line()) {
+                case 1 -> "❤ " + Math.round(mc.player.getHealth()) + "/" + Math.round(mc.player.getMaxHealth()) + " · " + dim;
+                case 2 -> {
                     MediaSession.Track t = MediaSession.pick(MediaSession.SOURCE_ANY);
                     yield t != null && t.playing()
                             ? "♪ " + (t.artist().isEmpty() ? t.title() : t.artist() + " - " + t.title())
                             : dim;
                 }
-                case "Off" -> null;
+                case DiscordPermission.LINE_OFF -> null;
                 default -> dim;
             };
         }
 
-        if (this.recording.get() && VideoRecorder.isRecording()) {
+        if (scope.has(DiscordPermission.RECORDING) && !stream.active() && VideoRecorder.isRecording()) {
             state = state == null ? t("● Recording a video", "● Записывает видео") : "● REC · " + state;
         }
 
@@ -202,35 +256,18 @@ public class DiscordRpcModule extends Module {
         if (state != null) {
             a.addProperty("state", clip(state));
         }
-        if (this.elapsed.get()) {
+        if (scope.has(DiscordPermission.ELAPSED) && !stream.active()) {
             JsonObject ts = new JsonObject();
             ts.addProperty("start", this.sessionStart);
             a.add("timestamps", ts);
         }
 
-        JsonObject assets = new JsonObject();
-        boolean hideName = net.developer.chromavisuals.module.overview.StreamerModeModule.hideName();
-        String name = hideName ? net.developer.chromavisuals.module.overview.StreamerModeModule.fakeName() : mc.getUser().getName();
-        String headUrl = "https://mc-heads.net/avatar/" + mc.getUser().getProfileId().toString().replace("-", "") + "/128";
-        String large = this.largeImage.get().trim();
-        if (large.isEmpty() && this.appId.get().isBlank() && !DEFAULT_APP_ID.isEmpty()) {
-            large = DEFAULT_IMAGE; // логотип мода из встроенного приложения
-        }
-        if (large.isEmpty() && hideName) {
-            large = DEFAULT_IMAGE; // голову скина на стриме не показываем
-        }
-        if (large.isEmpty()) {
-            assets.addProperty("large_image", headUrl);
-            assets.addProperty("large_text", name);
-        } else {
-            assets.addProperty("large_image", large);
-            assets.addProperty("large_text", "Minecraft " + SharedConstants.getCurrentVersion().name());
-            if (this.head.get() && !hideName) {
-                assets.addProperty("small_image", headUrl);
-                assets.addProperty("small_text", name);
-            }
-        }
-        a.add("assets", assets);
+        JsonObject assets = DiscordPresencePolicy.assets(this.largeImage.get(), this.appId.get().isBlank(),
+                scope.has(DiscordPermission.HEAD), scope.has(DiscordPermission.IMAGE_URL), stream.active(), stream.hideName(),
+                "Minecraft " + SharedConstants.getCurrentVersion().name(),
+                () -> "https://mc-heads.net/avatar/" + mc.getUser().getProfileId().toString().replace("-", "") + "/128",
+                () -> mc.getUser().getName());
+        if (assets.size() > 0) a.add("assets", assets);
         a.addProperty("type", 0);
         return a;
     }
@@ -265,75 +302,87 @@ public class DiscordRpcModule extends Module {
         long lastSend = 0;
         String lastError = null;
 
-        while(running&&worker==Thread.currentThread()){
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                break;
-            }
-            if(!running||worker!=Thread.currentThread())break;
-            String id=this.effectiveId();
-            if (!id.matches("\\d{15,22}")) {
-                if (ipc != null) {
+        try {
+            while(canWork()){
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    break;
+                }
+                if(!canWork())break;
+                String id=this.effectiveId();
+                if (!id.matches("\\d{15,22}")) {
+                    if (ipc != null) {
+                        ipc.close();
+                        ipc = null;
+                    }
+                    continue;
+                }
+                if (ipc != null && !id.equals(usedId)) {
                     ipc.close();
                     ipc = null;
                 }
-                continue;
-            }
-            if (ipc != null && !id.equals(usedId)) {
-                ipc.close();
-                ipc = null;
-            }
-            long now = System.currentTimeMillis();
-            if (ipc == null) {
-                if (now < nextTry) {
+                long now = System.currentTimeMillis();
+                if (ipc == null) {
+                    if (now < nextTry) {
+                        continue;
+                    }
+                    try {
+                        if(!canWork())break;
+                        ipc=DiscordIpc.connect(id);
+                        if(!canWork())break;
+                        usedId = id;
+                        sent = null;
+                        lastError = null;
+                        notify("Discord connected", "Rich Presence is on", false);
+                    } catch (Exception e) {
+                        nextTry = now + 15_000;
+                        String msg = e.getMessage() == null ? "Discord is not running" : e.getMessage();
+                        if (canWork() && !msg.equals(lastError) && !msg.startsWith("Discord is not")) {
+                            notify("Discord RPC error", "Could not connect to Discord", true);
+                        }
+                        lastError = msg;
+                        continue;
+                    }
+                }
+                Pending queued = this.pending;
+                if (queued == null || queued.permission() != permission.state() || !canWork()) continue;
+                String want = queued.json();
+                // Приоритет: раз в 30 секунд снимаем и ставим статус заново, чтобы он был самым свежим
+                boolean reassert = want != null && want.equals(sent) && this.priority.get() && now - lastSend >= 30_000;
+                if (want == null || (want.equals(sent) && !reassert) || now - lastSend < 5000) {
                     continue;
                 }
                 try {
-                    ipc=DiscordIpc.connect(id);
-                    if(!running||worker!=Thread.currentThread())break;
-                    usedId = id;
-                    sent = null;
-                    lastError = null;
-                    String user = ipc.user;
-                    notify("Discord connected", user == null ? "Rich Presence is on" : user, false);
-                } catch (Exception e) {
-                    nextTry = now + 15_000;
-                    String msg = e.getMessage() == null ? "Discord is not running" : e.getMessage();
-                    if (!msg.equals(lastError) && !msg.startsWith("Discord is not")) {
-                        notify("Discord RPC error", msg, true);
+                    if (reassert) {
+                        ipc.setActivity(null);
                     }
-                    lastError = msg;
-                    continue;
+                    if (!canWork() || queued.permission() != permission.state() || queued != pending) continue;
+                    ipc.setActivity(JsonParser.parseString(want).getAsJsonObject());
+                    sent = want;
+                    lastSend = now;
+                } catch (Exception e) {
+                    ipc.close();
+                    ipc = null;
+                    nextTry = now + 5000;
                 }
             }
-            String want = this.pending;
-            // Приоритет: раз в 30 секунд снимаем и ставим статус заново, чтобы он был самым свежим
-            boolean reassert = want != null && want.equals(sent) && this.priority.get() && now - lastSend >= 30_000;
-            if (want == null || (want.equals(sent) && !reassert) || now - lastSend < 5000) {
-                continue;
-            }
-            try {
-                if (reassert) {
-                    ipc.setActivity(null);
-                }
-                ipc.setActivity(JsonParser.parseString(want).getAsJsonObject());
-                sent = want;
-                lastSend = now;
-            } catch (Exception e) {
-                ipc.close();
-                ipc = null;
-                nextTry = now + 5000;
-            }
-        }
 
-        if (ipc != null) {
-            try {
-                if(worker==null||worker==Thread.currentThread())ipc.setActivity(null);
-            } catch (Exception ignored) {
-                // Discord уже закрыт
+        } finally {
+            if (ipc != null) {
+                try {
+                    // Clear only the activity owned by this worker. No other worker can start until exit.
+                    ipc.setActivity(null);
+                } catch (Exception ignored) {
+                    // Discord may already be closed.
+                } finally {
+                    ipc.close();
+                }
             }
-            ipc.close();
+            if (worker == Thread.currentThread()) {
+                running = false;
+                worker = null;
+            }
         }
     }
 
