@@ -1,6 +1,6 @@
 {
   "required": true,
-  "package": "net.developer.chromavisuals.module.world",
+  "package": "net.developer.chromavisuals.qa.minimap.mixin",
   "client": [
     "MinimapUploadMixin"
   ],

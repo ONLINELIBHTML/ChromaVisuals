@@ -1,4 +1,6 @@
-package net.developer.chromavisuals.module.world;
+package net.developer.chromavisuals.qa.minimap.mixin;
+
+import net.developer.chromavisuals.module.world.MinimapFunctional;
 
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import org.spongepowered.asm.mixin.Mixin;
