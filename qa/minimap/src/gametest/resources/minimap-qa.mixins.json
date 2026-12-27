@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "package": "net.developer.chromavisuals.module.world",
+  "client": [
+    "MinimapUploadMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
