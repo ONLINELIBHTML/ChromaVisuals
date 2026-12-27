@@ -112,23 +112,37 @@ public class CustomSkyModule extends Module {
         }
     }
 
-    private void drawHorizon(VertexConsumer vc, PoseStack.Pose pose, float r, float night) {
-        int seg = 48;
-        int base = this.horizonColor.argb();
-        int bottom = ARGB.color(Math.round(90 * night * (horizonColor.a() / 255f)), base);
-        int top = ARGB.color(0, base);
-        float y0 = -r * 0.05f;
-        float y1 = r * 0.35f;
-        for (int i = 0; i < seg; i++) {
-            double a0 = Math.PI * 2 * i / seg;
-            double a1 = Math.PI * 2 * (i + 1) / seg;
-            float x0 = (float) Math.cos(a0) * r, z0 = (float) Math.sin(a0) * r;
-            float x1 = (float) Math.cos(a1) * r, z1 = (float) Math.sin(a1) * r;
-            vc.addVertex(pose, x0, y0, z0).setColor(bottom);
-            vc.addVertex(pose, x1, y0, z1).setColor(bottom);
-            vc.addVertex(pose, x1, y1, z1).setColor(top);
-            vc.addVertex(pose, x0, y1, z0).setColor(top);
+    // Keep the original 48-sided upper band. Precompute the same ring coordinates once;
+    // both halves reuse them and share the existing depth-tested sky buffer and render pass.
+    private static final int HORIZON_SEGMENTS = 48;
+    private static final float[] HORIZON_X = new float[HORIZON_SEGMENTS + 1];
+    private static final float[] HORIZON_Z = new float[HORIZON_SEGMENTS + 1];
+    static {
+        for (int i = 0; i <= HORIZON_SEGMENTS; i++) {
+            double a = Math.PI * 2 * i / HORIZON_SEGMENTS;
+            HORIZON_X[i] = (float)Math.cos(a);
+            HORIZON_Z[i] = (float)Math.sin(a);
         }
     }
 
+    private void drawHorizon(VertexConsumer vc, PoseStack.Pose pose, float r, float night) {
+        int base = this.horizonColor.argb();
+        int peak = ARGB.color(Math.round(90 * night * (horizonColor.a() / 255f)), base);
+        int clear = ARGB.color(0, base);
+        // The old band stopped at peak brightness just below eye level. From an elevated
+        // camera it ended in a hard stripe. Extend downwards only; keep the upper pixels.
+        float low = -r * 0.21f, crest = -r * 0.05f, top = r * 0.35f;
+        for (int i = 0; i < HORIZON_SEGMENTS; i++) {
+            float x0 = HORIZON_X[i] * r, z0 = HORIZON_Z[i] * r;
+            float x1 = HORIZON_X[i + 1] * r, z1 = HORIZON_Z[i + 1] * r;
+            vc.addVertex(pose, x0, crest, z0).setColor(peak);
+            vc.addVertex(pose, x1, crest, z1).setColor(peak);
+            vc.addVertex(pose, x1, top, z1).setColor(clear);
+            vc.addVertex(pose, x0, top, z0).setColor(clear);
+            vc.addVertex(pose, x0, low, z0).setColor(clear);
+            vc.addVertex(pose, x1, low, z1).setColor(clear);
+            vc.addVertex(pose, x1, crest, z1).setColor(peak);
+            vc.addVertex(pose, x0, crest, z0).setColor(peak);
+        }
+    }
 }
