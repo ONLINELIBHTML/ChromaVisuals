@@ -5,6 +5,7 @@ import net.developer.chromavisuals.client.gui.StudioBoard;
 public final class StudioChecks {
     public static void main(String[] args) {
         checkWingGeometry();
+        HatPatternChecks.main(args);
         checkStudioComparison();
         assert NeonPalette.slot(null)==0;
         assert NeonPalette.slot("mc.funtime.su:25565")==1;

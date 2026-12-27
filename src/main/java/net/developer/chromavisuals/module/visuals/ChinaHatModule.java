@@ -35,35 +35,45 @@ public final class ChinaHatModule extends Module {
     private final BooleanSetting spin = register(new BooleanSetting("Spin", "The pattern slowly turns around", true));
     private final BooleanSetting firstPerson = register(new BooleanSetting("In First Person", "Also draw it in first person (only seen when looking up)", false));
 
-    private static final int SEG = 32;
-    private static final int ROWS = 6;
+    // Geometry closes on exactly the same cached point; no separate 2π vertex or color.
+    private static final int SEG = HatPattern.SEGMENTS;
+    private static final int ROWS = HatPattern.RINGS;
+    private static final float[] X = new float[SEG], Z = new float[SEG];
+    private static final float NARROW_COS = (float) Math.cos(0.04), NARROW_SIN = (float) Math.sin(0.04);
+    static {
+        for (int i = 0; i < SEG; i++) {
+            double angle = 2.0 * Math.PI * i / SEG;
+            X[i] = (float) Math.cos(angle);
+            Z[i] = (float) Math.sin(angle);
+        }
+    }
+    private final int[] surface = new int[SEG * (ROWS + 1)];
+    private final int[] rim = new int[SEG];
 
     public ChinaHatModule() {
         super("China Hat", "Cone hat over your head: rainbow, hacker and more", Category.VISUALS, false);
         WorldDraw.add(this::render);
     }
 
-    /** Цвет точки шляпы: u - вокруг (0..1), v - от верхушки к краю (0..1). */
-    private int colorAt(float u, float v, float t) {
-        int a = Math.round(255 * this.opacity.get() / 100f);
-        return switch (this.style.index()) {
+    /** Only the two patterned surfaces and the angular Rainbow need intermediate samples. */
+    private int colorAt(int style, int col, int row, float v, double t, int a) {
+        float u = col / (float) SEG;
+        return switch (style) {
             case 1 -> WorldDraw.withAlpha(UiTheme.lerpColor(this.color.argb(), this.color2.argb(), v), a);
-            case 2 -> WorldDraw.withAlpha(java.awt.Color.HSBtoRGB((u + t * 0.15f) % 1f, 0.8f, 1f), a);
+            case 2 -> WorldDraw.withAlpha(rainbowColor(u, t), a);
             case 3 -> {
-                // столбики "кода" падают от верхушки к краю
-                int col = (int) (u * SEG);
-                float drop = (t * 1.5f + hash(col) * 7f) % 1f;
-                float d = Math.abs(v - drop);
-                float glow = Math.max(0f, 1f - d * 4f);
-                float flicker = hash(col * 31 + (int) (t * 8f)) > 0.85f ? 0.4f : 0f;
+                int kcol = row == 0 ? 0 : col;
+                double drop = (t * 1.5 + HatPattern.hash(kcol) * 7.0) % 1.0;
+                float glow = Math.max(0f, 1f - (float)Math.abs(v - drop) * 4f);
+                float flicker = HatPattern.hash(kcol * 31 + (int)(t * 8.0)) > 0.85f ? 0.4f : 0f;
                 float k = Math.min(1f, 0.12f + glow + flicker);
                 int g = Math.round(60 + 195 * k);
                 yield WorldDraw.withAlpha((Math.round(20 * k) << 16) | (g << 8) | Math.round(40 * k), Math.round(a * (0.45f + 0.55f * k)));
             }
             case 4 -> {
-                float tw = hash((int) (u * 40) * 13 + (int) (v * 8) * 7 + (int) (t * 3f));
                 int base = UiTheme.lerpColor(0xFF1A0838, 0xFF3A1A78, v);
-                yield WorldDraw.withAlpha(tw > 0.93f ? 0xFFFFFFFF : base, a);
+                float twinkle = HatPattern.starlight(col, row, t);
+                yield WorldDraw.withAlpha(twinkle == 0f ? base : UiTheme.lerpColor(base, 0xFFFFFFFF, twinkle), a);
             }
             case 5 -> WorldDraw.withAlpha(0xFF050508, a);
             case 6 -> WorldDraw.withAlpha(UiTheme.lerpColor(0xFFFFFFFF, this.color.argb(), 0.25f), Math.round(a * 0.5f));
@@ -71,9 +81,13 @@ public final class ChinaHatModule extends Module {
         };
     }
 
-    private int edgeColor(float u, float t) {
-        return switch (this.style.index()) {
-            case 2 -> WorldDraw.withAlpha(java.awt.Color.HSBtoRGB((u + t * 0.15f) % 1f, 0.8f, 1f), 255);
+    private static int rainbowColor(float u, double t) {
+        return java.awt.Color.HSBtoRGB((float)((u + t * 0.15) % 1.0), 0.8f, 1f);
+    }
+
+    private int edgeColor(int style, int col, double t) {
+        return switch (style) {
+            case 2 -> WorldDraw.withAlpha(rainbowColor(col / (float) SEG, t), 255);
             case 3 -> 0xFF40FF70;
             case 4 -> 0xFFB080FF;
             case 5 -> WorldDraw.withAlpha(this.color2.argb(), 255);
@@ -81,11 +95,6 @@ public final class ChinaHatModule extends Module {
             case 1 -> WorldDraw.withAlpha(this.color2.argb(), 255);
             default -> WorldDraw.withAlpha(UiTheme.lerpColor(this.color.argb(), 0xFFFFFFFF, 0.3f), 255);
         };
-    }
-
-    private static float hash(int n) {
-        n = (n << 13) ^ n;
-        return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 2147483647f;
     }
 
     private void render(WorldDraw.Frame f) {
@@ -113,67 +122,64 @@ public final class ChinaHatModule extends Module {
                 .rotateX((float) Math.toRadians(pitch))
                 .translate(0f, 0.3f, 0f);
 
-        float t = (System.currentTimeMillis() % 1_000_000L) / 1000f * this.speed.get();
-        float rot = this.spin.get() ? t * 0.4f : 0f;
-        float r = this.radius.get();
-        float h = this.height.get();
+        // Advance with the displayed world, not a wrapping wall clock. Pausing freezes the hat.
+        double t = (p.tickCount + (double) partial) * this.speed.get() / 20.0;
+        if (this.spin.get()) m.rotateY(-(float)((t * 0.4) % (2.0 * Math.PI)));
+        float r = this.radius.get(), h = this.height.get();
+        int style = this.style.index(), rows = HatPattern.rows(style);
+        int alpha = Math.round(255 * this.opacity.get() / 100f);
+        int stride = rows + 1;
+        for (int i = 0; i < SEG; i++) {
+            for (int k = 0; k <= rows; k++) {
+                surface[i * stride + k] = colorAt(style, i, k, k / (float)rows, t, alpha);
+            }
+        }
         VertexConsumer quads = f.quads();
         for (int i = 0; i < SEG; i++) {
-            float u0 = i / (float) SEG;
-            float u1 = (i + 1) / (float) SEG;
-            float a0 = rot + u0 * (float) Math.PI * 2;
-            float a1 = rot + u1 * (float) Math.PI * 2;
-            for (int k = 0; k < ROWS; k++) {
-                float v0 = k / (float) ROWS;
-                float v1 = (k + 1) / (float) ROWS;
-                int c00 = this.colorAt(u0, v0, t);
-                int c01 = this.colorAt(u0, v1, t);
-                int c11 = this.colorAt(u1, v1, t);
-                int c10 = this.colorAt(u1, v0, t);
-                this.vert(quads, m, a0, v0, r, h, c00);
-                this.vert(quads, m, a0, v1, r, h, c01);
-                this.vert(quads, m, a1, v1, r, h, c11);
-                this.vert(quads, m, a1, v0, r, h, c10);
+            int j = HatPattern.next(i);
+            for (int k = 0; k < rows; k++) {
+                float v0 = k / (float) rows, v1 = (k + 1) / (float) rows;
+                vert(quads, m, X[i], Z[i], v0, r, h, surface[i * stride + k]);
+                vert(quads, m, X[i], Z[i], v1, r, h, surface[i * stride + k + 1]);
+                vert(quads, m, X[j], Z[j], v1, r, h, surface[j * stride + k + 1]);
+                vert(quads, m, X[j], Z[j], v0, r, h, surface[j * stride + k]);
             }
         }
 
-        boolean neon = this.style.index() == 5;
+        boolean neon = style == 5;
         if (this.outline.get() || neon) {
             VertexConsumer glow = f.glow();
+            for (int i = 0; i < SEG; i++) rim[i] = edgeColor(style, i, t);
             for (int i = 0; i < SEG; i++) {
-                float u0 = i / (float) SEG;
-                float a0 = rot + u0 * (float) Math.PI * 2;
-                float a1 = rot + (i + 1) / (float) SEG * (float) Math.PI * 2;
-                int c = this.edgeColor(u0, t);
-                // светящийся край: тонкая лента чуть ниже края
-                this.vert(glow, m, a0, 1f, r, h, c);
-                this.vert(glow, m, a1, 1f, r, h, c);
-                this.vertDown(glow, m, a1, r, h, c & 0x00FFFFFF);
-                this.vertDown(glow, m, a0, r, h, c & 0x00FFFFFF);
+                int j = HatPattern.next(i);
+                vert(glow, m, X[i], Z[i], 1f, r, h, rim[i]);
+                vert(glow, m, X[j], Z[j], 1f, r, h, rim[j]);
+                vertDown(glow, m, j, r, rim[j] & 0x00FFFFFF);
+                vertDown(glow, m, i, r, rim[i] & 0x00FFFFFF);
             }
             if (neon) {
-                // линии от верхушки к краю
-                for (int i = 0; i < 8; i++) {
-                    float a = rot + i / 8f * (float) Math.PI * 2;
-                    int c = this.edgeColor(i / 8f, t);
-                    float w = 0.04f;
-                    this.vert(glow, m, a - w, 0f, r, h, c);
-                    this.vert(glow, m, a - w, 1f, r, h, c & 0x00FFFFFF);
-                    this.vert(glow, m, a + w, 1f, r, h, c & 0x00FFFFFF);
-                    this.vert(glow, m, a + w, 0f, r, h, c);
+                for (int i = 0; i < SEG; i += SEG / 8) {
+                    int c = rim[i];
+                    float xl = X[i] * NARROW_COS + Z[i] * NARROW_SIN;
+                    float zl = Z[i] * NARROW_COS - X[i] * NARROW_SIN;
+                    float xr = X[i] * NARROW_COS - Z[i] * NARROW_SIN;
+                    float zr = Z[i] * NARROW_COS + X[i] * NARROW_SIN;
+                    vert(glow, m, xl, zl, 0f, r, h, c);
+                    vert(glow, m, xl, zl, 1f, r, h, c & 0x00FFFFFF);
+                    vert(glow, m, xr, zr, 1f, r, h, c & 0x00FFFFFF);
+                    vert(glow, m, xr, zr, 0f, r, h, c);
                 }
             }
         }
     }
 
-    /** Точка на поверхности конуса: v = 0 верхушка, v = 1 край. */
-    private void vert(VertexConsumer vc, Matrix4f m, float angle, float v, float r, float h, int argb) {
+    private static void vert(VertexConsumer vc, Matrix4f m, float x, float z, float v, float r, float h, int argb) {
         float rr = r * v;
-        vc.addVertex(m, (float) Math.cos(angle) * rr, h * (1f - v), (float) Math.sin(angle) * rr).setColor(argb);
+        vc.addVertex(m, x * rr, h * (1f - v), z * rr).setColor(argb);
     }
 
-    private void vertDown(VertexConsumer vc, Matrix4f m, float angle, float r, float h, int argb) {
+    private static void vertDown(VertexConsumer vc, Matrix4f m, int col, float r, int argb) {
         float rr = r * 1.02f;
-        vc.addVertex(m, (float) Math.cos(angle) * rr, -0.04f, (float) Math.sin(angle) * rr).setColor(argb);
+        vc.addVertex(m, X[col] * rr, -0.04f, Z[col] * rr).setColor(argb);
     }
 }
