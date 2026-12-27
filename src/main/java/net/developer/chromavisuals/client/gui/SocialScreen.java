@@ -19,7 +19,7 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /** All network actions go through the opt-in, origin-bound SocialClient. No game chat or command API. */
-public final class SocialScreen extends MenuScreenBase {
+public final class SocialScreen extends FriendsWindowScreen {
     private enum Page { PEOPLE, REQUESTS, ACCOUNT, CHAT, MANAGE }
     private final Screen parent;
     private final Map<String,String> drafts = new HashMap<>();
@@ -76,7 +76,7 @@ public final class SocialScreen extends MenuScreenBase {
     private void purge() { drafts.clear(); pending = null; compose = null; requestName="";code = ""; peerId = ""; confirm = "";advanced=false;codeMode=false; visibleHistory = List.of(); }
     private boolean working() { return SocialClient.state().busy(); }
 
-    @Override protected void build() {
+    @Override protected void buildWindow() {
         Snapshot s = SocialClient.state();
         if (!Objects.equals(originSeen, SocialClient.origin()) || !identity.equals(selfId(s))) {
             purge(); if (page == Page.CHAT || page == Page.MANAGE) page = Page.PEOPLE;

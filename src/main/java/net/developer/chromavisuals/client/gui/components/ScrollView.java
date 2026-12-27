@@ -33,6 +33,16 @@ public final class ScrollView {
         this.h = h;
     }
 
+    /** Move the viewport without losing scroll, focus or child hitboxes between frames. */
+    public void translate(int dx, int dy) {
+        this.x += dx;
+        this.y += dy;
+        for (UiElement item : this.items) {
+            item.x += dx;
+            item.y += dy;
+        }
+    }
+
     public void clear() {
         this.items.clear();
         this.contentH = 0;
