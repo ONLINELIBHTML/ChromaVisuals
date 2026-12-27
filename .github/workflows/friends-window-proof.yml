@@ -1,4 +1,4 @@
-name: Friends.11 combined: actual Friends UI
+name: Friends.11 combined - actual Friends UI
 on:
   push:
     branches: [qa/morning-friends11-window]
