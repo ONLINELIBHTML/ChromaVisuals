@@ -34,7 +34,9 @@ public final class WorldDraw {
     /** Данные кадра для слоя. */
     public static final class Frame {
         public PoseStack.Pose pose;
-        public MultiBufferSource.BufferSource buffers;
+        // Lazily acquired through the geometry helpers, never at callback dispatch.
+        private MultiBufferSource.BufferSource buffers;
+        private long frameNow;
         public Vec3 cam;
         public float partial;
 
@@ -48,7 +50,7 @@ public final class WorldDraw {
         /** Полупрозрачные линии (с проверкой глубины). */
         public VertexConsumer lines() {
             if (this.lines == null || active != this.lines) {
-                active = this.lines = this.buffers.getBuffer(RenderTypes.linesTranslucent());
+                active = this.lines = bufferSource().getBuffer(RenderTypes.linesTranslucent());
             }
             return this.lines;
         }
@@ -56,7 +58,7 @@ public final class WorldDraw {
         /** Полупрозрачные цветные квадраты (POSITION_COLOR). */
         public VertexConsumer quads() {
             if (this.quads == null || active != this.quads) {
-                active = this.quads = this.buffers.getBuffer(RenderTypes.debugQuads());
+                active = this.quads = bufferSource().getBuffer(RenderTypes.debugQuads());
             }
             return this.quads;
         }
@@ -64,7 +66,7 @@ public final class WorldDraw {
         /** Светящиеся (аддитивные) квадраты без тумана - для неба, сияния, визуализатора. */
         public VertexConsumer glow() {
             if (this.glow == null || active != this.glow) {
-                active = this.glow = this.buffers.getBuffer(glowType());
+                active = this.glow = bufferSource().getBuffer(glowType());
             }
             return this.glow;
         }
@@ -72,9 +74,17 @@ public final class WorldDraw {
         /** Same blending as glow, but with a dedicated sky key under Iris. */
         public VertexConsumer skyGlow() {
             if (this.skyGlow == null || active != this.skyGlow) {
-                active = this.skyGlow = this.buffers.getBuffer(skyGlowType());
+                active = this.skyGlow = bufferSource().getBuffer(skyGlowType());
             }
             return this.skyGlow;
+        }
+
+        private MultiBufferSource.BufferSource bufferSource() {
+            if (buffers == null) {
+                buffers = source();
+                IDLE.used(frameNow);
+            }
+            return buffers;
         }
 
         void clearConsumers() {
@@ -90,6 +100,7 @@ public final class WorldDraw {
             buffers = null;
             pose = null;
             cam = null;
+            frameNow = 0L;
         }
     }
 
@@ -135,6 +146,7 @@ public final class WorldDraw {
     private static final List<LayerGuard<Frame>> SKY_LAYERS = new ArrayList<>();
     private static final Frame FRAME = new Frame();
     private static final RenderSessionOwner SESSION = new RenderSessionOwner();
+    private static final RenderIdleClock IDLE = new RenderIdleClock();
     private static boolean registered;
     private static boolean skyRegistered;
 
@@ -152,8 +164,10 @@ public final class WorldDraw {
                 (handler, mc) -> mc.execute(() -> releaseDisconnected(handler)));
         // Sodium can stop issuing world callbacks immediately when the level is
         // unloaded. Retire on a normal client tick as well, even at the title screen.
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
-                client -> observeSession(client));
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            observeSession(client);
+            retireIdle(System.nanoTime());
+        });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(
                 client -> {
                     RenderSystem.assertOnRenderThread();
@@ -175,6 +189,7 @@ public final class WorldDraw {
         RenderSystem.assertOnRenderThread();
         FRAME.clearConsumers();
         FRAME.buffers = null;
+        IDLE.clear();
         ownedSource = null;
         if (allocator != null) {
             ByteBufferBuilder abandoned = allocator;
@@ -185,6 +200,11 @@ public final class WorldDraw {
                 LOG.warn("Could not discard the ChromaVisuals vertex buffer",e);
             }
         }
+    }
+
+    /** Retire a grown allocator only between callbacks, never while a layer holds vertices. */
+    private static void retireIdle(long now) {
+        if (FRAME.buffers == null && allocator != null && IDLE.expired(now)) discardSource();
     }
 
     private static boolean observeSession(Minecraft mc) {
@@ -271,18 +291,18 @@ public final class WorldDraw {
 
     private static void renderLayers(List<LayerGuard<Frame>> layers) {
         long now = System.nanoTime();
+        retireIdle(now);
         if (batchRetry != 0 && now - batchRetry < 0) {
             FRAME.clearFrame();
             return;
         }
         try {
-            FRAME.buffers = source();
+            FRAME.frameNow = now;
             for (int i = 0; i < layers.size(); i++) {
                 if (!layers.get(i).render(FRAME, now)) {
                     // Never flush a partial quad. Discard the unfinished mod batch and let the
-                    // next independent layer begin on a fresh buffer.
+                    // next independent layer allocate a fresh buffer if it actually draws.
                     discardSource();
-                    FRAME.buffers = source();
                 }
             }
             FRAME.finish();

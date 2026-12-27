@@ -108,6 +108,12 @@ public final class RenderCoreChecks {
         call(MIXIN+"ScreenEffectMixin","chromavisuals$totem","com/mojang/blaze3d/vertex/PoseStack.popPose()");
         call(MIXIN+"HandShaderMixin","chromavisuals$shine","com/llamalad7/mixinextras/injector/wrapoperation/Operation.call");
         call(RENDER+"WorldDraw","source",r+"MultiBufferSource.immediate(");
+        call(RENDER+"WorldDraw$Frame","bufferSource",RENDER+"WorldDraw.source(");
+        call(RENDER+"WorldDraw$Frame","bufferSource",RENDER+"RenderIdleClock.used(");
+        assert calls(RENDER+"WorldDraw","renderLayers").stream().noneMatch(c->c.startsWith(RENDER+"WorldDraw.source("))
+                : "Empty callbacks must not eagerly allocate native vertex storage";
+        call(RENDER+"WorldDraw","renderLayers",RENDER+"WorldDraw.retireIdle(");
+        call(RENDER+"WorldDraw","retireIdle",RENDER+"RenderIdleClock.expired(");
         call(RENDER+"WorldDraw","discardSource","com/mojang/blaze3d/vertex/ByteBufferBuilder.close()");
         call(RENDER+"WorldDraw","discardSource","com/mojang/blaze3d/systems/RenderSystem.assertOnRenderThread()");
         call(RENDER+"WorldDraw","releaseDisconnected",RENDER+"RenderSessionOwner.disconnect(");
@@ -131,6 +137,7 @@ public final class RenderCoreChecks {
     }
 
     private static void pureChecks() {
+        RenderIdleChecks.main(new String[0]);
         float decay=(float)(-20*Math.log(0.9f)),velocity=7f;
         float full=velocity*GlowMotion.travel(decay,0.25f),split=0f,remaining=velocity;
         for(int i=0;i<15;i++) {
