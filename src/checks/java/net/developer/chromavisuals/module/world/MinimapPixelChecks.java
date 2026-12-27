@@ -103,5 +103,16 @@ public class MinimapPixelChecks {
         System.out.println("MinimapPixelChecks: stable 20 ticks=0 pixel writes/0 uploads, 150 pixel-equivalent scan sequences passed, retry and recreation passed.");
     }
 
-    public static void main(String[] args) { new MinimapPixelChecks().run(); }
+    private static void lifetime() {
+        Object p=new Object(), first=new Object(), second=new Object();
+        check(!MinimapLifetime.detached(p,first,true),"live map must survive");
+        check(!MinimapLifetime.detached(p,second,true),"live dimension change is handled by scanner");
+        check(MinimapLifetime.detached(null,first,true),"player left before level");
+        check(MinimapLifetime.detached(p,null,true),"level left before player");
+        check(MinimapLifetime.detached(null,null,true),"title still owns old state");
+        check(!MinimapLifetime.detached(null,null,false),"already retired must not repeat work");
+        check(!MinimapLifetime.detached(p,second,false),"joining world without prior state");
+        System.out.println("MinimapLifetime: title, partial teardown, no double disposal, reconnect passed.");
+    }
+    public static void main(String[] args) { lifetime(); new MinimapPixelChecks().run(); }
 }

@@ -64,6 +64,15 @@ public class MinimapModule extends Module implements HudDraggable {
                             uploadedImage = null;
                             pixels.invalidate();
                         });
+        // ModuleManager.tickAll is skipped on the title screen. Retire this
+        // map's old ClientLevel and native texture there as well, on the client thread.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(this::cleanupTick);
+    }
+
+    private void cleanupTick(Minecraft mc) {
+        if (MinimapLifetime.detached(mc.player, mc.level, world != null || texture != null || uploadedImage != null)) {
+            reset(true);
+        }
     }
 
     @Override
@@ -75,12 +84,21 @@ public class MinimapModule extends Module implements HudDraggable {
         this.centerX = Integer.MIN_VALUE;
         this.row = 0;
         this.world = null;
-        if (releaseTexture && this.texture != null) {
-            var manager = Minecraft.getInstance().getTextureManager();
-            if (manager.getTexture(TEXTURE) == this.texture) manager.release(TEXTURE);
+        if (releaseTexture) {
+            DynamicTexture retired = this.texture;
             this.texture = null;
             this.uploadedImage = null;
             this.pixels.invalidate();
+            if (retired != null) {
+                try {
+                    var manager = Minecraft.getInstance().getTextureManager();
+                    // A changed/reloaded registry entry belongs to the new owner.
+                    if (manager.getTexture(TEXTURE) == retired) manager.release(TEXTURE);
+                } catch (RuntimeException failure) {
+                    // Teardown must not crash the title-screen lifecycle callback.
+                    System.err.println("[ChromaVisuals] Could not release retired minimap texture: " + failure);
+                }
+            }
         }
     }
 
@@ -90,7 +108,7 @@ public class MinimapModule extends Module implements HudDraggable {
         LocalPlayer p = mc.player;
         ClientLevel level = mc.level;
         if (p == null || level == null) {
-            reset(false);
+            cleanupTick(mc);
             return;
         }
         if (world != level) {
