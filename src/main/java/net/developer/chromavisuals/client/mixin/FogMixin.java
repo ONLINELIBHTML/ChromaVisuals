@@ -3,6 +3,7 @@ package net.developer.chromavisuals.client.mixin;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import net.developer.chromavisuals.module.effects.FogModule;
+import net.developer.chromavisuals.client.render.AtmosphereColor;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -48,14 +49,17 @@ public class FogMixin {
     ) {
         FogModule fog = activeFog();
 
-        if (fog == null || !fog.customColor.get()) {
+        if (fog == null || !fog.customColor.get() || fog.color.a() == 0) {
             return;
         }
 
+        // Opacity controls only the tint, never the thickness or visibility of vanilla fog.
+        int rgba = fog.color.argb();
+        int alpha = rgba >>> 24;
         dest.set(
-                fog.color.r() / 255.0f,
-                fog.color.g() / 255.0f,
-                fog.color.b() / 255.0f,
+                AtmosphereColor.tintChannel(dest.x, (rgba >>> 16) & 255, alpha),
+                AtmosphereColor.tintChannel(dest.y, (rgba >>> 8) & 255, alpha),
+                AtmosphereColor.tintChannel(dest.z, rgba & 255, alpha),
                 dest.w
         );
     }

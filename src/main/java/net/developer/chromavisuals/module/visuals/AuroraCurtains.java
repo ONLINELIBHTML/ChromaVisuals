@@ -3,6 +3,7 @@ package net.developer.chromavisuals.module.visuals;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
+import net.developer.chromavisuals.client.render.AtmosphereColor;
 import net.minecraft.util.ARGB;
 
 /** Layered, folded light curtains with soft lower and upper edges. All scratch storage is reused. */
@@ -35,8 +36,14 @@ final class AuroraCurtains {
         if (strength <= 0.005f) return;
         Sample[] path = PATHS[tier];
         int bands = 1 + tier;
-        int core = UiTheme.lerpColor(lower, 0xFFFFFFFF, 0.12f);
-        int mid = UiTheme.lerpColor(lower, upper, 0.81f);
+        // Interpolate stop opacity independently from the existing geometric fades.
+        // Weight the RGB as premultiplied colors: a transparent stop must never leak its hue.
+        float lowerOpacity = ARGB.alpha(lower) / 255f;
+        int mid = AtmosphereColor.gradient(lower, upper, 0.81f);
+        float midOpacity = ARGB.alpha(mid) / 255f;
+        int core = lowerOpacity == 0 ? mid : UiTheme.lerpColor(lower, 0xFFFFFFFF, 0.12f);
+        int foot = lowerOpacity == 0 ? mid : lower;
+        int tip = ARGB.alpha(upper) == 0 ? mid : upper;
         for (int band = 0; band < bands; band++) {
             float offset = band * 2.13f;
             float dist = radius * (0.76f + 0.085f * band);
@@ -57,11 +64,11 @@ final class AuroraCurtains {
                 float alpha = intensity * s.edge * streak;
 
                 // The surface leans away from its bright lower edge, and its folds soften as it rises.
-                knot(i, 0, s, dist * (1.035f + fold), base - height * 0.13f, ARGB.color(0, lower));
-                knot(i, 1, s, dist * (1 + fold), base, ARGB.color(Math.round(252 * alpha), core));
+                knot(i, 0, s, dist * (1.035f + fold), base - height * 0.13f, ARGB.color(0, foot));
+                knot(i, 1, s, dist * (1 + fold), base, ARGB.color(Math.round(252 * alpha * lowerOpacity), core));
                 knot(i, 2, s, dist * (0.955f + fold * 0.85f), base + height * 0.44f,
-                        ARGB.color(Math.round(158 * alpha), mid));
-                knot(i, 3, s, dist * (0.9f + fold * 0.6f), base + height, ARGB.color(0, upper));
+                        ARGB.color(Math.round(158 * alpha * midOpacity), mid));
+                knot(i, 3, s, dist * (0.9f + fold * 0.6f), base + height, ARGB.color(0, tip));
             }
             for (int i = 0; i + 1 < path.length; i++) {
                 for (int row = 0; row + 1 < ROWS; row++) {
