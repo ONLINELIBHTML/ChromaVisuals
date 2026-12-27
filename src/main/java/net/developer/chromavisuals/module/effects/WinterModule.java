@@ -123,10 +123,17 @@ public class WinterModule extends Module {
         super("Winter", "Snowfall, snow cover and footprints",
                 Category.EFFECTS, false);
         INSTANCE = this;
+        // Normal module ticks are skipped on the title screen. Drop snow/footprint
+        // history and the previous ClientLevel there, while keeping Winter enabled.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if ((mc.level == null || mc.player == null) && trackedLevel != null) resetScene();
+        });
     }
 
     @Override
-    protected void onDisable() {
+    protected void onDisable() { resetScene(); }
+
+    private void resetScene() {
         this.clear();
         trackedLevel = null;
     }
@@ -217,8 +224,7 @@ public class WinterModule extends Module {
         Player self = mc.player;
 
         if (level == null || self == null) {
-            if (trackedLevel != null) clear();
-            trackedLevel = null;
+            if (trackedLevel != null) resetScene();
             return;
         }
 

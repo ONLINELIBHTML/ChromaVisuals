@@ -52,6 +52,11 @@ public class ParticleThemeModule extends Module {
     public ParticleThemeModule() {
         super("Particle Theme", "Hit and move particles in your color", Category.EFFECTS, false);
         INSTANCE = this;
+        // Title-screen ticks still run, but ModuleManager.tickAll does not.
+        // Release the old world/player and landing history on the client thread.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if ((mc.level == null || mc.player == null) && (owner != null || world != null)) reset();
+        });
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && player == Minecraft.getInstance().player && this.isEnabled()) {
                 this.onAttack(entity);

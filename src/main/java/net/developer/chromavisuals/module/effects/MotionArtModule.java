@@ -29,10 +29,17 @@ public final class MotionArtModule extends Module {
     public MotionArtModule() {
         super("Motion Art","Footprints, sword trails and a floating companion",Category.EFFECTS,false);
         WorldDraw.add(this::draw);
+        // Module ticks stop in the title screen; retire the former world/player on the
+        // client thread without changing enabled state or any chosen cosmetic settings.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if ((mc.level==null || mc.player==null) && (scene!=null || owner!=null)) resetScene();
+        });
     }
 
     @Override
-    protected void onDisable() {
+    protected void onDisable() { resetScene(); }
+
+    private void resetScene() {
         java.util.Arrays.fill(steps,null);
         last=follow=prior=lastOwnerPosition=null;
         owner=scene=null;
@@ -45,11 +52,11 @@ public final class MotionArtModule extends Module {
         var mc=Minecraft.getInstance();
         var p=mc.player;
         if (p==null || mc.level==null || p.isSpectator() || p.isInvisible()) {
-            if (owner!=null) onDisable();
+            if (owner!=null || scene!=null) resetScene();
             return;
         }
         if (p!=owner || mc.level!=scene) {
-            onDisable();
+            resetScene();
             owner=p;
             scene=mc.level;
         }

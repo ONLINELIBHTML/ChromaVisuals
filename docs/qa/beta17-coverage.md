@@ -1,12 +1,18 @@
-# Beta.17 Friends.7 coverage audit
+# Beta.17 Friends.9 bounded coverage audit
 
-Reviewed exact production base `1cbc918fddff96ee5aec4ef61c9c0d7114d1531c` (Minecraft 26.1.2 / Java 25).
+Reviewed production base `1cbc918fddff96ee5aec4ef61c9c0d7114d1531c` (Minecraft 26.1.2 / Java 25), exact Friends.8 `42b9c212d6089a68c28aa4556ad7f39fe17cd16c` and the three-file lifecycle correction `026032662c7a899d9f17c0813db94f2626284145` included in Friends.9. The version/packaging and documentation update does not change that checked gameplay source.
 This is a tester candidate, not exhaustive release certification.
 
 - Static registration inventory: 256 distinct concrete `ModuleManager.register(new ...)` calls in `ChromaVisualsClient.registerModules`. `FeatureGroups` declares 31 possible menu groups; groups are wrappers around existing parts, not 31 additional gameplay functions. They are installed only if at least two existing visible parts match.
-- The documented Info fixture covers 74 of those 256 concrete registrations (all matching `AssistModule` classes), not all concrete features. Re-run: 74 × 8 states plus toggle lifecycle, 721 assertions, PASS. It checks menu/player/target/clock/dimension/disconnect/rejoin data transitions with small game API doubles, not pixels or an actual Minecraft world.
+- The documented Info fixture covers 74 of the 256 concrete registrations — the registered `AssistModule` classes in the `module/assist` package, not every subclass or concrete feature. Actual runtime inventory: 287 objects, 256 concrete + 31 group wrappers; 79 `AssistModule` instances. Five PvP-package subclasses fall outside that fixture: ComboCounterModule, ReachDisplayModule, TotemCounterModule, CombatTimerModule and FunTimeHelperModule. Re-run: 74 × 8 states plus toggle lifecycle, 721 assertions, PASS. It checks menu/player/target/clock/dimension/disconnect/rejoin data transitions with small game API doubles, not pixels or an actual Minecraft world.
 - Other concrete modules (182) are outside that fixture. They are **not** all untested: separate Gradle checks and earlier actual Fabric scenarios cover specific renderer, HUD, profile, social, minimap, media/state-machine and world transitions. Do not add the 74 fixture count to the old lifecycle pass count; they overlap and measure different conditions.
 - Historical RC.4 lifecycle run had 167 PASS / 119 SKIP / 0 FAIL; that is not a fresh .7 measurement or exhaustive feature testing. .7 real-client aggregate includes the specific [backup preview/undo/overwrite scenario](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52031560376), not blanket certification.
+
+## Actual bounded lifecycle batch
+
+Same QA Java fixture (blob `3462bf6754340d7a4c03474129988950ee94767f`), two actual Fabric runs, software OpenGL, disposable synthetic worlds. [Friends.8 base](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52036082947) passed 69 concrete module cases and four group cases, skipped 214 inventory entries with explicit reasons, and failed the title retirement assertion: Motion Art retained its prior scene/owner, Winter retained the prior ClientLevel and Particle Theme retained its world/owner. Trails, Minimap and WorldFx retired as expected. [Identical fixture after exact three-file correction](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52036795346): 69 concrete and four group cases passed, 214 skipped, zero module failures; all four additional transition phases passed (night/weather, resource reload and menu/navigation, title retirement, second-world rebind). No other gameplay files changed in this correction. The isolated test uses bounded cosmetic/HUD cases, not every combination, packet, OS integration, PvP mechanic or hardware driver. Its 69 concrete passes and four group passes must not be summed with the 74 Info fixture as unique feature coverage without checking overlap.
+
+Friends.8 [actual config roundtrip and two worlds](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52034673702/attempts/2), [synthetic local Discord IPC and minimap retirement](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52035622711) passed at the identical production SHA. The Discord tests used an invented application ID and a private UNIX socket, not a Discord account or external transport. They establish legacy/import opt-in denial, explicitly authorised generic activity, revocation, old-world clear and generic title activity/clear; they do not test real service/browser/account behaviour.
 
 ## Persistence/transition regressions
 
@@ -16,7 +22,7 @@ The profile-persistence fixture exercises production setting classes, Module/Mod
 
 - Real GPU / low-memory devices and arbitrary Sodium/Iris combinations or shaderpacks. Headless/offline pixel and selected-shader checks do not measure physical FPS or latency.
 - Real multiplayer/server lifecycle and server rules; the social fixture uses synthetic local relay accounts. Session retirement is tested in Info and specific world/render/HUD scenarios, not every optional module or packet ordering.
-- Native OS integrations (system audio, recording, volume hotkeys, presence/Discord) cannot be inferred from pure Java callbacks or a Linux headless smoke. No external communication is required by these fixture tests.
+- Native OS integrations (system audio, recording, volume hotkeys, presence/Discord) cannot be inferred from pure Java callbacks or a Linux headless smoke. The synthetic local UNIX Discord smoke tests permission and minimal payload behaviour, not an actual Discord account, platform-specific IPC, external image requests or real client integrations. No external communication is required by those fixtures.
 - All visual option combinations, every event-triggered effect, uncommon items/biomes/entities, and real key conflicts with other mods. A toggle pass only establishes that the tested toggle didn't fail in that scene.
 - Existing user-specific files, arbitrary modpacks, and unknown server-specific/network cases are intentionally not accessed by this audit.
 
