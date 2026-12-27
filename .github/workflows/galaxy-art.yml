@@ -1,0 +1,79 @@
+name: Compare Galaxy star materials at fixed poses
+on:
+  push:
+    branches: [qa/morning-galaxy-art-study-27dec]
+permissions:
+  contents: read
+jobs:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: baseline
+            ref: 65c47596435f20727b62addea374d64c19eb6e6c
+          - mode: candidate
+            ref: 973810f45d1c07b4f35ed3a616464f22606e7b73
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CV_HAT_MODE: ${{ matrix.mode }}
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: qa/hat
+      - uses: actions/checkout@v6
+        with:
+          path: game
+          ref: ${{ matrix.ref }}
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Install offscreen graphics runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+      - name: Capture actual same-room hat styles
+        run: |
+          set -euo pipefail
+          cd game
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}"
+          cp -r ../harness/qa/hat/src/gametest src/
+          cp ../harness/qa/hat/hat.gradle hat-qa.gradle
+          printf '\napply from: "hat-qa.gradle"\n' >> build.gradle
+          chmod +x gradlew
+          timeout --signal=TERM --kill-after=15s 640s xvfb-run -a -s "-screen 0 1024x768x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee hat-qa.log
+          grep -F "CV_HAT_PROOF_COMPLETE mode=${{ matrix.mode }}" hat-qa.log
+      - name: Collect captures even if environment shutdown fails
+        if: always()
+        run: |
+          mkdir -p output
+          cp game/hat-qa.log output/ || true
+          find game -path '*/hat-proof/*.png' -exec cp '{}' output/ \;
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hats-${{ matrix.mode }}
+          retention-days: 7
+          path: output/
+  compare:
+    if: always()
+    needs: capture
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: qa/hat
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: hats-*
+          path: artifacts
+      - name: Compare seven enabled/disabled masks and static fidelity
+        run: |
+          python3 -m pip -q install pillow numpy
+          python3 qa/hat/check.py artifacts/hats-baseline artifacts/hats-candidate
