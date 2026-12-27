@@ -1,0 +1,10 @@
+// QA-only Fabric client-game-test source set; the release build does not apply this.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-discord-privacy-qa"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}

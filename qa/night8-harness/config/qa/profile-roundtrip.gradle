@@ -1,0 +1,10 @@
+// QA-only actual local profile roundtrip and world transition.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-profile-roundtrip-qa"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
