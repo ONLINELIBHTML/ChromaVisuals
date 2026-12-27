@@ -1,0 +1,10 @@
+// Optional QA-only Fabric client source set for isolated lifecycle smoke.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-lifecycle-qa"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
