@@ -1,0 +1,83 @@
+name: Official Sodium and Iris no-pack compatibility smoke
+on:
+  push:
+    branches: [qa/renderer-compat-27dec]
+permissions:
+  contents: read
+jobs:
+  renderer-compat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: qa/renderer-compat-27dec
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: sodium
+          ref: 9195821d039bb6579b00ed46da4d67d357fdf976
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: iris
+          ref: 9195821d039bb6579b00ed46da4d67d357fdf976
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Install software OpenGL test runtime (no capability override)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+      - name: Record actual renderer and enforce minimum official GL capability
+        run: |
+          set -euo pipefail
+          mkdir -p proof
+          xvfb-run -a -s "-screen 0 1024x768x24" glxinfo -B | tee proof/renderer.txt
+          python3 - <<'PY'
+          import re
+          s=open("proof/renderer.txt").read()
+          m=re.search(r"OpenGL core profile version string:\s*(\d+)\.(\d+)", s)
+          if not m or tuple(map(int,m.groups()))<(4,5):
+              raise SystemExit("Software test runner does not expose OpenGL 4.5; do not override driver support")
+          PY
+          echo "127.0.0.1 chroma-social.zeevbac2.workers.dev" | sudo tee -a /etc/hosts >/dev/null
+      - name: Verify official mods and exercise sequential local clients
+        shell: bash
+        run: |
+          set -euo pipefail
+          deps="$RUNNER_TEMP/chroma-renderer-verified"
+          mkdir -p "$deps"
+          for mode in sodium iris; do
+            python3 "harness/qa/renderer-compat-27dec/download-official.py" "$deps" "$mode" | tee "proof/$mode-dependencies.log"
+            (
+              cd "$mode"
+              test "$(git rev-parse HEAD)" = 9195821d039bb6579b00ed46da4d67d357fdf976
+              cp -r ../harness/qa/renderer-compat-27dec/src/gametest src/
+              cp ../harness/qa/renderer-compat-27dec/functional.gradle renderer-qa.gradle
+              printf '\napply from: "renderer-qa.gradle"\n' >> build.gradle
+              chmod +x gradlew
+              export CV_RENDERER_MODE="$mode"
+              export CV_SODIUM_JAR="$deps/sodium.jar"
+              export CV_IRIS_JAR=""
+              if [ "$mode" = iris ]; then export CV_IRIS_JAR="$deps/iris.jar"; fi
+              timeout --signal=TERM --kill-after=15s 480s xvfb-run -a -s "-screen 0 1024x768x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee "../proof/$mode.log"
+              for marker in CV_SODIUM_OPTIONS_PASS CV_RENDER_PASS CV_REAL_FRAME_PASS CV_RENDER_MENU_PASS "CV_RENDER_COMPAT_PASS mode=$mode pack=none"; do
+                grep -F "$marker" "../proof/$mode.log" >/dev/null
+              done
+              if grep -E 'ChromaVisuals.*(render batch failed|Could not discard|Render layer .* failed|turned off|Iris sky program could not be assigned)' "../proof/$mode.log"; then exit 1; fi
+            )
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: renderer-compatibility-proof
+          retention-days: 7
+          path: proof/

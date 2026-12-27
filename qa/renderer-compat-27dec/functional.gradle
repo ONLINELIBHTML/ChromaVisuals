@@ -1,0 +1,16 @@
+// Only the disposable game-test checkout uses these downloaded, verified releases.
+def sodiumJar = file(System.getenv("CV_SODIUM_JAR"))
+def irisPath = System.getenv("CV_IRIS_JAR")
+dependencies {
+    implementation files(sodiumJar)
+    if (irisPath) implementation files(file(irisPath))
+}
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-renderer-compat-qa"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
