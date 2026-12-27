@@ -1,0 +1,84 @@
+name: Integrated final real Iris with and without shaderpack
+on:
+  push:
+    branches: [qa/morning-final-iris-repeat-27dec]
+permissions:
+  contents: read
+jobs:
+  framebuffer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [iris-off, iris-active]
+    env:
+      CV_COMPAT_PROFILE: ${{ matrix.profile }}
+      CV_RENDERER_MODE: iris
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Gate immutable production tree to exact integrated release candidate
+        run: |
+          git diff --exit-code bb73acc74a189a4cbf9c1ac6f7174975936d8986 HEAD -- src/main src/checks gradle gradlew gradle.properties settings.gradle build.gradle
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Prepare software graphics, prevent external Social traffic
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -qy --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1 python3-pil
+          echo '127.0.0.1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts >/dev/null
+          mkdir -p client-smoke-logs qa-mods
+          xvfb-run -a -s "-screen 0 1440x900x24" glxinfo -B | tee client-smoke-logs/graphics.txt
+          python3 qa/download-official.py qa-mods sodium | tee client-smoke-logs/sodium-release.txt
+          python3 qa/download-official.py qa-mods iris | tee client-smoke-logs/iris-release.txt
+          if [ "$CV_COMPAT_PROFILE" = "iris-active" ]; then
+            printf '\napply from: "qa/client-smoke.gradle"\n' >> build.gradle
+          else
+            cp -r qa/no-pack/src/gametest src/
+            printf '\napply from: "qa/no-pack/functional.gradle"\n' >> build.gradle
+          fi
+      - name: Launch real Fabric client, profile-specific graphics proof
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$CV_COMPAT_PROFILE" = "iris-active" ]; then
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dfabric.addMods=$GITHUB_WORKSPACE/qa-mods"
+          else
+            export CV_SODIUM_JAR="$GITHUB_WORKSPACE/qa-mods/sodium.jar"
+            export CV_IRIS_JAR="$GITHUB_WORKSPACE/qa-mods/iris.jar"
+          fi
+          set +e
+          timeout --signal=TERM --kill-after=15s 540s xvfb-run -a -s "-screen 0 1440x900x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee client-smoke-logs/console.log
+          code=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$code" >client-smoke-logs/launcher-exit.txt
+          if [ "$CV_COMPAT_PROFILE" = "iris-active" ]; then
+            grep -F 'CV_FRAME_DISCONNECT_CLEAN' client-smoke-logs/console.log
+            grep -F 'CV_FRAME_PROBE_FINISHED' client-smoke-logs/console.log
+            grep -F CV_PACK_BUILTIN_GUARD_PASS client-smoke-logs/console.log
+            /usr/bin/python3 qa/check_normal_frames.py
+          else
+            for marker in CV_SODIUM_OPTIONS_PASS CV_RENDER_PASS CV_REAL_FRAME_PASS CV_RENDER_MENU_PASS 'CV_RENDER_COMPAT_PASS mode=iris pack=none'; do
+              grep -F "$marker" client-smoke-logs/console.log
+            done
+          fi
+          if grep -E 'Missing program chromavisuals:pipeline/sky_glow|ChromaVisuals.*(render batch failed|Could not discard|Render layer .* failed|turned off|Iris sky program could not be assigned)' client-smoke-logs/console.log; then exit 1; fi
+          test "$code" -eq 0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: integrated-iris-${{ matrix.profile }}-evidence
+          retention-days: 7
+          path: |
+            client-smoke-logs/
+            build/run/clientGameTest/cv-normal-frames/
+            build/run/clientGameTest/crash-reports/
