@@ -36,6 +36,12 @@ public abstract class Setting {
     }
 
     /** Сериализация значения в строку для конфига. */
+    /**
+     * Ordinary preferences may be saved/exported. Device-local permissions or secrets can
+     * opt out; generic config/profile serialization must never read or apply those values.
+     */
+    public boolean portable() { return true; }
+
     public abstract String serialize();
 
     /** Загрузка значения из строки конфига. Некорректные значения игнорируются. */

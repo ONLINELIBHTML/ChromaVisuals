@@ -286,6 +286,10 @@ public class ConfigsScreen extends MenuScreenBase {
                     tr("Ошибка загрузки; прежние настройки восстановлены.", error);
             case "Profile failed; could not restore all settings" ->
                     tr("Ошибка загрузки; восстановлены не все настройки.", error);
+            case "Profile save failed; previous settings restored" ->
+                    tr("Ошибка записи; прежние настройки восстановлены.", error);
+            case "Profile save failed; previous settings restored in memory, disk not verified" ->
+                    tr("Ошибка записи; восстановлено в игре, диск не проверен.", error);
             default -> tr("Неверный профиль", error);
         };
     }

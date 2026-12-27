@@ -73,7 +73,12 @@ public final class LegacyConfigIO {
     }
 
     public static void save() {
-        SafeJsonFile.write(filePath(), GSON.toJson(new Data()));
+        saveChecked();
+    }
+
+    /** Profile changes need to know whether the write actually succeeded. */
+    public static boolean saveChecked() {
+        return SafeJsonFile.write(filePath(), GSON.toJson(new Data()));
     }
 
     public static void load() {

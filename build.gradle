@@ -135,3 +135,13 @@ def minimapPixelChecks = tasks.register('minimapPixelChecks', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 check.dependsOn minimapPixelChecks
+
+// Pure device-local Discord permission and synthetic payload checks (no IPC/network).
+def discordPrivacyChecks = tasks.register('discordPrivacyChecks', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'net.developer.chromavisuals.module.media.DiscordPrivacyChecks'
+    enableAssertions = true
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+check.dependsOn discordPrivacyChecks
