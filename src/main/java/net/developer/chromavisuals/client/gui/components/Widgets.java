@@ -287,7 +287,9 @@ public final class Widgets {
 
             int color = this.enabled ? UiTheme.TEXT : UiTheme.TEXT_FAINT;
             int iconSpace = this.icon != null ? 14 : 0;
-            String text = UiTheme.fit(font, net.developer.chromavisuals.Translations.uiDraw(this.label), this.w - 12 - iconSpace);
+            String full = net.developer.chromavisuals.Translations.uiDraw(this.label);
+            String text = UiTheme.fit(font, full, this.w - 12 - iconSpace);
+            this.clippedTooltip(full.equals(text) ? null : full);
             int textW = ModFont.width(font, text);
             int startX = this.x + (this.w - textW - iconSpace) / 2;
 
@@ -381,10 +383,13 @@ public final class Widgets {
             int tx = this.x + 6 + box + 9;
             int textMax = this.x + this.w - 8 - tx;
 
+            String full = net.developer.chromavisuals.Translations.uiDraw(this.name);
+            String text = UiTheme.fit(font, full, textMax);
+            this.clippedTooltip(full.equals(text) ? null : full);
             if (this.desc.isEmpty()) {
-                UiTheme.textFit(g, font, this.name, tx, textY(font, this.y, this.h), textMax, UiTheme.TEXT);
+                UiTheme.text(g, font, text, tx, textY(font, this.y, this.h), UiTheme.TEXT);
             } else {
-                UiTheme.textFit(g, font, this.name, tx, this.y + 7, textMax, UiTheme.TEXT);
+                UiTheme.text(g, font, text, tx, this.y + 7, UiTheme.TEXT);
                 UiTheme.textFit(g, font, this.desc, tx, this.y + 19, textMax, UiTheme.TEXT_FAINT);
             }
         }
@@ -489,7 +494,10 @@ public final class Widgets {
 
             // «Название: значение» сверху, ниже дорожка и значение в рамке справа
             String valueText = this.format(value);
-            UiTheme.textFit(g, font, this.name + ": " + valueText, this.x + 8, this.y + 5, this.w - 16, UiTheme.TEXT);
+            String full = net.developer.chromavisuals.Translations.uiDraw(this.name + ": " + valueText);
+            String title = UiTheme.fit(font, full, this.w - 16);
+            this.clippedTooltip(full.equals(title) ? null : full);
+            UiTheme.text(g, font, title, this.x + 8, this.y + 5, UiTheme.TEXT);
 
             String boxText = "[" + valueText.strip() + "]";
             int boxW = Math.max(ModFont.width(font, "[" + this.format(this.max).strip() + "]"), ModFont.width(font, boxText)) + 14;
@@ -591,6 +599,9 @@ public final class Widgets {
             rowBackground(g, this);
             int current = this.getter.getAsInt();
             int ty = textY(font, this.y, this.h);
+            String name = net.developer.chromavisuals.Translations.uiDraw(this.name);
+            String value = this.modes.length == 0 ? "" : this.modes[Math.clamp(current, 0, this.modes.length - 1)];
+            String currentValue = net.developer.chromavisuals.Translations.uiDraw(value);
 
             if (this.segmented(font)) {
                 int total = 0;
@@ -603,7 +614,9 @@ public final class Widgets {
                 }
 
                 int sx = this.x + this.w - 6 - total;
-                UiTheme.textFit(g, font, this.name, this.x + 10, ty, sx - this.x - 16, UiTheme.TEXT);
+                String title = UiTheme.fit(font, name, sx - this.x - 16);
+                this.clippedTooltip(name.equals(title) ? null : name + "  ·  " + currentValue);
+                UiTheme.text(g, font, title, this.x + 10, ty, UiTheme.TEXT);
                 UiTheme.rrect(g, sx - 2, this.y + 4, total + 4, this.h - 8, 5, 0xFF0F111B);
 
                 int cx = sx;
@@ -623,7 +636,6 @@ public final class Widgets {
             }
 
             this.segX = null;
-            String value = this.modes.length == 0 ? "" : this.modes[Math.max(0, Math.min(current, this.modes.length - 1))];
             boolean open = Dropdown.isOpenFor(this.pick);
             this.arrow = UiTheme.approach(this.arrow, open ? 1f : 0f, dt, 16f);
 
@@ -632,12 +644,16 @@ public final class Widgets {
             int by = this.y + 4;
             int bh = this.h - 8;
 
-            UiTheme.textFit(g, font, this.name, this.x + 10, ty, this.boxX - this.x - 16, UiTheme.TEXT);
+            String title = UiTheme.fit(font, name, this.boxX - this.x - 16);
+            String shownValue = UiTheme.fit(font, currentValue, this.boxW - 26);
+            this.clippedTooltip(name.equals(title) && currentValue.equals(shownValue)
+                    ? null : name + "  ·  " + currentValue);
+            UiTheme.text(g, font, title, this.x + 10, ty, UiTheme.TEXT);
             UiTheme.rrect(g, this.boxX, by, this.boxW, bh, 5,
                     UiTheme.lerpColor(0xFF0F111B, 0xFF1A1E30, Math.max(this.hoverAnim, this.arrow)));
             UiTheme.rrectBorder(g, this.boxX, by, this.boxW, bh, 5,
                     UiTheme.withAlpha(UiTheme.accent(), 0.35f + 0.5f * Math.max(this.hoverAnim, this.arrow)));
-            UiTheme.textFit(g, font, value, this.boxX + 8, ty, this.boxW - 26, UiTheme.TEXT);
+            UiTheme.text(g, font, shownValue, this.boxX + 8, ty, UiTheme.TEXT);
 
             // Стрелка-шеврон: поворачивается вверх, пока список открыт
             int ax = this.boxX + this.boxW - 11;

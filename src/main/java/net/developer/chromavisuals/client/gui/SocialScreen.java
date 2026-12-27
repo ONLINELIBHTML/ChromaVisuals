@@ -87,6 +87,7 @@ public final class SocialScreen extends MenuScreenBase {
         compose = null;
         addFixed(new Widgets.IconButton(Widgets.Icon.BACK,false,this::onEscape),winX+8,winY+6,21,21);
         addFixed(new Widgets.IconButton(Widgets.Icon.CLOSE,true,this::onClose),winX+winW-29,winY+6,21,21);
+        addFixed(new StatusFooter(),winX+12,winY+winH-21,winW-24,19);
         int x = winX+12, y = winY+HEADER_H+4, width = winW-24;
         int third = (width-8)/3;
         tab(Page.PEOPLE, t("Friends","Друзья"),x,y,third,s.self()!=null);
@@ -426,20 +427,38 @@ public final class SocialScreen extends MenuScreenBase {
         if(changed){body(s); if(page==Page.REQUESTS)requestRebuild();}
     }
     @Override protected void drawChrome(GuiGraphicsExtractor g,int mx,int my,float dt) {
-        int x=winX+12,w=winW-24;
-        UiTheme.textBold(g,font,"Chroma Social",winX+36,winY+12,UiTheme.TEXT);
+        int w=winW-24;
         Snapshot s=SocialClient.state();
         String badge=s.self()!=null?(s.fresh()?t("CONNECTED","В СЕТИ"):t("NO SIGNAL","НЕТ СВЯЗИ")):SocialClient.enabled()?t("CONNECTING","СОЕДИНЕНИЕ"):t("OFF","ВЫКЛ");
         if(s.error()!=null&&!s.error().isBlank()&&(s.error().equals("service_offline")||s.error().equals("unauthorized")))badge=t("UNAVAILABLE","НЕТ СВЯЗИ");
         int bw=Math.min(w/3,Math.max(35,UiTheme.width(font,badge)+12));
-        UiTheme.rrect(g,winX+winW-35-bw,winY+7,bw,17,7,UiTheme.CARD);
-        UiTheme.textCentered(g,font,badge,winX+winW-35-bw/2,winY+12,UiTheme.TEXT_DIM);
+        int badgeX=winX+winW-35-bw, titleX=winX+36;
+        String title="Chroma Social";
+        if(net.developer.chromavisuals.client.ModFont.widthBold(font,title)>badgeX-titleX-7) title="Chroma";
+        UiTheme.textBold(g,font,title,titleX,winY+12,UiTheme.TEXT);
+        UiTheme.rrect(g,badgeX,winY+7,bw,17,7,UiTheme.CARD);
+        UiTheme.textCentered(g,font,UiTheme.fit(font,badge,bw-10),badgeX+bw/2,winY+12,UiTheme.TEXT_DIM);
         g.fill(winX+1,winY+HEADER_H-1,winX+winW-1,winY+HEADER_H,UiTheme.BORDER);
-        String code=s.error();boolean error=code!=null&&!code.isBlank();
-        String footer=!notice.isEmpty()?notice:error?errorText(code):pending!=null?t("Sending…","Отправка…"):
-                s.busy()?t("Contacting relay…","Ожидание ответа сервиса…"):
-                t("CHROMA SOCIAL  ·  Friends only","CHROMA SOCIAL  ·  Только для друзей");
-        UiTheme.textFit(g,font,footer,x,winY+winH-15,w,error||!notice.isEmpty()?UiTheme.WARNING:UiTheme.TEXT_DIM);
+    }
+
+    /** Long network/validation feedback remains readable without shrinking the chat viewport. */
+    private final class StatusFooter extends UiElement {
+        @Override public void render(GuiGraphicsExtractor g,Font font,float dt) {
+            Snapshot s=SocialClient.state();
+            String code=s.error();boolean error=code!=null&&!code.isBlank();
+            String footer=!notice.isEmpty()?notice:error?errorText(code):pending!=null?t("Sending…","Отправка…"):
+                    s.busy()?t("Contacting relay…","Ожидание ответа сервиса…"):
+                    t("CHROMA SOCIAL  ·  Friends only","CHROMA SOCIAL  ·  Только для друзей");
+            int color=error||!notice.isEmpty()?UiTheme.WARNING:UiTheme.TEXT_DIM;
+            boolean clipped=UiTheme.width(font,footer)>w;
+            this.clippedTooltip(clipped?footer:null);
+            UiTheme.textFit(g,font,footer,x,y+6,w-(clipped?19:0),color);
+            if(clipped){
+                // Explicit hover-help affordance for a long status; no relayout or click side effect.
+                UiTheme.rrect(g,x+w-15,y+2,15,15,5,UiTheme.CARD);
+                UiTheme.textCentered(g,font,"?",x+w-7,y+6,hovered?UiTheme.TEXT:color);
+            }
+        }
     }
     private static String errorText(String code) {
         return switch(code) {
