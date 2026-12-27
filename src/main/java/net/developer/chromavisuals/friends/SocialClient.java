@@ -26,7 +26,7 @@ public final class SocialClient {
     private static final SyncSchedule schedule=new SyncSchedule();
     private static long generation,chatEpoch,acknowledgedSendId,lastRefresh;
     private static Protocol protocol=Protocol.UNKNOWN;
-    private static boolean polling,busy,rejectedAccount;
+    private static boolean polling,busy,rejectedAccount,disconnectNotSaved;
     private static String currentServer,chatPeer="",error="";
     private static Peer self;
     private static List<Peer> friends=List.of(),incoming=List.of(),outgoing=List.of(),blocked=List.of();
@@ -40,6 +40,8 @@ public final class SocialClient {
     public static synchronized String suggestedOrigin(){return config().suggestedOrigin();}
     public static synchronized String savedDisplayName(String origin){return config().savedDisplayName(origin);}
     public static synchronized boolean shareServer(){return config().share;}
+    /** A failed local disconnect save stays visible until a successful retry or explicit re-connect. */
+    public static synchronized boolean disconnectNotSaved(){return disconnectNotSaved;}
     /** Only a real authenticated HTTP 401 makes local account recovery available. */
     public static synchronized boolean canForgetRejectedAccount(){
         return rejectedAccount&&self==null&&!busy&&session()!=null;
@@ -58,7 +60,7 @@ public final class SocialClient {
             c.accounts.put(old.origin,old.account);c.enabled=true;c.share=share;
             err("save_failed");return false;
         }
-        generation++;clearState();error="";publish();return true;
+        generation++;clearState();disconnectNotSaved=false;error="";publish();return true;
     }
     /** Evaluate on the game thread or while drawing: Hide Server masks peer addresses immediately. */
     public static String visibleServer(String address){return StreamerModeModule.hideServer()?null:address;}
@@ -120,6 +122,7 @@ public final class SocialClient {
                     if(g!=generation){c.save();return;}
                     c.origin=origin;c.enabled=true;c.share=false;
                     if(!c.save()){c.enabled=false;throw new Failure("save_failed");}
+                    disconnectNotSaved=false; // This newly opted-in configuration is now on disk.
                     self=new Peer(a.uid(),a.name(),true,null);fresh=false;lastRefresh=0;protocol=Protocol.UNKNOWN;rejectedAccount=false;
                     schedule.reset();error="";busy=false;publish();
                 }
@@ -133,7 +136,11 @@ public final class SocialClient {
     private static void offline(Session s){if(s!=null)try{exchange(s.origin,s.account.token(),"/v1/presence",json("online",false,"shareServer",false,"server",null));}catch(RuntimeException ignored){}}
     public static synchronized void disable(){
         Session old=session();generation++;clearState();var c=config();c.enabled=false;c.share=false;currentServer=null;
-        error=c.save()?"":"save_failed";publish();if(old!=null)IO.execute(()->offline(old));
+        // In-memory opt-out and generation retirement happen even if storage is unavailable.
+        // A stale file could re-enable connection/sharing after restart: never present that as saved.
+        disconnectNotSaved=!c.save();
+        error=disconnectNotSaved?"disconnect_not_saved":"";
+        publish();if(old!=null)IO.execute(()->offline(old));
     }
     public static synchronized void shutdown(){
         Session old=session();generation++;clearState();publish();
@@ -256,7 +263,7 @@ public final class SocialClient {
             if(!c.save())error="save_failed";
         }
         if(!chatPeer.isEmpty()&&!hasPeer(chatPeer))closeChat();
-        if(Set.of("service_offline","service_error","invalid_response","rate_limited","unauthorized","state_refresh_pending").contains(error))error="";
+        if(Set.of("service_offline","service_error","store_unavailable","invalid_response","rate_limited","unauthorized","state_refresh_pending").contains(error))error="";
     }
     // Drop access-dependent data without deleting the saved account or resetting HTTP backoff.
     private static void forgetPrivateView(){

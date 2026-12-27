@@ -226,6 +226,15 @@ public final class SocialScreen extends MenuScreenBase {
     private void account(Snapshot s) {
         String game=gameNickname(),shown=shownNickname(game);
         if(!SocialClient.enabled()) {
+            if(SocialClient.disconnectNotSaved()){
+                Widgets.TextBlock warning=new Widgets.TextBlock(font,t(
+                        "Chroma Social is off for this game session, but disconnect could not be saved. The old connection or server sharing may return after restart. Check storage and file permissions, then retry saving the disconnect.",
+                        "Chroma Social выключен на этот запуск, но не удалось сохранить отключение. После перезапуска может вернуться прежнее подключение или показ сервера. Проверь место и права доступа, затем повтори сохранение отключения."),
+                        width()-2,UiTheme.WARNING);
+                line(warning,warning.h);
+                action(t("Retry saving disconnect","Повторить сохранение отключения"),Widgets.Button.NEUTRAL,
+                        ()->network(()->{SocialClient.disable();requestRebuild();}));
+            }
             note(serviceLabel(relay));
             line(new NicknameCard(t("YOUR MINECRAFT NICKNAME","ТВОЙ НИК MINECRAFT"),shown.isEmpty()?t("Unavailable","Недоступен"):shown),42);
             String saved=SocialClient.savedDisplayName(relay);
@@ -445,8 +454,9 @@ public final class SocialScreen extends MenuScreenBase {
     private final class StatusFooter extends UiElement {
         @Override public void render(GuiGraphicsExtractor g,Font font,float dt) {
             Snapshot s=SocialClient.state();
-            String code=s.error();boolean error=code!=null&&!code.isBlank();
-            String footer=!notice.isEmpty()?notice:error?errorText(code):pending!=null?t("Sending…","Отправка…"):
+            boolean unsavedDisconnect=SocialClient.disconnectNotSaved();
+            String code=unsavedDisconnect?"disconnect_not_saved":s.error();boolean error=code!=null&&!code.isBlank();
+            String footer=unsavedDisconnect?errorText(code):!notice.isEmpty()?notice:error?errorText(code):pending!=null?t("Sending…","Отправка…"):
                     s.busy()?t("Contacting relay…","Ожидание ответа сервиса…"):
                     t("CHROMA SOCIAL  ·  Friends only","CHROMA SOCIAL  ·  Только для друзей");
             int color=error||!notice.isEmpty()?UiTheme.WARNING:UiTheme.TEXT_DIM;
@@ -462,6 +472,8 @@ public final class SocialScreen extends MenuScreenBase {
     }
     private static String errorText(String code) {
         return switch(code) {
+            case "disconnect_not_saved"->t("Off now; restart may reconnect. Disconnect was not saved.","Сейчас выключено; отключение не записано. После перезапуска может подключиться.");
+            case "store_unavailable"->t("Relay temporarily unavailable. Retrying when allowed.","Сервис временно недоступен. Повторим запрос позже.");
             case "save_failed"->t("Could not save settings locally. Check storage and file permissions.","Не удалось сохранить настройки. Проверь свободное место и права доступа.");
             case "invalid_origin"->t("Use an HTTPS relay address (HTTP only on localhost).","Нужен адрес HTTPS (HTTP только на localhost).");
             case "invalid_name"->t("Use 1–16 Latin letters, digits or underscores.","Ник: 1–16 латинских букв, цифр или _.");

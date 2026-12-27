@@ -14,6 +14,10 @@
 
 **EN.** If the relay explicitly rejects the saved login (HTTP 401), open the profile and choose **Forget invalid local profile…**. **Keep profile** changes nothing. Confirming **Forget locally** removes only this device’s login for that relay; it loses access to the former friends and chats without deleting data on the relay or touching other relay profiles. Creating a new identity requires a separate **Connect to Chroma Social** action. A temporary outage alone does not offer this reset.
 
+**RU.** При отказе записи отключение Chroma Social действует на текущий запуск: новые опросы прекращаются, сервису отправляется best-effort уход офлайн. Старый файл может снова включить подключение или показ сервера после перезапуска. Предупреждение в профиле предлагает исправить место/права доступа и отдельно повторить локальное сохранение отключения; это не удаляет аккаунт и не подключает сеть.
+
+**EN.** If saving a disconnect fails, Chroma Social stops new polling in this game session and makes a best-effort offline withdrawal. The previous saved connection or server-sharing preference may return on restart. The profile shows a warning and lets you retry saving the disconnect locally after correcting storage or file permissions; the retry neither deletes the account nor reconnects.
+
 ## Локальный режим без сервиса / Local-only mode
 
 **Русский.** Открой меню (по умолчанию **J**) → **HUD → Friends → шестерёнка → Управление друзьями**. Введи игровой ник и нажми «Добавить» или Enter. Добавить можно и отсутствующего игрока. Чтобы удалить такого друга, включи «Показывать офлайн», затем нажми «Удалить» у нужной строки.
