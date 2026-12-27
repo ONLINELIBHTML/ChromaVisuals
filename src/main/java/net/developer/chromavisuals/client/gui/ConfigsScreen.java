@@ -2,7 +2,6 @@ package net.developer.chromavisuals.client.gui;
 
 import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.ModConfig;
-import net.developer.chromavisuals.config.SafeJsonFile;
 import net.developer.chromavisuals.client.gui.components.TextField;
 import net.developer.chromavisuals.client.gui.components.UiElement;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
@@ -38,7 +37,7 @@ public class ConfigsScreen extends MenuScreenBase {
     private Map<String, Object> preview, previous;
     private LocalProfiles.Summary summary;
     private String previewName;
-    private boolean invalidProfile;
+    private boolean invalidProfile, previewBackup;
 
     private String status = "";
     private int statusColor = UiTheme.TEXT_DIM;
@@ -159,13 +158,17 @@ public class ConfigsScreen extends MenuScreenBase {
         this.preview = null;
         this.summary = null;
         this.invalidProfile = false;
+        this.previewBackup = false;
         this.previewName = this.selectedName();
         if (this.previewName != null) {
             try {
-                this.preview = LocalProfiles.read(safeProfile(this.configsDir.resolve(this.previewName)));
+                var candidate = LocalProfiles.readForPreview(safeProfile(this.configsDir.resolve(this.previewName)));
+                this.preview = candidate.data();
+                this.previewBackup = candidate.backup();
                 this.summary = LocalProfiles.describe(this.preview);
             } catch (IOException | RuntimeException e) {
                 this.preview = null;
+                this.previewBackup = false;
                 this.invalidProfile = true;
             }
         }
@@ -226,7 +229,7 @@ public class ConfigsScreen extends MenuScreenBase {
         }
         this.disarmSave();
         try {
-            if (!SafeJsonFile.write(file, LocalProfiles.json(LocalProfiles.capture()))) {
+            if (!LocalProfiles.write(file, LocalProfiles.capture())) {
                 this.setStatus(tr("Не удалось сохранить профиль", "Could not save the profile"), UiTheme.DANGER);
                 return;
             }
@@ -251,21 +254,21 @@ public class ConfigsScreen extends MenuScreenBase {
             this.setStatus(tr("Сначала выберите профиль", "Select a profile first"), UiTheme.WARNING);
             return;
         }
-        Map<String, Object> fresh;
+        LocalProfiles.ReadResult fresh;
         try {
-            fresh = LocalProfiles.read(safeProfile(this.configsDir.resolve(name)));
+            fresh = LocalProfiles.readForPreview(safeProfile(this.configsDir.resolve(name)));
         } catch (IOException | RuntimeException e) {
             this.refreshPreview();
             this.setStatus(tr("Файл недоступен. Настройки не изменены.", "File unreadable. Settings unchanged."), UiTheme.DANGER);
             return;
         }
-        if (!name.equals(this.previewName) || !fresh.equals(this.preview)
-                || !LocalProfiles.describe(fresh).equals(this.summary)) {
+        if (!name.equals(this.previewName) || fresh.backup() != this.previewBackup || !fresh.data().equals(this.preview)
+                || !LocalProfiles.describe(fresh.data()).equals(this.summary)) {
             this.refreshPreview();
             this.setStatus(tr("Данные изменились, проверьте новый предпросмотр.", "Data changed. Review the updated preview."), UiTheme.WARNING);
             return;
         }
-        var result = LocalProfiles.applySafely(fresh, this.keepKeys);
+        var result = LocalProfiles.applySafely(fresh.data(), this.keepKeys);
         if (result.error() != null) {
             this.refreshPreview();
             this.setStatus(profileError(result.error()), UiTheme.DANGER);
@@ -273,7 +276,7 @@ public class ConfigsScreen extends MenuScreenBase {
         }
         this.previous = result.before();
         this.refreshPreview();
-        this.setStatus(tr("Применён: ", "Applied: ") + displayName(name)
+        this.setStatus((fresh.backup() ? tr("Применена копия: ", "Applied backup: ") : tr("Применён: ", "Applied: ")) + displayName(name)
                 + (this.keepKeys ? tr(" · клавиши сохранены", " · keys kept") : ""), UiTheme.SUCCESS);
     }
 
@@ -335,7 +338,7 @@ public class ConfigsScreen extends MenuScreenBase {
         try {
             return LocalProfiles.applySafely(LocalProfiles.read(safeProfile(file)), false).error();
         } catch (IOException | RuntimeException e) {
-            return "Could not load the profile";
+            return "Could not load the profile. Review it in Configs.";
         }
     }
 
@@ -404,16 +407,18 @@ public class ConfigsScreen extends MenuScreenBase {
         public void render(GuiGraphicsExtractor g, Font font, float dt) {
             UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, UiTheme.CARD);
             UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 6, UiTheme.BORDER);
-            UiTheme.textFit(g, font, tr("ПРЕДПРОСМОТР · ", "PREVIEW · ") + displayName(previewName),
-                    this.x + 8, this.y + 7, this.w - 16, UiTheme.TEXT);
+            UiTheme.textFit(g, font, (previewBackup ? tr("КОПИЯ · ", "BACKUP · ") : tr("ПРЕДПРОСМОТР · ", "PREVIEW · ")) + displayName(previewName),
+                    this.x + 8, this.y + 7, this.w - 16, previewBackup ? UiTheme.WARNING : UiTheme.TEXT);
             UiTheme.textFit(g, font, summaryLine(), this.x + 8, this.y + 21, this.w - 16,
                     invalidProfile ? UiTheme.WARNING : UiTheme.TEXT_DIM);
             UiTheme.textFit(g, font, summary != null && keepKeys
                             ? tr("Другие клавиши в файле: ", "Different keys in file: ") + summary.keys()
                             : tr("Выбор не меняет настройки", "Selection does not change settings"),
                     this.x + 8, this.y + 34, this.w - 16, UiTheme.TEXT_DIM);
-            UiTheme.textFit(g, font, tr("Изменения только после Применить", "Changes only after Apply"),
-                    this.x + 8, this.y + 47, this.w - 16, UiTheme.TEXT_FAINT);
+            UiTheme.textFit(g, font, previewBackup
+                            ? tr("Основной файл повреждён. Применить копию?", "Main unreadable. Apply uses this backup.")
+                            : tr("Изменения только после Применить", "Changes only after Apply"),
+                    this.x + 8, this.y + 47, this.w - 16, previewBackup ? UiTheme.WARNING : UiTheme.TEXT_FAINT);
         }
     }
 

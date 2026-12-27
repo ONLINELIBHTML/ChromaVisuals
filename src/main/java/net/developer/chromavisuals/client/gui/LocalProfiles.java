@@ -10,12 +10,14 @@ import net.developer.chromavisuals.api.module.ModuleGroup;
 import net.developer.chromavisuals.api.module.ModuleManager;
 import net.developer.chromavisuals.api.module.Setting;
 import net.developer.chromavisuals.client.ChromaVisualsClient;
+import net.developer.chromavisuals.config.SafeJsonFile;
 
 import java.io.IOException;
-import java.io.Reader;
 import java.lang.reflect.Type;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -25,11 +27,12 @@ import java.util.Objects;
 final class LocalProfiles {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Type MAP_TYPE = new TypeToken<Map<String, Object>>() {}.getType();
-    private static final long MAX_BYTES = 4L * 1024 * 1024;
+    private static final int MAX_BYTES = 4 * 1024 * 1024;
     private LocalProfiles() {}
 
     record Summary(int enabled, int disabled, int settings, int keys) {}
     record ApplyResult(Map<String, Object> before, String error) {}
+    record ReadResult(Map<String, Object> data, boolean backup) {}
 
     static String json(Map<String, Object> data) {
         return GSON.toJson(data);
@@ -78,17 +81,44 @@ final class LocalProfiles {
         return m;
     }
 
+    private static Map<String, Object> parseProfile(String text) throws IOException {
+        Map<String, Object> data = GSON.fromJson(text, MAP_TYPE);
+        if (data == null || !(data.get("modConfig") instanceof Map<?, ?>)
+                && !(data.get("modules") instanceof Map<?, ?>)) {
+            throw new IOException("Invalid profile");
+        }
+        validate(data);
+        return data;
+    }
+
     static Map<String, Object> read(Path file) throws IOException {
         if (Files.size(file) > MAX_BYTES) throw new IOException("Profile too large");
-        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            Map<String, Object> data = GSON.fromJson(reader, MAP_TYPE);
-            if (data == null || !(data.get("modConfig") instanceof Map<?, ?>)
-                    && !(data.get("modules") instanceof Map<?, ?>)) {
-                throw new IOException("Invalid profile");
-            }
-            validate(data);
-            return data;
+        try (var in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = in.readNBytes(MAX_BYTES + 1);
+            if (bytes.length > MAX_BYTES) throw new IOException("Profile too large");
+            return parseProfile(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString());
         }
+    }
+
+    /** Read-only preview. Never rename/restore a file before the user reviews the backup. */
+    static ReadResult readForPreview(Path file) throws IOException {
+        try { return new ReadResult(read(file), false); }
+        catch (IOException | RuntimeException primary) {
+            // A missing primary is intentionally not recovered (e.g. a deleted profile).
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw primary;
+            Path backup = file.resolveSibling(file.getFileName() + ".bak");
+            if (!Files.isRegularFile(backup, LinkOption.NOFOLLOW_LINKS)) throw primary;
+            try { return new ReadResult(read(backup), true); }
+            catch (IOException | RuntimeException badBackup) { primary.addSuppressed(badBackup); throw primary; }
+        }
+    }
+
+    /** Do not spoil a usable backup by rotating invalid profile-shaped data into it. */
+    static boolean write(Path file, Map<String, Object> data) {
+        return SafeJsonFile.write(file, json(data), text -> {
+            try { parseProfile(text); return text.getBytes(StandardCharsets.UTF_8).length <= MAX_BYTES; }
+            catch (IOException | RuntimeException invalid) { return false; }
+        });
     }
 
     private static Map<?, ?> map(Object value) {

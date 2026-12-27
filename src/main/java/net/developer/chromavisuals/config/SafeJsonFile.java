@@ -13,6 +13,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import java.util.Locale;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Безопасная запись и чтение файлов конфигурации.
@@ -45,9 +46,17 @@ public final class SafeJsonFile {
 
     /** Атомарно записывает текст в файл. Возвращает true, если файл теперь содержит именно этот текст. */
     public static synchronized boolean write(Path path, String content) {
+        return write(path, content, ignored -> true);
+    }
+
+    /**
+     * Optional caller-specific format validation, including the previous file before rotating it
+     * into the backup. Syntax alone cannot distinguish a valid profile from wrong-shaped JSON.
+     */
+    public static synchronized boolean write(Path path, String content, Predicate<String> validFormat) {
         try {
             byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-            if (bytes.length > MAX_BYTES || !validPayload(path, content)) return false;
+            if (bytes.length > MAX_BYTES || !validPayload(path, content) || !validFormat.test(content)) return false;
 
             // A same-length external edit is not proof of equality. Read once; unchanged content is not written.
             String previous = readText(path);
@@ -68,7 +77,7 @@ public final class SafeJsonFile {
                 channel.force(true); // данные должны оказаться на диске до замены файла
             }
 
-            keepBackup(path, previous);
+            keepBackup(path, previous, validFormat);
 
             try {
                 Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -95,9 +104,9 @@ public final class SafeJsonFile {
         }
     }
 
-    private static void keepBackup(Path path, String previous) {
+    private static void keepBackup(Path path, String previous, Predicate<String> validFormat) {
         try {
-            if (!validPayload(path, previous)) return; // Never replace a good backup with malformed JSON.
+            if (!validPayload(path, previous) || !validFormat.test(previous)) return; // Preserve the last usable backup.
             Path bakTmp = sibling(path, ".bak.tmp");
             // Use the bytes that were actually validated, not a second unsynchronized filesystem read.
             Files.writeString(bakTmp, previous, StandardCharsets.UTF_8);
