@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "chromavisuals-discord-privacy-qa",
+  "version": "1.0.0",
+  "name": "ChromaVisuals Discord privacy synthetic QA",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "net.developer.chromavisuals.client.gui.DiscordPrivacyFunctional"
+    ]
+  },
+  "depends": {
+    "chromavisuals": "*",
+    "fabric-client-gametest-api-v1": "*"
+  }
+}

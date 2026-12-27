@@ -1,0 +1,9 @@
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chromavisuals-minimap-title-qa"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}

@@ -1,0 +1,81 @@
+name: Friends.8 resumed integrated Discord and minimap verification
+on:
+  push:
+    branches: [qa/night-integrated-8-resume-27dec]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PRODUCT: 42b9c212d6089a68c28aa4556ad7f39fe17cd16c
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Prepare isolated exact production game directories
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$PRODUCT"
+          test "$(git rev-parse FETCH_HEAD)" = "$PRODUCT"
+          mkdir -p qa-runs
+          for case in discord minimap; do
+            git worktree add --detach "qa-runs/$case" "$PRODUCT"
+            test "$(git -C "qa-runs/$case" rev-parse HEAD)" = "$PRODUCT"
+            cp -a "qa/night8-harness/$case/." "qa-runs/$case/"
+            git -C "qa-runs/$case" diff --exit-code -- src/main social-service build.gradle gradle.properties
+          done
+      - name: Install headless graphics and prevent live Social relay access
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+          echo '127.0.0.1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts
+      - name: Discord privacy controls with synthetic local UNIX IPC only
+        working-directory: qa-runs/discord
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_RUNTIME_DIR="$(mktemp -d "$RUNNER_TEMP/cv-discord-ipc.XXXXXX")"
+          export CV_DISCORD_QA="$PWD/discord-proof"
+          mkdir -p "$CV_DISCORD_QA"
+          # The build runner has no actual Discord; only an invented app on this private UNIX socket.
+          test -z "$(find /tmp -maxdepth 1 -type s -name 'discord-ipc-*' -print)"
+          python3 -u qa/discord-ipc-fixture.py "$XDG_RUNTIME_DIR" "$CV_DISCORD_QA" > "$CV_DISCORD_QA/ipc-fixture.log" 2>&1 &
+          fixture=$!
+          trap 'kill "$fixture" 2>/dev/null || true; cat "$CV_DISCORD_QA/ipc-fixture.log" || true' EXIT
+          for i in $(seq 1 50); do test -f "$CV_DISCORD_QA/ready" && break; kill -0 "$fixture"; sleep .2; done
+          test -f "$CV_DISCORD_QA/ready"
+          printf '\napply from: "qa/discord-privacy.gradle"\n' >> build.gradle
+          chmod +x gradlew
+          timeout --signal=TERM --kill-after=15s 680s xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee discord-privacy.log
+          for stage in LEGACY_IMPORT EXPLICIT REVOKE DISCONNECT; do grep -F "CV_DISCORD_PRIVACY_${stage}_PASS" discord-privacy.log; done
+          for marker in activity-ok cleared transition-world-ok transition-world-cleared menu-ok menu-cleared; do test -f "$CV_DISCORD_QA/$marker"; done
+          test ! -f "$CV_DISCORD_QA/failed"
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+      - name: Actual minimap release at title and recreation on reconnect
+        working-directory: qa-runs/minimap
+        run: |
+          set -euo pipefail
+          printf '\napply from: "qa/title-qa.gradle"\n' >> build.gradle
+          chmod +x gradlew
+          CV_MINIMAP_TITLE_MODE=candidate timeout --signal=TERM --kill-after=15s 630s xvfb-run -a -s "-screen 0 1024x768x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee minimap-title.log
+          grep -F "CV_MINIMAP_TITLE_PASS mode=candidate" minimap-title.log
+          grep -F "CV_MINIMAP_TITLE_FIXED oldLevelRetained=false oldTextureRetained=false closeCount=1 idleReopens=0" minimap-title.log
+          if grep -F "Could not release retired minimap texture" minimap-title.log; then exit 1; fi
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+      - name: Store logs and synthetic pass markers only
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: friends8-resumed-proof
+          retention-days: 7
+          path: |
+            qa-runs/discord/discord-privacy.log
+            qa-runs/discord/discord-proof/
+            qa-runs/minimap/minimap-title.log
