@@ -73,7 +73,7 @@ public final class ChinaHatModule extends Module {
             case 4 -> {
                 int base = UiTheme.lerpColor(0xFF1A0838, 0xFF3A1A78, v);
                 float twinkle = HatPattern.starlight(col, row, t);
-                yield WorldDraw.withAlpha(twinkle == 0f ? base : UiTheme.lerpColor(base, 0xFFFFFFFF, twinkle), a);
+                yield WorldDraw.withAlpha(twinkle == 0f ? base : UiTheme.lerpColor(base, 0xFFE0CAFF, twinkle * 0.22f), a);
             }
             case 5 -> WorldDraw.withAlpha(0xFF050508, a);
             case 6 -> WorldDraw.withAlpha(UiTheme.lerpColor(0xFFFFFFFF, this.color.argb(), 0.25f), Math.round(a * 0.5f));
@@ -171,6 +171,38 @@ public final class ChinaHatModule extends Module {
                 }
             }
         }
+        if (style == 4) glints(f.glow(), m, r, h, t, alpha);
+    }
+
+    /** Two soft, crossing diamonds tangent to the same cone, not billboards or extra particles. */
+    private static void glints(VertexConsumer vc, Matrix4f m, float r, float h, double t, int alpha) {
+        float inv = (float)(1.0 / Math.hypot(r, h));
+        for (HatPattern.Star star : HatPattern.STARS) {
+            int col = star.col(), row = star.row();
+            float x = X[col], z = Z[col];
+            float v = Math.min(0.94f, row / (float)ROWS);
+            // Surface normal offset (blocks) avoids coplanar flicker but retains normal world depth testing.
+            float cx = x * (r * v + 0.003f * h * inv);
+            float cy = h * (1f - v) + 0.003f * r * inv;
+            float cz = z * (r * v + 0.003f * h * inv);
+            float twist = star.tiltSin(), cs = star.tiltCos();
+            float ux = -z * cs + x * r * inv * twist, uy = -h * inv * twist, uz = x * cs + z * r * inv * twist;
+            float vx = z * twist + x * r * inv * cs, vy = -h * inv * cs, vz = -x * twist + z * r * inv * cs;
+            float light = HatPattern.starlight(col, row, t);
+            float length = star.size() * r * (0.82f + 0.18f * light);
+            int core = WorldDraw.withAlpha(0xFFF3E2FF, Math.round(alpha * (0.30f + 0.70f * light)));
+            diamond(vc,m,cx,cy,cz,ux,uy,uz,vx,vy,vz,length*0.81f,length*0.18f,core);
+            diamond(vc,m,cx,cy,cz,vx,vy,vz,ux,uy,uz,length,length*0.17f,core);
+        }
+    }
+
+    private static void diamond(VertexConsumer vc, Matrix4f m, float x,float y,float z,
+                                float dx,float dy,float dz,float wx,float wy,float wz,float l,float w,int core) {
+        int edge = core & 0xffffff;
+        vc.addVertex(m,x-wx*w,y-wy*w,z-wz*w).setColor(core);
+        vc.addVertex(m,x+dx*l,y+dy*l,z+dz*l).setColor(edge);
+        vc.addVertex(m,x+wx*w,y+wy*w,z+wz*w).setColor(core);
+        vc.addVertex(m,x-dx*l,y-dy*l,z-dz*l).setColor(edge);
     }
 
     private static void vert(VertexConsumer vc, Matrix4f m, float x, float z, float v, float r, float h, int argb) {
