@@ -91,7 +91,9 @@ public final class ProfileRoundtripFunctional implements FabricClientGameTest {
                     long info=ModuleManager.all().stream().filter(m->m instanceof AssistModule).count();
                     System.out.printf("CV_PROFILE_MODULE_INVENTORY total=%d concrete=%d groups=%d info=%d%n",
                             ModuleManager.all().size(),ModuleManager.all().size()-groups,groups,info);
-                    require(info==74,"Info registration audit mismatch");
+                    long infoPackage=ModuleManager.all().stream().filter(m->m instanceof AssistModule&&m.getClass().getPackageName().equals("net.developer.chromavisuals.module.assist")).count();
+                    System.out.println("CV_PROFILE_INFO_FIXTURE_SUBSET "+infoPackage+"/"+info);
+                    require(ModuleManager.all().size()==287&&groups==31&&info==79&&infoPackage==74,"module registration/Info package mismatch");
                 });
                 ctx.getInput().pressKey(GLFW.GLFW_KEY_J);ctx.waitForScreen(MyModMenuScreen.class);ctx.waitTicks(8);
                 clickScrolled(e->button(e,"Local profiles"));ctx.waitForScreen(ConfigsScreen.class);ctx.waitTicks(6);
