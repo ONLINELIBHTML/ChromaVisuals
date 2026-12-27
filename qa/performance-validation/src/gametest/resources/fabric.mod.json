@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "chromavisuals-performance-qa",
+  "version": "1.0.0",
+  "name": "ChromaVisuals Performance QA",
+  "environment": "client",
+  "depends": {
+    "chromavisuals": "*",
+    "fabric-client-gametest-api-v1": "*"
+  },
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "net.developer.chromavisuals.client.gui.ChromaBenchmarkFunctional"
+    ]
+  },
+  "mixins": [
+    "performance-qa.mixins.json"
+  ]
+}

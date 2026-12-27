@@ -1,0 +1,10 @@
+{
+  "required": true,
+  "package": "net.developer.chromavisuals.qa.performance.mixin",
+  "client": [
+    "SyntheticFpsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
