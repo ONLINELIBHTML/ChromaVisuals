@@ -1,0 +1,9 @@
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chroma-inventory-photo-qa"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = false
+    }
+}
