@@ -1,15 +1,15 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия этой ветки: **1.0.0-beta.17-friends.6** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия этой ветки: **1.0.0-beta.17-friends.7** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**Friends.6** — тестовая сборка, не публичный стабильный релиз. В выпадающих списках неподвижная мышь больше не мешает управлению клавишами; работают Home/End и Page Up/Down. Миникарта пропускает обновление текстуры, когда сканирование не обнаружило изменений. После явного отказа сервиса (401) можно по подтверждению забыть только недействительный локальный профиль; повторное подключение остаётся добровольным. Исправления Friends.5 сохранены. В поиске настроек есть страницы, а выход из настройки возвращает к месту в списке. Motion Blur пропускает ненужный проход при строго неподвижной камере и неизменной проекции. После подтверждённого удаления или блокировки друга его статус и открытая переписка исчезают даже при сбое обновления списка. Для обычных визуальных эффектов не нужны подписка, ключ или отдельный аккаунт. [Chroma Social](docs/FRIENDS.md) включается отдельно по желанию.
+**Friends.7** — тестовая сборка, не публичный стабильный релиз. Обрезанные подписи элементов и длинные статусы Chroma Social доступны полностью при наведении. Буфер геометрии мира выделяется только по запросу слоя и освобождается после двух секунд без запросов. При повреждении основного файла локального профиля можно явно применить проверенную резервную копию после предпросмотра; настройки до подтверждения не меняются. Сохранение исправного профиля не затирает валидную резервную копию повреждённым основным файлом. Исправления Friends.6 сохранены. В выпадающих списках неподвижная мышь больше не мешает управлению клавишами; работают Home/End и Page Up/Down. Миникарта пропускает обновление текстуры, когда сканирование не обнаружило изменений. После явного отказа сервиса (401) можно по подтверждению забыть только недействительный локальный профиль; повторное подключение остаётся добровольным. Исправления Friends.5 сохранены. В поиске настроек есть страницы, а выход из настройки возвращает к месту в списке. Motion Blur пропускает ненужный проход при строго неподвижной камере и неизменной проекции. После подтверждённого удаления или блокировки друга его статус и открытая переписка исчезают даже при сбое обновления списка. Для обычных визуальных эффектов не нужны подписка, ключ или отдельный аккаунт. [Chroma Social](docs/FRIENDS.md) включается отдельно по желанию.
 
-**Friends.6 is a test build, not a stable release.** Dropdown keyboard navigation no longer loses selection to a stationary pointer. The minimap skips a texture upload when scanned terrain pixels are unchanged. After an authenticated 401 rejection you may explicitly forget that relay’s local profile; reconnect separately to create a new profile. Settings search is paged and remembers your position when you return. Motion Blur skips its pass for an unchanged camera and projection. Once removal or blocking is confirmed, a failed list refresh no longer keeps the former friend or open conversation visible. [Global friends](docs/FRIENDS.md) are opt-in.
+**Friends.7 is a test build, not a stable release.** Clipped controls and long Chroma Social statuses have full-text hover help. World geometry allocation is lazy and idle storage is retired after two seconds without geometry requests. A usable backup of a damaged local settings profile can be previewed and explicitly applied; saving a valid profile no longer rotates invalid profile data into the backup. Friends.6 fixes remain. Dropdown keyboard navigation no longer loses selection to a stationary pointer. The minimap skips a texture upload when scanned terrain pixels are unchanged. After an authenticated 401 rejection you may explicitly forget that relay’s local profile; reconnect separately to create a new profile. Settings search is paged and remembers your position when you return. Motion Blur skips its pass for an unchanged camera and projection. Once removal or blocking is confirmed, a failed list refresh no longer keeps the former friend or open conversation visible. [Global friends](docs/FRIENDS.md) are opt-in.
 
 ## Быстрый старт / Quick start
 
@@ -17,14 +17,14 @@
 
 **RU**
 1. Создайте отдельный экземпляр **Minecraft Java Edition 26.1.2** с Java 25 и Fabric Loader 0.19.5+. Проверенная сборка: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. На сервер мод ставить не нужно.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.17-friends.6.jar` (не `-sources.jar`) в папку `mods`
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.17-friends.7.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
 3. Войдите в одиночный мир и нажмите **J**. Для слабого ПК включите Performance → Optimization и выберите **Laptop 4 GB**. Начните без шейдерпака со сценой **Drift** (Studio → Drift → Применить B); если всё ещё тормозит, попробуйте **Potato**. «4 GB» в названии не означает, что Java нужно отдать всю память компьютера.
 
 **EN**
 This free test build requires no subscription or license key. Visuals work without registering for the optional social feature.
 1. Create a separate **Minecraft Java Edition 26.1.2** instance using Java 25 and Fabric Loader 0.19.5+. Tested build: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. No server installation is needed.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.17-friends.6.jar` (not the sources JAR) to your instance's
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.17-friends.7.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
 3. Enter a single-player world and press **J**. On a low-end PC, enable Performance → Optimization and select **Laptop 4 GB**. Start without a shader pack and try **Studio → Drift → Apply B**; if it still stutters, try **Potato**. The profile name is not a recommendation to allocate all 4 GB of system RAM to Java.
 

@@ -31,6 +31,7 @@ public abstract class UiElement {
     protected float hoverAnim;
     protected float hoverTime;
     protected String tooltip;
+    private String clippedText;
 
     public UiElement size(int w, int h) {
         this.w = w;
@@ -43,8 +44,17 @@ public abstract class UiElement {
         return this;
     }
 
+    /** Keep full display text accessible when the current layout has to ellipsize it. */
+    protected final void clippedTooltip(String fullText) {
+        this.clippedText = fullText;
+    }
+
     public String tooltipText() {
-        return this.hovered && this.hoverTime > 0.4f ? this.tooltip : null;
+        if (!this.hovered || this.hoverTime <= 0.4f) return null;
+        if (this.clippedText == null || this.clippedText.isBlank()) return this.tooltip;
+        if (this.tooltip == null || this.tooltip.isBlank()) return this.clippedText;
+        String help = net.developer.chromavisuals.Translations.uiDraw(this.tooltip);
+        return this.clippedText.equals(help) ? help : this.clippedText + "  ·  " + help;
     }
 
     public boolean contains(double mx, double my) {
