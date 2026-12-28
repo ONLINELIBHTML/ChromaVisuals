@@ -39,8 +39,10 @@ jobs:
         run: python3 -B scripts/qa/assist_fixture.py
       - name: test JAR verifiers
         run: python3 -B -m unittest discover -s scripts -p 'test_verify_*_jar.py'
-      - name: verify runtime JAR
-        run: python3 -B scripts/verify_release_jar.py
+      - name: verify runtime JAR and exact bundled release notes
+        run: |
+          python3 -B scripts/verify_release_jar.py
+          python3 -B scripts/verify_changelog.py
       - name: verify exact sources JAR
         run: python3 -B scripts/verify_source_jar.py
       - name: test candidate packaging and build exact source bundle
