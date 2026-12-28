@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.13",
+    "label": "Friends.13",
+    "entries": [
+      {
+        "ru": "Кнопка «Друзья» внизу меню J открывает Chroma Social без поиска. Подключение по-прежнему нужно включить вручную.",
+        "en": "Open Chroma Social from the Friends button in the J menu footer, without searching. Connecting is still opt-in."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.12",
     "label": "Friends.12",
     "entries": [

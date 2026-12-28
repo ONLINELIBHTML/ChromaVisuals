@@ -70,6 +70,8 @@ public class MyModMenuScreen extends MenuScreenBase {
 
     private static final int STATUS_H = 18;
     private static final int JOURNAL_W = 74;
+    private static final int FRIENDS_W = 64;
+    private static final int FOOTER_ACTION_GAP = 4;
     private static final int FOOTER_H = 43;
     private static final String VERSION = BuildInfo.VERSION;
     /** Цвет точки у каждой вкладки (как цветные маркеры в боковом меню). */
@@ -159,9 +161,16 @@ public class MyModMenuScreen extends MenuScreenBase {
             this.addFixed(new Widgets.Button(tr("ЗАКРЫТЬ", "CLOSE MENU"), Widgets.Button.DANGER, this::onClose),
                     this.winX + 10, this.winY + this.winH - STATUS_H - 30, this.sideW - 20, 20);
         }
+        // Always visible, including compact mode and search. Opening Social never opts the player in.
+        int journalX = this.winX + this.winW - JOURNAL_W - 5;
+        int footerY = this.winY + this.winH - STATUS_H + 1;
+        this.addFixed(new Widgets.Button(tr("Друзья", "Friends"), Widgets.Button.PRIMARY,
+                () -> Minecraft.getInstance().setScreen(new SocialScreen(this)))
+                        .tooltip(tr("Открыть Chroma Social: друзья, заявки и сообщения", "Open Chroma Social: friends, requests and messages")),
+                journalX - FOOTER_ACTION_GAP - FRIENDS_W, footerY, FRIENDS_W, STATUS_H - 2);
         this.addFixed(new Widgets.Button(tr("Изменения", "Changelog"), Widgets.Button.NEUTRAL,
                 () -> Minecraft.getInstance().setScreen(new net.developer.chromavisuals.client.gui.changelog.ChangelogScreen(this))),
-                this.winX + this.winW - JOURNAL_W - 5, this.winY + this.winH - STATUS_H + 1, JOURNAL_W, STATUS_H - 2);
+                journalX, footerY, JOURNAL_W, STATUS_H - 2);
         this.refreshBadges();
         this.rebuildContent();
     }
@@ -1154,7 +1163,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         String where = this.openModule != null ? this.openModule.name() : this.searching() ? tr("Поиск", "Search") : net.developer.chromavisuals.Translations.ui(this.currentTab().displayName());
         String status = where + "  ·  FPS: " + mc.getFps() + "  ·  "
                 + tr("Вкл.: ", "On: ") + this.enabledCount + "  ·  " + tr("Пинг: ", "Ping: ") + ping;
-        UiTheme.textFit(g, font, status, this.winX + 12, sy + (STATUS_H - font.lineHeight) / 2 + 1, this.winW - 24 - JOURNAL_W, UiTheme.TEXT_FAINT);
+        UiTheme.textFit(g, font, status, this.winX + 12, sy + (STATUS_H - font.lineHeight) / 2 + 1, Math.max(0, this.winW - 24 - JOURNAL_W - FOOTER_ACTION_GAP - FRIENDS_W), UiTheme.TEXT_FAINT);
     }
 
     private void clearSearch() {

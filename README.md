@@ -1,6 +1,6 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия этой ветки: **1.0.0-beta.17-friends.12** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия этой ветки: **1.0.0-beta.17-friends.13** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
@@ -8,6 +8,8 @@
 Неофициальный мод, не связан с Mojang или Microsoft. / Unofficial mod, not associated with Mojang or Microsoft.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
+
+**Friends.13 · Друзья / Friends.** Нажмите **J → Друзья** внизу справа, слева от «Изменения». При первом входе нажмите «Подключиться к Chroma Social», только если хотите пользоваться сетью. Добавляйте по игровому нику во вкладке **Заявки**; после принятия откройте чат во вкладке **Друзья**. Локальный список без подключения остался в настройках HUD → Friends → Manage friends. / Press **J → Friends**, just left of Changelog. The first visit opens the opt-in screen. Send a Minecraft nickname under **Requests**; once accepted, open the chat under **Friends**. The offline local list remains under HUD → Friends settings → Manage friends.
 
 **Friends.12 · Журнал изменений / Changelog.** На главном экране Minecraft журнал находится слева вверху. Откройте «Читать» (на маленьком экране нажмите плашку) или кнопку **J → Изменения** прямо в мире. Стрелки листают страницы; «Архив» открывает прошлые версии. Данные встроены в JAR, интернет не нужен. / Open the upper-left release notes on the title screen or choose **J → Changelog** in-world. Use the arrows to page through notes and Archive for older versions. No network required. [Как обновить журнал / Authoring & checks](docs/CHANGELOG.md).
 
