@@ -23,7 +23,7 @@
 
 ## Быстрый старт / Quick start
 
-**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Сборки тестовой ветки / Test branch builds](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/workflows/build.yml?query=branch%3Abeta17-night-polish-6). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
+**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Точная сборка Friends.11 / Exact Friends.11 build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52062437983) · [Соответствующие исходники / Matching source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/bb73acc74a189a4cbf9c1ac6f7174975936d8986). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
 
 **RU**
 1. Создайте отдельный экземпляр **Minecraft Java Edition 26.1.2** с Java 25 и Fabric Loader 0.19.5+. Проверенная сборка: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. На сервер мод ставить не нужно.
