@@ -1,0 +1,83 @@
+name: Windows default clone vs canonical release inputs
+on:
+  push:
+    branches: [qa/friends13-default-win-checkout-28dec]
+permissions:
+  contents: read
+jobs:
+  checkout-bytes:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      GRADLE_USER_HOME: 'D:\cv-gradle'
+    steps:
+      - name: Simulate common Windows clone settings
+        shell: bash
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@v6
+        with:
+          ref: 24388f4dd769bca776479b5f4867daf15571f1b4
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Compare all main checkout files to index objects
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '24388f4dd769bca776479b5f4867daf15571f1b4'
+          python - <<'PY'
+          from pathlib import Path
+          import collections, subprocess
+          entries=subprocess.check_output(['git','ls-files','--stage','-z','--','src/main/java','src/main/resources']).decode().strip('\0').split('\0')
+          items=[(x.split('\t',1)[0].split(' ')[1], x.split('\t',1)[1]) for x in entries]
+          out=subprocess.check_output(['git','cat-file','--batch'],input=''.join(o+'\n' for o,p in items).encode())
+          stats=collections.Counter()
+          start=0
+          for oid,p in items:
+              line_end=out.index(b'\n',start)
+              actual_oid,kind,size=out[start:line_end].split()
+              assert actual_oid.decode()==oid and kind==b'blob'
+              size=int(size); raw=out[line_end+1:line_end+1+size]; start=line_end+1+size+1
+              working=Path(p).read_bytes(); group='java' if p.startswith('src/main/java/') else 'resources'
+              typ='same' if working==raw else 'eol_only' if working.replace(b'\r\n',b'\n')==raw else 'other'
+              stats[group,typ]+=1
+          assert start==len(out) and len(items)==448
+          print('WIN_DEFAULT_SOURCE_COMPARISON', sorted(stats.items()),'total',len(items))
+          PY
+      - name: Build untouched default clone and record digests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          & .\gradlew.bat --no-daemon --console=plain assemble
+          foreach ($f in Get-ChildItem build/libs/*.jar) { Write-Output "WIN_DEFAULT_SHA $($f.Name) $((Get-FileHash $f).Hash.ToLowerInvariant())" }
+      - name: Verify the exact current failure, then protect only the upstream license locally
+        shell: bash
+        run: |
+          set -euo pipefail
+          if python -B scripts/verify_release_jar.py > "$RUNNER_TEMP/original-verify.txt" 2>&1; then
+            echo 'unexpected default checkout verifier pass'; exit 1
+          fi
+          grep -F 'Changed JLayer material: META-INF/licenses/jlayer-1.0.1/LGPL-2.0.txt' "$RUNNER_TEMP/original-verify.txt"
+          f=src/main/resources/META-INF/licenses/jlayer-1.0.1/LGPL-2.0.txt
+          printf '%s -text\n' "$f" >> .git/info/attributes
+          git checkout-index --force -- "$f"
+          echo 'WIN_DEFAULT_LICENSE_FAILURE_REPRO'
+      - name: Check narrow vendor rule is not a cross-platform reproducibility claim
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          & .\gradlew.bat --offline --no-daemon --console=plain assemble
+          python -B scripts/verify_release_jar.py
+          python -B scripts/verify_source_jar.py
+          python -B scripts/verify_changelog.py
+          foreach ($f in Get-ChildItem build/libs/*.jar) { Write-Output "WIN_VENDOR_ONLY_SHA $($f.Name) $((Get-FileHash $f).Hash.ToLowerInvariant())" }
+          Write-Output 'WIN_DEFAULT_AND_NARROW_ATTRIBUTE_CHECK_COMPLETE'
