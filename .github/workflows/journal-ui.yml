@@ -1,0 +1,49 @@
+name: Chroma journal — rendered UI proof
+on:
+  push:
+    branches: [qa/friends12-changelog]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    env:
+      TARGET: 7b4617cb0ebd1a37c48e88741ebbd6653666e880
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      ALSOFT_DRIVERS: 'null'
+    steps:
+      - uses: actions/checkout@v6
+        with: {path: harness}
+      - uses: actions/checkout@v6
+        with: {path: game, ref: 7b4617cb0ebd1a37c48e88741ebbd6653666e880}
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with: {java-version: '25', distribution: microsoft}
+      - name: Install virtual display for functional testing
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1 python3-pil
+      - name: Launch Fabric tests against exact source; open title and J menu
+        working-directory: game
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          cp -R ../harness/qa/src/gametest src/
+          cat ../harness/qa/client.gradle >> build.gradle
+          export CV_PROOF="$PWD/proof"
+          mkdir -p "$CV_PROOF"
+          chmod +x gradlew
+          timeout 900s xvfb-run -a -s '-screen 0 1440x900x24' ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee actual.log
+          grep -F 'CV_JOURNAL_NATIVE_PASS' actual.log
+          /usr/bin/python3 ../harness/qa/check_pixels.py
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: journal-proof
+          retention-days: 7
+          path: |
+            game/actual.log
+            game/proof/*.png
+            game/**/crash-reports/
