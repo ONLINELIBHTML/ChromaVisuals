@@ -38,7 +38,7 @@ public final class MigrationProof implements FabricClientGameTest{
  @Override public void runTest(ClientGameTestContext c){
   String phase=System.getenv("CV_PHASE");c.waitForScreen(TitleScreen.class);c.runOnClient(mc->guard());
   if(phase.equals("bootstrap")){
-   c.runOnClient(mc->{mc.options.entityShadows().set(true);mc.options.menuBackgroundBlurriness().set(7);mc.options.save();options(mc,true,7);});
+   c.runOnClient(mc->{mc.options.entityShadows().set(true);mc.options.menuBackgroundBlurriness().set(7);mc.options.save();options(mc,true,7);net.developer.chromavisuals.qa.MigrationSeed.save("vanilla");});
    System.out.println("CV_MIGRATION_PASS bootstrap vanilla saved");return;
   }
   boolean up=phase.equals("upgrade");
@@ -56,7 +56,7 @@ public final class MigrationProof implements FabricClientGameTest{
      OptimizationModule opt=OptimizationModule.INSTANCE;ok(!opt.isEnabled(),"unexpected Optimization default");opt.mode.setIndex(4);opt.setEnabled(true);
     }catch(Exception e){throw new AssertionError(e);}});
     c.waitFor(mc->!mc.options.entityShadows().get() && mc.options.menuBackgroundBlurriness().get()==0,160);
-    c.runOnClient(mc->{options(mc,false,0);OptimizationModule.INSTANCE.setEnabled(false);options(mc,true,7);mc.options.save();aura().keybind().setKey(82);HudLayout.set("group:1",126,43);ModConfig.menuAccentR=104;ChromaVisualsClient.saveAll();verify(82,104,126,43);});
+    c.runOnClient(mc->{options(mc,false,0);OptimizationModule.INSTANCE.setEnabled(false);options(mc,true,7);mc.options.save();aura().keybind().setKey(82);HudLayout.set("group:1",126,43);ModConfig.menuAccentR=104;ChromaVisualsClient.saveAll();verify(82,104,126,43);net.developer.chromavisuals.qa.MigrationSeed.save("edited");});
    }
   }
   c.runOnClient(mc->{ok(ShortcutProbe.CALLS.get()==0&&!SocialClient.enabled(),"outbound traffic");ok(!Files.exists(FabricLoader.getInstance().getGameDir().resolve(".chromavisuals-private/social.json")),"credential created");});
