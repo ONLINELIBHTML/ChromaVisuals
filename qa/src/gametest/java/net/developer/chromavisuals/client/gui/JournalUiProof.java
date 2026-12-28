@@ -2,71 +2,143 @@ package net.developer.chromavisuals.client.gui;
 
 import java.nio.file.*;
 import java.util.*;
-import java.util.function.Predicate;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.client.gui.components.*;
+import net.developer.chromavisuals.config.HudLayout;
+import net.developer.chromavisuals.friends.Friends;
+import net.developer.chromavisuals.friends.SocialClient;
+import net.developer.chromavisuals.module.hud.FriendsHudModule;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.*;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.screens.*;
+import net.minecraft.client.gui.screens.TitleScreen;
 import org.lwjgl.glfw.GLFW;
 
-/** Against the production commit, via vanilla title buttons and a real J key in a local world. */
+/** Same clicks against the exact base and candidate; no account or public relay is involved. */
 public final class JournalUiProof implements FabricClientGameTest {
-    ClientGameTestContext ctx;
-    record Bounds(String label,int x,int y,int w,int h,boolean active){
-        boolean overlaps(Bounds other){return x<other.x+other.w&&other.x<x+w&&y<other.y+other.h&&other.y<y+h;}
+    
+    
+    private ClientGameTestContext ctx;
+    private record XY(int x,int y){}
+    private record Pixel(double x,double y){}
+    private record Box(int x,int y,int w,int h,int sw,int sh){
+        boolean fits(){return x>=0&&y>=0&&x+w<=sw&&y+h<=sh;}
     }
-    static void ok(boolean yes,String why){if(!yes)throw new AssertionError(why);}
-    static Object read(Object object,String name){for(Class<?> c=object.getClass();c!=null;c=c.getSuperclass()){try{var f=c.getDeclaredField(name);f.setAccessible(true);return f.get(object);}catch(NoSuchFieldException ignored){}catch(Exception e){throw new AssertionError(e);}}throw new AssertionError(name);}
-    static List<Bounds> nativeBtns(Minecraft mc){return mc.screen.children().stream().filter(e->e instanceof AbstractWidget).map(e->(AbstractWidget)e).filter(e->e.visible).map(e->new Bounds(e.getMessage().getString(),e.getX(),e.getY(),e.getWidth(),e.getHeight(),e.active)).toList();}
-    List<Bounds> buttons(){return ctx.computeOnClient(JournalUiProof::nativeBtns);}
-    Bounds find(Predicate<Bounds> predicate){var bs=buttons();return bs.stream().filter(predicate).findFirst().orElseThrow(()->new AssertionError("Button not found among "+bs));}
-    boolean journal(String s){s=s.toLowerCase(Locale.ROOT);return s.contains("changelog")||s.contains("измен")||s.contains("journal")||s.contains("журнал")||s.contains("архив")||s.contains("archive")||s.contains("открыть")||s.contains("open")||s.startsWith("read")||s.startsWith("читать");}
-    boolean next(String s){return Set.of(">","›","→","next","далее","вперёд","след.","▶").contains(s.toLowerCase(Locale.ROOT));}
-    boolean prev(String s){return Set.of("<","‹","←","previous","назад","пред.","◀").contains(s.toLowerCase(Locale.ROOT));}
-    void click(Bounds b,double scale){ok(b.active,"unavailable: "+b);var pixel=ctx.computeOnClient(mc->{var win=mc.getWindow();return new double[]{(b.x+b.w*.5)*scale*win.getWidth()/win.getGuiScaledWidth(),(b.y+b.h*.5)*scale*win.getHeight()/win.getGuiScaledHeight()};});ctx.getInput().setCursorPos(pixel[0],pixel[1]);ctx.getInput().pressMouse(0);ctx.waitTicks(5);}
-    void shot(String name){ctx.getInput().setCursorPos(0,0);ctx.waitTicks(8);AtomicBoolean done=new AtomicBoolean();ctx.runOnClient(mc->Screenshot.takeScreenshot(mc.getMainRenderTarget(),im->{try(im){Path dir=Path.of(System.getenv("CV_PROOF"));Files.createDirectories(dir);im.writeToFile(dir.resolve(name+".png"));done.set(true);}catch(Exception e){throw new AssertionError(e);}}));ctx.waitFor(mc->done.get(),100);}
-    void reader(){ctx.waitFor(mc->mc.screen!=null&&mc.screen.getClass().getSimpleName().equals("ChangelogScreen"),80);}
-    void within(String route){var wh=ctx.computeOnClient(mc->new int[]{mc.screen.width,mc.screen.height});var bs=buttons();for(var b:bs){ok(b.w>0&&b.h>0&&b.x>=0&&b.y>=0&&b.x+b.w<=wh[0]&&b.y+b.h<=wh[1],route+" widget off screen "+b+" gui="+Arrays.toString(wh));}System.out.println("CV_JOURNAL_WIDGETS "+route+" "+Arrays.toString(wh)+" "+bs);}
-    void title(String tag){
-        ctx.waitForScreen(TitleScreen.class);ctx.waitTicks(30);within(tag);shot(tag+"-title");
-        var bs=buttons();var open=find(b->journal(b.label));int width=ctx.computeOnClient(mc->mc.screen.width), height=ctx.computeOnClient(mc->mc.screen.height);
-        ok(open.x<width*.5&&open.y<height*.72,"not upper left: "+open);
-        // On stock TitleScreen no added button may conceal or steal clicks from the user's normal choices.
-        for(var b:bs)if(!journal(b.label)&&!next(b.label)&&!prev(b.label))ok(!b.overlaps(open),"journal covers vanilla "+b);
-        var original=ctx.computeOnClient(mc->mc.screen);
-        var forward=bs.stream().filter(b->b.active&&next(b.label)).findFirst();
-        if(tag.contains("mid")) ok(forward.isPresent(),"No inline second page at 960x400");
-        if(forward.isPresent()){String before=open.label;click(forward.get(),1);var after=find(b->journal(b.label));ok(!before.equals(after.label),"title Next did not change page label "+before);shot(tag+"-title-next");click(find(b->b.active&&b.label.equals("<")),1);open=find(b->journal(b.label));ok(open.label.equals(before),"title previous did not restore first page");System.out.println("CV_JOURNAL_INLINE_ROUNDTRIP "+tag+" "+before+" -> "+after.label+" -> "+open.label);}
-        click(open,1);reader();within(tag+"-reader");checkReader(tag);shot(tag+"-reader");
-        var n=buttons().stream().filter(b->b.active&&next(b.label)).findFirst();
-        if(n.isPresent()){click(n.get(),1);reader();ok(page()==1,"reader Next did not change page");shot(tag+"-reader-next");var p=find(b->b.active&&b.label.equals("<"));click(p,1);reader();ok(page()==0,"reader previous did not return to first page");}
-        var archive=find(b->Set.of("archive","архив").contains(b.label.toLowerCase(Locale.ROOT)));click(archive,1);reader();int pages=ctx.computeOnClient(mc->((List<?>)read(mc.screen,"pages")).size());for(int i=1;i<pages;i++){var nb=find(b->b.active&&next(b.label));click(nb,1);ok(page()==i,"archive stalled before last page");}ok(buttons().stream().filter(b->next(b.label)).noneMatch(Bounds::active),"last page allows overflow");shot(tag+"-archive-last");
-        if(tag.contains("mid")){click(find(b->b.label.equals("Back")),1);}else{ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);}ctx.waitFor(mc->mc.screen==original,80);
+    private static Object read(Object o,String field){
+        for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass()){
+            try{var f=c.getDeclaredField(field);f.setAccessible(true);return f.get(o);}
+            catch(NoSuchFieldException ignored){}catch(Exception e){throw new AssertionError(e);}
+        }
+        throw new AssertionError(field);
     }
-    int page(){return ctx.computeOnClient(mc->(Integer)read(mc.screen,"page"));}
-    void checkReader(String tag){ctx.runOnClient(mc->{var s=mc.screen;int x=(int)read(s,"x"),y=(int)read(s,"y"),w=(int)read(s,"w"),h=(int)read(s,"h");ok(x>=0&&y>=0&&x+w<=s.width&&y+h<=s.height,"reader outside screen");ok(h<=Math.ceil(s.height*.7),"height exceeds 70%: "+h+"/"+s.height);System.out.println("CV_JOURNAL_READER_BOUNDS "+tag+" x="+x+" y="+y+" width="+w+" height="+h+" screen="+s.width+"x"+s.height);});}
-    void fromWorld(String tag){
-        ctx.getInput().pressKey(GLFW.GLFW_KEY_J);ctx.waitForScreen(MyModMenuScreen.class);ctx.waitTicks(14);
+    private static void check(boolean v,String why){if(!v)throw new AssertionError(why);}
+    private static MenuScreenBase screen(){return (MenuScreenBase)Minecraft.getInstance().screen;}
+    @SuppressWarnings("unchecked") private static List<UiElement> items(){return (List<UiElement>)read(screen().scroll,"items");}
+    private static boolean button(UiElement e,String name){return e instanceof Widgets.Button&&name.equals(read(e,"label"));}
+    private static Pixel pixel(int x,int y){
+        var s=screen();var w=Minecraft.getInstance().getWindow();
+        return new Pixel(x*s.ui*w.getWidth()/w.getGuiScaledWidth(),y*s.ui*w.getHeight()/w.getGuiScaledHeight());
+    }
+    private static XY center(UiElement e){return new XY(e.x+e.w/2,e.y+e.h/2);}
+    private Box bounds(){return ctx.computeOnClient(mc->{var s=screen();return new Box(s.winX,s.winY,s.winW,s.winH,s.width,s.height);});}
+    private void move(int x,int y){var p=ctx.computeOnClient(mc->pixel(x,y));ctx.getInput().setCursorPos(p.x,p.y);}
+    private void click(int x,int y,int button){move(x,y);ctx.getInput().pressMouse(button);ctx.waitTicks(5);}
+    private void fixed(Predicate<UiElement> pred){
+        XY p=ctx.computeOnClient(mc->{var e=screen().fixed.stream().filter(pred).findFirst().orElseThrow();
+            check(e.enabled&&e.visible,"fixed disabled");return center(e);});
+        click(p.x,p.y,0);
+    }
+    private void scrolled(Predicate<UiElement> pred,int btn) {
+        for(int i=0;i<20;i++){
+            int[] at=ctx.computeOnClient(mc->{var s=screen();var e=items().stream().filter(pred).findFirst().orElseThrow();
+                XY p=center(e);int mid=s.scroll.y+s.scroll.h/2;
+                if(s.scroll.contains(p.x,p.y)&&p.y>s.scroll.y+1&&p.y<s.scroll.y+s.scroll.h-1)return new int[]{p.x,p.y,0};
+                return new int[]{s.scroll.x+s.scroll.w/2,mid,mid-p.y};});
+            if(at[2]==0){click(at[0],at[1],btn);return;}
+            move(at[0],at[1]);ctx.getInput().scroll(at[2]/34d);ctx.waitTicks(8);
+        }
+        throw new AssertionError("cannot reveal target");
+    }
+    private void shot(String name){
+        ctx.getInput().setCursorPos(1,1);ctx.waitTicks(12);
+        AtomicBoolean done=new AtomicBoolean();
+        ctx.runOnClient(mc->{var s=screen();var a=pixel(s.winX,s.winY);var b=pixel(s.winX+s.winW,s.winY+s.winH);
+            System.out.printf("CV_WINDOW_RECT %s %d %d %d %d%n",name,(int)a.x,(int)a.y,(int)b.x,(int)b.y);
+            Screenshot.takeScreenshot(mc.getMainRenderTarget(),im->{try(im){
+                Path d=Path.of(System.getenv("CV_PROOF"));Files.createDirectories(d);im.writeToFile(d.resolve(name+".png"));done.set(true);
+            }catch(Exception e){throw new AssertionError(e);}});
+        });ctx.waitFor(mc->done.get(),100);
+    }
+
+    private void verifyOffline(String tag) {
+        ctx.runOnClient(mc->{
+            var s=SocialClient.state();
+            check(!SocialClient.enabled() && !SocialClient.shareServer() && s.self()==null && !s.busy() && !s.fresh(),tag+": unexpected social activation");
+            check(s.friends().isEmpty()&&s.incoming().isEmpty()&&s.outgoing().isEmpty(),"unexpected social data");
+            check(!Files.exists(FabricLoader.getInstance().getGameDir().resolve(".chromavisuals-private/social.json")),"credential write without connect");
+            check(ShortcutProbe.CALLS.get()==0,tag+": relay request attempted");
+        });
+    }
+    private void guardCalibration() {
+        // Verify this exact test-only mixin is installed, without a valid URL or any network.
+        try {
+            var m=net.developer.chromavisuals.friends.SocialHttp.class.getDeclaredMethod("exchange",String.class,String.class,String.class,com.google.gson.JsonObject.class);
+            m.setAccessible(true);
+            m.invoke(null,"",null,"",null);
+            throw new AssertionError("missing transport tripwire");
+        } catch(java.lang.reflect.InvocationTargetException e) {
+            check(e.getCause() instanceof ShortcutProbe.Stop && ShortcutProbe.CALLS.getAndSet(0)==1,"transport guard not active: "+e.getCause());
+        } catch(ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+    private void geometry(MyModMenuScreen menu, String name, String journal) {
+        var bs=menu.fixed.stream().filter(e->e.visible&&e.enabled).toList();
+        var fs=bs.stream().filter(e->button(e,name)).toList();check(fs.size()==1,"Friends missing or doubled "+fs.size());
+        var journals=bs.stream().filter(e->button(e,journal)).toList();check(journals.size()==1,"Changelog missing or doubled");
+        var friend=fs.getFirst(); var notes=journals.getFirst();
+        for(var target:List.of(friend,notes)){
+            check(target.x>=menu.winX&&target.y>=menu.winY&&target.x+target.w<=menu.winX+menu.winW&&target.y+target.h<=menu.winY+menu.winH,"button outside J");
+            for(var other:bs){if(other!=target)check(!(target.x<other.x+other.w&&other.x<target.x+target.w&&target.y<other.y+other.h&&other.y<target.y+target.h),"overlapping J buttons");}
+        }
+        check(friend.x+friend.w<=notes.x&&friend.y==notes.y,"not immediately before Changelog");
+        System.out.printf("CV_SHORTCUT_GEOMETRY %s friend=%d,%d %dx%d journal=%d,%d %dx%d window=%dx%d scale=%.2f%n",name,friend.x,friend.y,friend.w,friend.h,notes.x,notes.y,notes.w,notes.h,menu.winW,menu.winH,(double)menu.ui);
+    }
+    private void route(String tag, boolean ru) {
+        String name=ru?"Друзья":"Friends", journal=ru?"Изменения":"Changelog";
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_J);ctx.waitForScreen(MyModMenuScreen.class);ctx.waitTicks(8);
         var menu=ctx.computeOnClient(mc->(MyModMenuScreen)mc.screen);
-        var b=ctx.computeOnClient(mc->{return menu.fixed.stream().filter(e->e instanceof Widgets.Button).map(e->new Bounds((String)read(e,"label"),e.x,e.y,e.w,e.h,e.enabled&&e.visible)).filter(row->journal(row.label)).findFirst().orElseThrow(()->new AssertionError("No journal in J menu"));});
-        ok(b.x>=menu.winX&&b.y>=menu.winY&&b.x+b.w<=menu.winX+menu.winW&&b.y+b.h<=menu.winY+menu.winH,"menu button outside parent "+b);
-        for(var other:ctx.computeOnClient(mc->menu.fixed.stream().filter(e->e.visible&&e.enabled).map(e->new Bounds("",e.x,e.y,e.w,e.h,true)).toList()))if(!(b.x==other.x&&b.y==other.y&&b.w==other.w&&b.h==other.h))ok(!b.overlaps(other),"menu journal covers "+other);
-        shot(tag+"-J");click(b,menu.ui);reader();within(tag+"-world-reader");checkReader(tag);shot(tag+"-world-reader");
+        ctx.runOnClient(mc->geometry(menu,name,journal));verifyOffline(tag+" before");shot(tag+"-J");
+        fixed(e->button(e,name));ctx.waitForScreen(SocialScreen.class);ctx.waitTicks(35);
+        verifyOffline(tag+" direct");shot(tag+"-social");
+        check(ctx.computeOnClient(mc->items().stream().anyMatch(e->button(e,ru?"Подключиться к Chroma Social":"Connect to Chroma Social"))),"opt-in button missing");
+        fixed(e->e instanceof Widgets.IconButton&&read(e,"icon")==Widgets.Icon.BACK);
+        ctx.waitFor(mc->mc.screen==menu,80);
+        fixed(e->button(e,journal));ctx.waitFor(mc->mc.screen!=null&&mc.screen.getClass().getSimpleName().equals("ChangelogScreen"),80);
         ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);ctx.waitFor(mc->mc.screen==menu,80);
-        ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);ctx.waitFor(mc->mc.screen==null&&mc.player!=null,100);
+        fixed(e->e==read(screen(),"search"));ctx.getInput().typeChars("Friends");ctx.waitTicks(5);
+        scrolled(e->e instanceof Widgets.ModuleCard&&((net.developer.chromavisuals.api.module.Module)read(e,"module")).name().equals("Friends"),1);
+        scrolled(e->button(e,"Manage friends"),0);ctx.waitForScreen(FriendsScreen.class);ctx.waitTicks(8);
+        check(ctx.computeOnClient(mc->Friends.book().size()==0),"local friends changed");
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);ctx.waitFor(mc->mc.screen==menu,80);
+        scrolled(e->button(e,"Chroma Social"),0);ctx.waitForScreen(SocialScreen.class);ctx.waitTicks(12);verifyOffline(tag+" legacy");
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);ctx.waitFor(mc->mc.screen==menu,80);
+        fixed(e->e instanceof Widgets.IconButton&&read(e,"icon")==Widgets.Icon.CLOSE);
+        ctx.waitFor(mc->mc.screen==null&&mc.player!=null,100);
+        System.out.println("CV_SHORTCUT_PASS "+tag+" J direct+same J+Changelog+legacy local/global+world opt-in remains off, attemptedSocialHttp=0");
     }
-    @Override public void runTest(ClientGameTestContext c){ctx=c;ctx.waitForScreen(TitleScreen.class);
+    @Override public void runTest(ClientGameTestContext c) {
+        ctx=c;ctx.waitForScreen(TitleScreen.class);guardCalibration();
         ctx.runOnClient(mc->{ModConfig.descriptionsRussian=false;ModConfig.menuSize=0;ModConfig.menuUiScale=1;ModConfig.menuTheme=0;ModConfig.dock=0;mc.options.guiScale().set(1);});
-        ctx.getInput().resizeWindow(1280,720);title("01-en-large");
-        ctx.getInput().resizeWindow(960,400);title("05-en-mid");
-        ctx.runOnClient(mc->{mc.options.guiScale().set(2);ModConfig.descriptionsRussian=true;});ctx.getInput().resizeWindow(640,480);title("02-ru-small");
-        try(TestSingleplayerContext world=ctx.worldBuilder().create()){world.getClientLevel().waitForChunksRender();ctx.waitFor(mc->mc.screen==null&&mc.player!=null,200);fromWorld("03-ru-small");
-          ctx.runOnClient(mc->{mc.options.guiScale().set(1);ModConfig.descriptionsRussian=false;});ctx.getInput().resizeWindow(1280,720);ctx.waitTicks(10);fromWorld("04-en-large");}
-        System.out.println("CV_JOURNAL_NATIVE_PASS actual title+J, independent screenshots, 1280 EN/640 RU, mouse/keyboard return");
+        ctx.getInput().resizeWindow(1280,720);ctx.waitTicks(8);
+        try(TestSingleplayerContext world=ctx.worldBuilder().create()) {
+            world.getClientLevel().waitForChunksRender();ctx.waitFor(mc->mc.screen==null&&mc.player!=null,200);
+            route("01-en-large",false);
+            ctx.runOnClient(mc->{ModConfig.descriptionsRussian=true;mc.options.guiScale().set(2);});
+            ctx.getInput().resizeWindow(640,480);ctx.waitTicks(8);route("02-ru-small",true);
+        }
+        System.out.println("CV_SHORTCUT_NATIVE_PASS both actual sizes and languages; no relay connections");
     }
 }

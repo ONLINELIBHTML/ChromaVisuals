@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "net.developer.chromavisuals.qa.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "SocialExchangeGuard"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

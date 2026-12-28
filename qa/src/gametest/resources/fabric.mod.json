@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "chromavisuals-journal-qa",
   "version": "1.0.0",
-  "name": "ChromaVisuals QA: Journal",
+  "name": "ChromaVisuals QA: direct Friends",
   "environment": "client",
   "depends": {
     "chromavisuals": "*",
@@ -12,5 +12,8 @@
     "fabric-client-gametest": [
       "net.developer.chromavisuals.client.gui.JournalUiProof"
     ]
-  }
+  },
+  "mixins": [
+    "shortcut-qa.mixins.json"
+  ]
 }
