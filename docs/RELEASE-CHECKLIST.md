@@ -120,6 +120,32 @@ RU: команды выше проверяют готовый runtime JAR и с�
 ./gradlew build их нужно запускать **до** выгрузки артефакта в CI. Совпадение
 SHA-256 подтверждает байты, а не работоспособность эффекта на GPU.
 
+### Windows: исходники без замены переводов строк / Preserve checkout bytes
+
+**RU.** Для обычной сборки распакуйте полный `-full-source.zip` нужной версии.
+В корне запустите `.\gradlew.bat build`, затем `python -B scripts/verify_release_jar.py`.
+Первый запуск скачивает зависимости; `--offline` работает только с заполненным кешем.
+Для сверки с Git или повторной упаковки нужен чистый клон. Включённый
+`core.autocrlf=true` может заменить LF на CRLF, в том числе в файле лицензии,
+байты которого проверяются по SHA-256. Не отключайте проверку и не меняйте
+контрольную сумму. Создайте новый клон с локальной настройкой ниже.
+
+**EN.** To build, extract the matching full-source ZIP, run `.\gradlew.bat build`
+and then `python -B scripts/verify_release_jar.py` at its root. The first build needs
+dependencies; offline mode requires a warm cache. For Git-based verification
+or repackaging, make a fresh clone with the setting below. Automatic CRLF checkout
+conversion can alter packaged source and resource bytes, including the
+hash-pinned upstream license. Keep the verifier and its expected digest unchanged.
+
+```text
+git clone --config core.autocrlf=false https://github.com/ONLINELIBHTML/ChromaVisuals.git ChromaVisuals-build
+git -C ChromaVisuals-build checkout --detach COMMIT_SHA
+```
+
+Замените `COMMIT_SHA` на SHA из `build-manifest.json`. Настройка относится
+только к новому клону. / Replace `COMMIT_SHA` with the commit from
+`build-manifest.json`. The setting applies only to this clone.
+
 ### Что получает тестер / Tester handoff
 
 В `Artifacts` одного успешного запуска: устанавливаемый JAR, соответствующий
