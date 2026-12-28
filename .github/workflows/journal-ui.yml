@@ -1,7 +1,7 @@
-name: Chroma Friends — direct J shortcut
+name: ChromaVisuals — minimum Fabric Loader 0.19.5
 on:
   push:
-    branches: [qa/friends13-direct-shortcut]
+    branches: [qa/friends13-min-loader]
 permissions:
   contents: read
 jobs:
@@ -34,14 +34,16 @@ jobs:
           export CV_PROOF="$PWD/proof"
           mkdir -p "$CV_PROOF"
           chmod +x gradlew
-          timeout 900s xvfb-run -a -s '-screen 0 1440x900x24' ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee actual.log
+          timeout 900s xvfb-run -a -s '-screen 0 1440x900x24' ./gradlew --no-daemon -Ploader_version=0.19.5 runClientGameTest --stacktrace 2>&1 | tee actual.log
+          grep -F 'CV_MIN_LOADER_VERSIONS loader=0.19.5 api=0.155.5+26.1.2 mod=1.0.0-beta.17-friends.13 minecraft=26.1.2' actual.log
+          grep -F 'CV_MIN_LOADER_TITLE_PASS' actual.log
           grep -F 'CV_SHORTCUT_NATIVE_PASS' actual.log
           /usr/bin/python3 ../harness/qa/check_pixels.py
           test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: friends-shortcut-proof
+          name: min-loader-proof
           retention-days: 7
           path: |
             game/actual.log

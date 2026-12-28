@@ -129,10 +129,40 @@ public final class JournalUiProof implements FabricClientGameTest {
         ctx.waitFor(mc->mc.screen==null&&mc.player!=null,100);
         System.out.println("CV_SHORTCUT_PASS "+tag+" J direct+same J+Changelog+legacy local/global+world opt-in remains off, attemptedSocialHttp=0");
     }
+    private void checkActualVersions(){
+        ctx.runOnClient(mc->{
+            var loader=FabricLoader.getInstance();
+            String actualLoader=loader.getModContainer("fabricloader").orElseThrow().getMetadata().getVersion().getFriendlyString();
+            String api=loader.getModContainer("fabric-api").orElseThrow().getMetadata().getVersion().getFriendlyString();
+            String mod=loader.getModContainer("chromavisuals").orElseThrow().getMetadata().getVersion().getFriendlyString();
+            String game=loader.getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString();
+            check("0.19.5".equals(actualLoader),"wrong loaded loader "+actualLoader);
+            check("0.155.5+26.1.2".equals(api),"wrong loaded API "+api);
+            check("1.0.0-beta.17-friends.13".equals(mod),"wrong mod version "+mod);
+            check("26.1.2".equals(game),"wrong loaded game "+game);
+            System.out.printf("CV_MIN_LOADER_VERSIONS loader=%s api=%s mod=%s minecraft=%s java=%s%n",actualLoader,api,mod,game,System.getProperty("java.version"));
+        });
+    }
+    private void titleProof(){
+        ctx.waitForScreen(TitleScreen.class);ctx.waitTicks(30);
+        var original=ctx.computeOnClient(mc->mc.screen);
+        var click=ctx.computeOnClient(mc->{
+            var b=mc.screen.children().stream().filter(e->e instanceof net.minecraft.client.gui.components.AbstractWidget)
+                .map(e->(net.minecraft.client.gui.components.AbstractWidget)e)
+                .filter(e->e.visible&&e.active&&(e.getMessage().getString().startsWith("Read")||e.getMessage().getString().startsWith("Changelog"))).findFirst().orElseThrow(()->new AssertionError("Title release notes absent"));
+            var w=mc.getWindow();check(b.getX()<mc.screen.width*.5,"unexpected title panel");
+            return new Pixel((b.getX()+b.getWidth()*.5)*w.getWidth()/w.getGuiScaledWidth(),
+                (b.getY()+b.getHeight()*.5)*w.getHeight()/w.getGuiScaledHeight());
+        });
+        ctx.getInput().setCursorPos(click.x,click.y);ctx.getInput().pressMouse(0);
+        ctx.waitFor(mc->mc.screen!=null&&mc.screen.getClass().getSimpleName().equals("ChangelogScreen"),80);
+        ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);ctx.waitFor(mc->mc.screen==original,80);
+        System.out.println("CV_MIN_LOADER_TITLE_PASS native title -> changelog -> same title");
+    }
     @Override public void runTest(ClientGameTestContext c) {
-        ctx=c;ctx.waitForScreen(TitleScreen.class);guardCalibration();
+        ctx=c;ctx.waitForScreen(TitleScreen.class);checkActualVersions();guardCalibration();
         ctx.runOnClient(mc->{ModConfig.descriptionsRussian=false;ModConfig.menuSize=0;ModConfig.menuUiScale=1;ModConfig.menuTheme=0;ModConfig.dock=0;mc.options.guiScale().set(1);});
-        ctx.getInput().resizeWindow(1280,720);ctx.waitTicks(8);
+        ctx.getInput().resizeWindow(1280,720);ctx.waitTicks(8);titleProof();
         try(TestSingleplayerContext world=ctx.worldBuilder().create()) {
             world.getClientLevel().waitForChunksRender();ctx.waitFor(mc->mc.screen==null&&mc.player!=null,200);
             route("01-en-large",false);
