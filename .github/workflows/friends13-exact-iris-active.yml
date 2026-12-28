@@ -1,0 +1,116 @@
+name: Friends.13 exact active Iris framebuffer
+on:
+  push:
+    branches: [qa/friends13-iris-active-final-28dec]
+permissions:
+  contents: read
+jobs:
+  active:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CV_COMPAT_PROFILE: iris-active
+      CV_RENDERER_MODE: iris
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      ALSOFT_DRIVERS: 'null'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 24388f4dd769bca776479b5f4867daf15571f1b4
+          path: product
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: dbe8f6c8980d0dfb49f6fbe88a530c97da538be9
+          path: fixture
+          persist-credentials: false
+          sparse-checkout: |
+            qa
+            src/gametest
+      - uses: actions/checkout@v6
+        with:
+          ref: 21d7edf9ac1f796de03d6a3185a4b8b66aa0c992
+          path: guard
+          persist-credentials: false
+          sparse-checkout: |
+            qa/src/gametest
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: microsoft
+      - name: Original shader, unchanged pixel tests, calibrated network guard
+        working-directory: product
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "24388f4dd769bca776479b5f4867daf15571f1b4"
+          test "$(git -C ../fixture rev-parse HEAD)" = "dbe8f6c8980d0dfb49f6fbe88a530c97da538be9"
+          test "$(git -C ../guard rev-parse HEAD)" = "21d7edf9ac1f796de03d6a3185a4b8b66aa0c992"
+          sudo apt-get update -qq
+          sudo apt-get install -qy --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1 python3-pil
+          echo '127.0.0.1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts >/dev/null
+          mkdir -p qa qa-mods client-smoke-logs
+          cp ../fixture/qa/{client-smoke.gradle,check_normal_frames.py,download-official.py} qa/
+          cp -r ../fixture/qa/iris-fixture qa/
+          cp -r ../fixture/src/gametest src/
+          guardbase=../guard/qa/src/gametest
+          j=java/net/developer/chromavisuals
+          mkdir -p src/gametest/$j/{client/gui,qa/mixin}
+          cp "$guardbase/$j/client/gui/ShortcutProbe.java" "src/gametest/$j/client/gui/"
+          cp "$guardbase/$j/qa/mixin/SocialExchangeGuard.java" "src/gametest/$j/qa/mixin/"
+          cp "$guardbase/resources/shortcut-qa.mixins.json" src/gametest/resources/
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('src/gametest/java/net/developer/chromavisuals/qa/ChromaFrameProbe.java')
+          s=p.read_text()
+          def once(old,new):
+              global s
+              assert s.count(old)==1,old
+              s=s.replace(old,new)
+          once('friends.11','friends.13')
+          once('import java.nio.file.Files;', '''import java.nio.file.Files;
+          import net.developer.chromavisuals.friends.SocialClient;
+          import net.developer.chromavisuals.client.gui.ShortcutProbe;''')
+          source=Path('../guard/qa/src/gametest/java/net/developer/chromavisuals/client/gui/MigrationProof.java').read_text()
+          method=source[source.index(' static void guard(){'):source.index(' static void options(')].replace('ok(','require(')
+          once('    @Override public void runTest',method+'\n    @Override public void runTest')
+          once('ctx.waitForScreen(TitleScreen.class);','ctx.waitForScreen(TitleScreen.class); ctx.runOnClient(mc->guard());')
+          once('System.out.println("CV_FRAME_PROBE_FINISHED");','''ctx.runOnClient(mc->{
+                  require(ShortcutProbe.CALLS.get()==0 && !SocialClient.enabled(),"unexpected Social exchange");
+                  require(!Files.exists(FabricLoader.getInstance().getGameDir().resolve(".chromavisuals-private/social.json")),"credential file created");
+              });
+              System.out.println("CV_ACTIVE_SOCIAL_GUARD calibrated count=0 enabled=false credential=false");
+              System.out.println("CV_FRAME_PROBE_FINISHED");''')
+          p.write_text(s)
+          p=Path('src/gametest/resources/fabric.mod.json')
+          data=json.loads(p.read_text()); assert 'mixins' not in data
+          data['mixins']=['shortcut-qa.mixins.json']; p.write_text(json.dumps(data))
+          PY
+          git diff --exit-code
+          printf '\napply from: "qa/client-smoke.gradle"\n' >> build.gradle
+          sha256sum qa/check_normal_frames.py qa/iris-fixture/shaders/* >client-smoke-logs/fixture-hashes.txt
+          xvfb-run -a -s "-screen 0 1440x900x24" glxinfo -B >client-smoke-logs/graphics.txt
+          python3 qa/download-official.py qa-mods sodium | tee client-smoke-logs/sodium.txt
+          python3 qa/download-official.py qa-mods iris | tee client-smoke-logs/iris.txt
+      - name: Launch exact client, assert shader witnesses and native framebuffer metrics
+        working-directory: product
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dfabric.addMods=$PWD/qa-mods"
+          timeout --signal=TERM --kill-after=15s 540s xvfb-run -a -s "-screen 0 1440x900x24" ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee runner.log
+          for marker in 'CV_FRAME_VERSION chromavisuals=1.0.0-beta.17-friends.13' 'CV_FRAME_VERSION sodium=0.9.2+mc26.1.2' 'CV_FRAME_VERSION iris=1.11.4+mc26.1.2' 'CV_FRAME_SHADER_ACTIVE true' CV_FRAME_DISCONNECT_CLEAN CV_FRAME_PROBE_FINISHED CV_PACK_BUILTIN_GUARD_PASS 'CV_ACTIVE_SOCIAL_GUARD calibrated count=0 enabled=false credential=false'; do
+            grep -F "$marker" runner.log | tee -a client-smoke-logs/markers.txt
+          done
+          if grep -E 'Missing program chromavisuals:pipeline/sky_glow|ChromaVisuals.*(render batch failed|Could not discard|Render layer .* failed|turned off|Iris sky program could not be assigned)' runner.log; then exit 1; fi
+          /usr/bin/python3 qa/check_normal_frames.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: friends13-active-iris-measurements
+          retention-days: 7
+          path: |
+            product/client-smoke-logs/
+            product/build/run/clientGameTest/cv-normal-frames/
