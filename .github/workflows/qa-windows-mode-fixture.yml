@@ -1,4 +1,4 @@
-name: Windows and Linux real Git mode fixture
+name: Portable package fixtures and vendor input bytes
 on:
   push:
     branches: [qa/friends13-git-mode-fixture-28dec]
@@ -6,13 +6,25 @@ permissions:
   contents: read
 jobs:
   fixture:
+    name: ${{ matrix.mode }} / ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-24.04]
+        include:
+          - {os: windows-2022, mode: canonical}
+          - {os: ubuntu-24.04, mode: canonical}
+          - {os: windows-2022, mode: vendor-attribute}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 7
+    timeout-minutes: 8
     steps:
+      - name: Use exact canonical Git worktree on both platforms
+        if: matrix.mode == 'canonical'
+        shell: bash
+        run: git config --global core.autocrlf false
+      - name: Reproduce common Windows automatic CRLF conversions
+        if: matrix.mode == 'vendor-attribute'
+        shell: bash
+        run: git config --global core.autocrlf true
       - uses: actions/checkout@v6
         with:
           ref: d3f4932b01b7faadddf5187d5f7d524c7b6e758f
@@ -20,14 +32,27 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - name: Verify precise patch and run original strict checks
+      - name: Demonstrate upstream-byte protection without weakening the check
+        if: matrix.mode == 'vendor-attribute'
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=src/main/resources/META-INF/licenses/jlayer-1.0.1/LGPL-2.0.txt
+          vendor=cc535c21133c895b56b374c8a1dc1eb948d99003ed2b47372069456b62f42b24
+          before=$(sha256sum "$f" | cut -d' ' -f1)
+          test "$before" != "$vendor"
+          printf '%s -text\n' "$f" >> .git/info/attributes
+          git checkout-index --force -- "$f"
+          after=$(sha256sum "$f" | cut -d' ' -f1)
+          test "$after" = "$vendor"
+          echo "CV_VENDOR_BYTE_GUARD converted=$before preserved=$after"
+      - name: Run original strict verifier and fixture checks on host Python and Git
         shell: bash
         env:
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = 'd3f4932b01b7faadddf5187d5f7d524c7b6e758f'
-          test "$(git diff --name-only HEAD~0 d3f4932b01b7faadddf5187d5f7d524c7b6e758f)" = ''
           python -B -m unittest discover -s scripts -p 'test_verify_*_jar.py' -v
           python -B -m unittest discover -s scripts -p 'test_package_release_candidate.py' -v
           echo "CV_NATIVE_GIT_MODE_FIXTURE_PASS os=$RUNNER_OS head=$(git rev-parse HEAD)"
