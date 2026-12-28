@@ -40,12 +40,13 @@ public final class JournalUiProof implements FabricClientGameTest {
         for(var b:bs)if(!journal(b.label)&&!next(b.label)&&!prev(b.label))ok(!b.overlaps(open),"journal covers vanilla "+b);
         var original=ctx.computeOnClient(mc->mc.screen);
         var forward=bs.stream().filter(b->b.active&&next(b.label)).findFirst();
-        if(forward.isPresent()){String before=open.label;click(forward.get(),1);var after=find(b->journal(b.label));ok(!before.equals(after.label),"title Next did not change page label "+before);shot(tag+"-title-next");click(find(b->b.active&&b.label.equals("<")),1);open=find(b->journal(b.label));ok(open.label.equals(before),"title previous did not restore first page");}
+        if(tag.contains("mid")) ok(forward.isPresent(),"No inline second page at 960x400");
+        if(forward.isPresent()){String before=open.label;click(forward.get(),1);var after=find(b->journal(b.label));ok(!before.equals(after.label),"title Next did not change page label "+before);shot(tag+"-title-next");click(find(b->b.active&&b.label.equals("<")),1);open=find(b->journal(b.label));ok(open.label.equals(before),"title previous did not restore first page");System.out.println("CV_JOURNAL_INLINE_ROUNDTRIP "+tag+" "+before+" -> "+after.label+" -> "+open.label);}
         click(open,1);reader();within(tag+"-reader");checkReader(tag);shot(tag+"-reader");
         var n=buttons().stream().filter(b->b.active&&next(b.label)).findFirst();
         if(n.isPresent()){click(n.get(),1);reader();ok(page()==1,"reader Next did not change page");shot(tag+"-reader-next");var p=find(b->b.active&&b.label.equals("<"));click(p,1);reader();ok(page()==0,"reader previous did not return to first page");}
         var archive=find(b->Set.of("archive","архив").contains(b.label.toLowerCase(Locale.ROOT)));click(archive,1);reader();int pages=ctx.computeOnClient(mc->((List<?>)read(mc.screen,"pages")).size());for(int i=1;i<pages;i++){var nb=find(b->b.active&&next(b.label));click(nb,1);ok(page()==i,"archive stalled before last page");}ok(buttons().stream().filter(b->next(b.label)).noneMatch(Bounds::active),"last page allows overflow");shot(tag+"-archive-last");
-        ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);ctx.waitFor(mc->mc.screen==original,80);
+        if(tag.contains("mid")){click(find(b->b.label.equals("Back")),1);}else{ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);}ctx.waitFor(mc->mc.screen==original,80);
     }
     int page(){return ctx.computeOnClient(mc->(Integer)read(mc.screen,"page"));}
     void checkReader(String tag){ctx.runOnClient(mc->{var s=mc.screen;int x=(int)read(s,"x"),y=(int)read(s,"y"),w=(int)read(s,"w"),h=(int)read(s,"h");ok(x>=0&&y>=0&&x+w<=s.width&&y+h<=s.height,"reader outside screen");ok(h<=Math.ceil(s.height*.7),"height exceeds 70%: "+h+"/"+s.height);System.out.println("CV_JOURNAL_READER_BOUNDS "+tag+" x="+x+" y="+y+" width="+w+" height="+h+" screen="+s.width+"x"+s.height);});}
@@ -62,6 +63,7 @@ public final class JournalUiProof implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext c){ctx=c;ctx.waitForScreen(TitleScreen.class);
         ctx.runOnClient(mc->{ModConfig.descriptionsRussian=false;ModConfig.menuSize=0;ModConfig.menuUiScale=1;ModConfig.menuTheme=0;ModConfig.dock=0;mc.options.guiScale().set(1);});
         ctx.getInput().resizeWindow(1280,720);title("01-en-large");
+        ctx.getInput().resizeWindow(960,400);title("05-en-mid");
         ctx.runOnClient(mc->{mc.options.guiScale().set(2);ModConfig.descriptionsRussian=true;});ctx.getInput().resizeWindow(640,480);title("02-ru-small");
         try(TestSingleplayerContext world=ctx.worldBuilder().create()){world.getClientLevel().waitForChunksRender();ctx.waitFor(mc->mc.screen==null&&mc.player!=null,200);fromWorld("03-ru-small");
           ctx.runOnClient(mc->{mc.options.guiScale().set(1);ModConfig.descriptionsRussian=false;});ctx.getInput().resizeWindow(1280,720);ctx.waitTicks(10);fromWorld("04-en-large");}
