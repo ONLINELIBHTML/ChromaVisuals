@@ -25,6 +25,8 @@ class CandidateChecks(unittest.TestCase):
         self.put(".github/workflows/check.yml", b"name: check\n")
         self.put("gradlew", b"#!/bin/sh\n").chmod(0o755)
         self.run_git("add", ".")
+        # NTFS chmod does not convey Git executable metadata; seed the real index.
+        self.run_git("update-index", "--chmod=+x", "--", "gradlew")
         self.run_git("-c", "user.name=Fixture", "-c", "user.email=fixture@invalid.example",
                      "commit", "-qm", "Fixture")
         self.head = pack.clean_head(self.root)
