@@ -12,7 +12,9 @@ A build that passes the package checks is not yet a GPU-tested release.
 1. Создайте отдельный экземпляр Minecraft **Java Edition 26.1.2** в привычном
    лаунчере. Используйте Java 25 и Fabric Loader 0.19.5+ для этой версии игры;
    рекомендуемые версии сборки указаны в gradle.properties. Установите совместимый
-   Fabric API. Minecraft 1.21.x, Bedrock, Forge/NeoForge не заявлены совместимыми.
+   Fabric API. Loader 0.19.5 — нижняя граница из метаданных, а не отдельно
+   протестированная конфигурация этого кандидата. Рекомендуем версию сборки 0.20.1.
+   Minecraft 1.21.x, Bedrock, Forge/NeoForge не заявлены совместимыми.
 2. Закройте игру. В папку mods экземпляра добавьте runtime-файл
    ChromaVisuals-<version>.jar. Не устанавливайте -sources.jar, ZIP артефакта
    Actions или одновременно две версии мода. Установку выполняйте из официальных
@@ -38,7 +40,9 @@ A build that passes the package checks is not yet a GPU-tested release.
 
 1. Create a separate **Minecraft Java Edition 26.1.2** instance in your usual
    launcher. Use Java 25, Fabric Loader 0.19.5+ and a compatible Fabric API.
-   See gradle.properties for build versions. Minecraft 1.21.x, Bedrock, Forge and
+   Loader 0.19.5 is the declared minimum, not a separately tested combination
+   for this candidate. Prefer the build's 0.20.1; see gradle.properties.
+   Minecraft 1.21.x, Bedrock, Forge and
    NeoForge compatibility is not claimed.
 2. Exit the game. Put the runtime ChromaVisuals-<version>.jar in that instance's
    mods folder; do not install the sources JAR, the Actions ZIP, or multiple
@@ -222,15 +226,24 @@ RU: кнопка замера находится в **J → Studio → Chroma En
 
 ## 4. Distribution gate / Выпуск и распространение
 
-RU: мод сейчас бесплатный. Для его функций не требуются подписка, ключ
-или отдельная учётная запись ChromaVisuals (обычная лицензия Minecraft
-остаётся отдельной). Доступ бесплатный, но это не открытая лицензия на
+RU: мод бесплатный. Для локальных визуалов и HUD не нужны подписка, ключ
+или регистрация в ChromaVisuals. Обычная лицензия Minecraft остаётся отдельной.
+Для переписки откройте **J → Друзья**. Если Chroma Social выключен, открытие меню
+не подключает к сервису. При первом явном подключении создаётся профиль
+с игровым ником, указанным клиентом; сервис не
+подтверждает владение этим ником. Переписка не имеет сквозного шифрования,
+поэтому оператор сервиса может её читать. Доступ бесплатный, но это не открытая лицензия на
 код или ресурсы. Условия проекта — [LICENSE](../LICENSE): авторы сохраняют
 права; получать мод и ссылаться на официальный файл можно, перепубликовывать
 без разрешения нельзя. Сохраняйте лицензии сторонних компонентов.
 
-EN: the mod is free at this stage, with no required ChromaVisuals subscription,
-license key or account. Minecraft's own license is separate. Free access is not
+EN: the mod is free. Local visuals and HUD features need no subscription, key
+or ChromaVisuals registration. Minecraft's own license is separate. For chat,
+open **J → Friends**. If the optional Chroma Social service is off, opening the menu
+does not connect it. Your first explicit connection creates a service profile
+for the Minecraft nickname supplied by the client; the service
+does not verify ownership of that nickname. Chats are not end-to-end encrypted
+and can be read by the service operator. Free access is not
 an open-source license. Follow [LICENSE](../LICENSE), including the restrictions
 on redistribution; retain all bundled third-party licensing obligations.
 
