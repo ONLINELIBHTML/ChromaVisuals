@@ -1,0 +1,33 @@
+name: Windows and Linux real Git mode fixture
+on:
+  push:
+    branches: [qa/friends13-git-mode-fixture-28dec]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: d3f4932b01b7faadddf5187d5f7d524c7b6e758f
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Verify precise patch and run original strict checks
+        shell: bash
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'd3f4932b01b7faadddf5187d5f7d524c7b6e758f'
+          test "$(git diff --name-only HEAD~0 d3f4932b01b7faadddf5187d5f7d524c7b6e758f)" = ''
+          python -B -m unittest discover -s scripts -p 'test_verify_*_jar.py' -v
+          python -B -m unittest discover -s scripts -p 'test_package_release_candidate.py' -v
+          echo "CV_NATIVE_GIT_MODE_FIXTURE_PASS os=$RUNNER_OS head=$(git rev-parse HEAD)"
