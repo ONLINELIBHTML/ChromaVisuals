@@ -1,0 +1,14 @@
+{
+  "Aura": {
+    "enabled": "true",
+    "Shape": "4",
+    "Particle": "0",
+    "Color": "24,70,110,150,c",
+    "Rainbow": "false",
+    "Radius": "0.8000",
+    "Speed": "1.0000",
+    "In First Person": "false",
+    "Aura Finish": "2",
+    "__key": "78"
+  }
+}

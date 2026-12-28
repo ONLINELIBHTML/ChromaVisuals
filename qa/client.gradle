@@ -1,1 +1,1 @@
-fabricApi { configureTests { createSourceSet = true; modId = "chromavisuals-journal-qa"; enableGameTests = false; enableClientGameTests = true; eula = false } }
+fabricApi { configureTests { createSourceSet = true; modId = "chromavisuals-migration-qa"; enableGameTests = false; enableClientGameTests = true; eula = false } }

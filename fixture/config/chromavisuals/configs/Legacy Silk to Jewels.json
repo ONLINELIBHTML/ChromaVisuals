@@ -1,0 +1,28 @@
+{
+  "modConfig": {
+    "hudEnabled": true,
+    "hudOpacity": 1.0,
+    "hudSyncAccent": true,
+    "menuAccentR": 81,
+    "menuAccentG": 0,
+    "menuAccentB": 238,
+    "menuAnimationSpeed": 1.0,
+    "menuBackgroundDim": 153,
+    "menuUiScale": 0.8,
+    "autoDeathWaypoint": true
+  },
+  "modules": {
+    "Aura": {
+      "enabled": true,
+      "Shape": "4",
+      "Particle": "0",
+      "Color": "24,70,110,150,c",
+      "Rainbow": "false",
+      "Radius": "0.8000",
+      "Speed": "1.0000",
+      "In First Person": "false",
+      "Aura Finish": "2",
+      "__key": "78"
+    }
+  }
+}

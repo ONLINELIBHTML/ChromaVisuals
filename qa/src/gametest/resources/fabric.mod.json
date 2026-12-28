@@ -1,16 +1,18 @@
 {
   "schemaVersion": 1,
-  "id": "chromavisuals-journal-qa",
-  "version": "1.0.0",
-  "name": "ChromaVisuals QA: direct Friends",
+  "id": "chromavisuals-migration-qa",
+  "version": "1.0",
   "environment": "client",
   "depends": {
     "chromavisuals": "*",
     "fabric-client-gametest-api-v1": "*"
   },
   "entrypoints": {
+    "preLaunch": [
+      "net.developer.chromavisuals.qa.MigrationSeed"
+    ],
     "fabric-client-gametest": [
-      "net.developer.chromavisuals.client.gui.JournalUiProof"
+      "net.developer.chromavisuals.client.gui.MigrationProof"
     ]
   },
   "mixins": [
