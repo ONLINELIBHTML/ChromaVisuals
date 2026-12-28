@@ -11,7 +11,7 @@ jobs:
     env:
       EXPECTED_COMMIT: 24388f4dd769bca776479b5f4867daf15571f1b4
       PYTHONUTF8: '1'
-      GRADLE_USER_HOME: '${{ runner.temp }}\cv-gradle'
+      GRADLE_USER_HOME: 'D:\cv-gradle'
     steps:
       - name: Preserve Git blob bytes in the Windows worktree
         shell: pwsh
