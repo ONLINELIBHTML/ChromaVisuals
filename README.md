@@ -1,6 +1,6 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия этой ветки: **1.0.0-beta.17-friends.11** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия этой ветки: **1.0.0-beta.17-friends.12** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
@@ -8,6 +8,8 @@
 Неофициальный мод, не связан с Mojang или Microsoft. / Unofficial mod, not associated with Mojang or Microsoft.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
+
+**Friends.12 · Журнал изменений / Changelog.** На главном экране Minecraft журнал находится слева вверху. Откройте «Читать» (на маленьком экране нажмите плашку) или кнопку **J → Изменения** прямо в мире. Стрелки листают страницы; «Архив» открывает прошлые версии. Данные встроены в JAR, интернет не нужен. / Open the upper-left release notes on the title screen or choose **J → Changelog** in-world. Use the arrows to page through notes and Archive for older versions. No network required. [Как обновить журнал / Authoring & checks](docs/CHANGELOG.md).
 
 **Friends.11** — тестовая сборка для Minecraft 26.1.2. В `J → Friends` перетаскивай окна списка друзей и Chroma Social за заголовок; ПКМ возвращает их в центр. Крылья Jewels закреплены на корпусе, а не на направлении взгляда. У China Hat корпус в стилях Color, Gradient, Neon и Glass рисуется из 32 четырёхугольников вместо 192; у Hacker и Galaxy исправлен стык, а звёзды Galaxy мерцают в фиксированных точках. Ползунок прозрачности цветов неба и тумана теперь смешивает оттенок с исходным цветом; прозрачность сияния и ночного горизонта учитывается при отрисовке. Сеть, аккаунты и сервер друзей эта версия не меняет. Нижний край свечения горизонта плавно затухает вместо резкой полосы.
 
@@ -23,7 +25,7 @@
 
 ## Быстрый старт / Quick start
 
-**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Точная сборка Friends.11 / Exact Friends.11 build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52062437983) · [Соответствующие исходники / Matching source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/bb73acc74a189a4cbf9c1ac6f7174975936d8986). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
+**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Предыдущая сборка Friends.11 / Previous Friends.11 build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52062437983) · [Соответствующие исходники / Matching source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/bb73acc74a189a4cbf9c1ac6f7174975936d8986). Это сборка для тестеров, не общедоступный релиз. / This is a tester build, not a public release.
 
 **RU**
 1. Создайте отдельный экземпляр **Minecraft Java Edition 26.1.2** с Java 25 и Fabric Loader 0.19.5+. Проверенная сборка: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. На сервер мод ставить не нужно.

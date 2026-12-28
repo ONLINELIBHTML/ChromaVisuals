@@ -69,6 +69,7 @@ public class MyModMenuScreen extends MenuScreenBase {
     }
 
     private static final int STATUS_H = 18;
+    private static final int JOURNAL_W = 74;
     private static final int FOOTER_H = 43;
     private static final String VERSION = BuildInfo.VERSION;
     /** Цвет точки у каждой вкладки (как цветные маркеры в боковом меню). */
@@ -158,6 +159,9 @@ public class MyModMenuScreen extends MenuScreenBase {
             this.addFixed(new Widgets.Button(tr("ЗАКРЫТЬ", "CLOSE MENU"), Widgets.Button.DANGER, this::onClose),
                     this.winX + 10, this.winY + this.winH - STATUS_H - 30, this.sideW - 20, 20);
         }
+        this.addFixed(new Widgets.Button(tr("Изменения", "Changelog"), Widgets.Button.NEUTRAL,
+                () -> Minecraft.getInstance().setScreen(new net.developer.chromavisuals.client.gui.changelog.ChangelogScreen(this))),
+                this.winX + this.winW - JOURNAL_W - 5, this.winY + this.winH - STATUS_H + 1, JOURNAL_W, STATUS_H - 2);
         this.refreshBadges();
         this.rebuildContent();
     }
@@ -1150,7 +1154,7 @@ public class MyModMenuScreen extends MenuScreenBase {
         String where = this.openModule != null ? this.openModule.name() : this.searching() ? tr("Поиск", "Search") : net.developer.chromavisuals.Translations.ui(this.currentTab().displayName());
         String status = where + "  ·  FPS: " + mc.getFps() + "  ·  "
                 + tr("Вкл.: ", "On: ") + this.enabledCount + "  ·  " + tr("Пинг: ", "Ping: ") + ping;
-        UiTheme.textFit(g, font, status, this.winX + 12, sy + (STATUS_H - font.lineHeight) / 2 + 1, this.winW - 24, UiTheme.TEXT_FAINT);
+        UiTheme.textFit(g, font, status, this.winX + 12, sy + (STATUS_H - font.lineHeight) / 2 + 1, this.winW - 24 - JOURNAL_W, UiTheme.TEXT_FAINT);
     }
 
     private void clearSearch() {

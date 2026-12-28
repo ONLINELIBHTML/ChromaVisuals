@@ -1,6 +1,6 @@
 # ChromaVisuals — release-кандидат / release candidate
 
-Этот чек-лист относится к Minecraft Java Edition **26.1.2** и кандидату beta.16 RC.5.
+Этот чек-лист относится к Minecraft Java Edition **26.1.2** и текущей тестовой сборке: её версия берётся из `gradle.properties`, SHA коммита указывается в `build-manifest.json`.
 Он описывает критерии выпуска, **а не подтверждённые результаты тестов в игре**.
 A build that passes the package checks is not yet a GPU-tested release.
 
@@ -81,11 +81,15 @@ Redacted screenshot or relevant log excerpt / Очищенный скриншо�
 
 For CI and local developers (Python **3.11+**, JDK 25):
 
+    python3 -B scripts/verify_changelog.py
     ./gradlew build
     python3 -B scripts/qa/assist_fixture.py
     python3 -B -m unittest discover -s scripts -p 'test_verify_*_jar.py'
     python3 -B scripts/verify_release_jar.py
     python3 -B scripts/verify_source_jar.py
+    python3 -B -m unittest discover -s scripts -p 'test_package_release_candidate.py' -v
+    python3 -B scripts/package_release_candidate.py
+    (cd build/candidate-bundle && sha256sum -c SHA256SUMS)
 
 Run from the repository root. On Windows use gradlew.bat and the corresponding
 Python 3.11+ command. The verifier defaults to the exact runtime filename
@@ -107,6 +111,27 @@ Source JAR verification additionally checks every Git-tracked src/main Java file
 RU: команды выше проверяют готовый runtime JAR и соответствие архива исходников рабочему дереву точного коммита. После
 ./gradlew build их нужно запускать **до** выгрузки артефакта в CI. Совпадение
 SHA-256 подтверждает байты, а не работоспособность эффекта на GPU.
+
+### Что получает тестер / Tester handoff
+
+В `Artifacts` одного успешного запуска: устанавливаемый JAR, соответствующий
+`-sources.jar`, ZIP всего исходного проекта, `build-manifest.json` с SHA
+коммита и `SHA256SUMS`. В папку `mods` устанавливается только обычный JAR.
+Упаковщик берёт содержимое ZIP из Git выбранного коммита, сверяет имена,
+байты и права всех файлов. Локальные нетрекнутые файлы не включаются. Для
+новой попытки выберите пустой путь назначения через `--out` (сама директория
+не должна существовать). Автоматическая сборка не публикует GitHub Release,
+не разворачивает сетевой сервис и не заменяет проверку живого меню/GPU.
+
+The manifest records the checked-out commit, mod/Minecraft versions, and artifact
+sizes and SHA-256 digests. Install **only** the runtime JAR. The full-source ZIP
+also includes build scripts, resources, tests and docs. A clean tracked checkout
+and fresh output directory are required. Add `[verify-source-zip]` to the pushed head commit message for a release-candidate
+smoke test: before upload CI extracts the full ZIP outside the checkout, runs an
+offline Gradle build using the runner’s warmed dependency cache and verifies the
+rebuilt runtime. Ordinary pushes skip this extra build. The hashes detect byte changes; they
+are not signatures or proof that rebuilding later with a snapshot toolchain will
+produce an identical binary. Public release remains a separate manual decision.
 
 ## 3. Воспроизводимая матрица / Repeatable acceptance matrix
 

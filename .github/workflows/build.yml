@@ -6,9 +6,13 @@
 name: build
 on: [pull_request, push]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: checkout repository
         uses: actions/checkout@v6
@@ -21,6 +25,8 @@ jobs:
           distribution: 'microsoft'
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
+      - name: validate bilingual release notes
+        run: python3 -B scripts/verify_changelog.py
       - name: build
         run: ./gradlew build
       - name: test social relay failures and isolated profile persistence
@@ -37,8 +43,24 @@ jobs:
         run: python3 -B scripts/verify_release_jar.py
       - name: verify exact sources JAR
         run: python3 -B scripts/verify_source_jar.py
-      - name: capture build artifacts
+      - name: test candidate packaging and build exact source bundle
+        run: |
+          python3 -B -m unittest discover -s scripts -p 'test_package_release_candidate.py' -v
+          python3 -B scripts/package_release_candidate.py --expected-commit "$GITHUB_SHA"
+          (cd build/candidate-bundle && sha256sum -c SHA256SUMS)
+      - name: rebuild from the packaged source ZIP (opt-in release gate)
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-source-zip]')
+        run: |
+          src="$RUNNER_TEMP/chroma-source-rebuild"
+          mkdir "$src"
+          unzip -q build/candidate-bundle/*-full-source.zip -d "$src"
+          cd "$src"
+          test ! -e .git && test -x ./gradlew
+          ./gradlew --offline --console=plain build
+          python3 -B scripts/verify_release_jar.py
+      - name: capture verified tester artifacts (not a public release)
         uses: actions/upload-artifact@v7
         with:
           name: Artifacts
-          path: build/libs/
+          path: build/candidate-bundle/
+          if-no-files-found: error

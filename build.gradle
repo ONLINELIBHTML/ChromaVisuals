@@ -145,3 +145,12 @@ def discordPrivacyChecks = tasks.register('discordPrivacyChecks', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 check.dependsOn discordPrivacyChecks
+
+def journalContractChecks = tasks.register('journalContractChecks', JavaExec) {
+    dependsOn checksClasses
+    classpath = sourceSets.checks.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'net.developer.chromavisuals.client.gui.changelog.JournalContractChecks'
+    enableAssertions = true
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+check.dependsOn journalContractChecks

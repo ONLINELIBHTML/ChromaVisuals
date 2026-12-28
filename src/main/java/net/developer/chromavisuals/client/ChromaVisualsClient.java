@@ -85,6 +85,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
     public void onInitializeClient() {
 
         registerModules();
+        net.developer.chromavisuals.client.gui.changelog.TitleJournal.register();
         net.developer.chromavisuals.api.module.FeatureGroups.install();
         net.developer.chromavisuals.module.pvp.CombatTracker.register();
 

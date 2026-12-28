@@ -1,0 +1,70 @@
+[
+  {
+    "version": "1.0.0-beta.17-friends.12",
+    "label": "Friends.12",
+    "entries": [
+      {
+        "ru": "Под плашкой Chroma Visuals на главном экране появился журнал изменений.",
+        "en": "The title screen now shows release notes beneath the Chroma Visuals badge."
+      },
+      {
+        "ru": "В меню J кнопка «Изменения» открывает тот же журнал, не выходя из мира.",
+        "en": "Open Changelog from the J menu without leaving your world."
+      },
+      {
+        "ru": "Длинные списки разбиты на страницы; прошлые версии доступны в архиве.",
+        "en": "Long notes are paged. Earlier versions are available in the archive."
+      }
+    ]
+  },
+  {
+    "version": "1.0.0-beta.17-friends.11",
+    "label": "Friends.11",
+    "entries": [
+      {
+        "ru": "Окна друзей и Chroma Social можно перетащить за заголовок. ПКМ возвращает их в центр.",
+        "en": "Drag either Friends window by its title. Right-click the title to center it."
+      },
+      {
+        "ru": "Крылья Jewels поворачиваются вместе с корпусом, а не вслед за взглядом.",
+        "en": "Jewel wings follow your torso instead of turning with your head."
+      },
+      {
+        "ru": "Четыре стиля China Hat используют меньше граней. У Hacker и Galaxy устранён шов; звёзды Galaxy больше не скачут.",
+        "en": "Four China Hat styles use fewer quads. Hacker and Galaxy patterns meet at the seam; Galaxy stars no longer jump."
+      },
+      {
+        "ru": "Прозрачность неба, тумана, сияния и горизонта учитывается при отрисовке. Ночной горизонт плавно затухает.",
+        "en": "Sky, fog, aurora and horizon effects honor the selected opacity. The night horizon fades out smoothly."
+      }
+    ]
+  },
+  {
+    "version": "1.0.0-beta.17-friends.10",
+    "label": "Friends.10",
+    "entries": [
+      {
+        "ru": "После успешной синхронизации Chroma Social убирает устаревшее сообщение о недоступности.",
+        "en": "Chroma Social clears the temporary outage message after a successful sync."
+      },
+      {
+        "ru": "Если отключение не удалось сохранить, опрос прекращается до конца сеанса. Запись можно повторить без подключения.",
+        "en": "If a disconnect cannot be saved, polling stops for the session. Retry the local save without reconnecting."
+      }
+    ]
+  },
+  {
+    "version": "1.0.0-beta.17-friends.9",
+    "label": "Friends.9",
+    "entries": [
+      {
+        "ru": "При выходе в главное меню Motion Art очищает следы и ссылки на прошлый мир.",
+        "en": "Motion Art clears its trails and releases the old world at the title screen."
+      },
+      {
+        "ru": "Winter и Particle Theme очищают данные прошлой сессии. Выбранные эффекты и настройки сохраняются.",
+        "en": "Winter and Particle Theme release old session data without turning off your effects or resetting settings."
+      }
+    ]
+  }
+]
