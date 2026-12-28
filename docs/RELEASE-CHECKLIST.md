@@ -12,8 +12,10 @@ A build that passes the package checks is not yet a GPU-tested release.
 1. Создайте отдельный экземпляр Minecraft **Java Edition 26.1.2** в привычном
    лаунчере. Используйте Java 25 и Fabric Loader 0.19.5+ для этой версии игры;
    рекомендуемые версии сборки указаны в gradle.properties. Установите совместимый
-   Fabric API. Loader 0.19.5 — нижняя граница из метаданных, а не отдельно
-   протестированная конфигурация этого кандидата. Рекомендуем версию сборки 0.20.1.
+   Fabric API. Loader 0.19.5 — нижняя граница из метаданных; Friends.13 прошла
+   [отдельный smoke-тест](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52329156618)
+   с Fabric API 0.155.5+26.1.2 на программном GPU (главный экран, J и одиночный мир).
+   Рекомендуем версию сборки 0.20.1; это не проверка всех эффектов и модпаков.
    Minecraft 1.21.x, Bedrock, Forge/NeoForge не заявлены совместимыми.
 2. Закройте игру. В папку mods экземпляра добавьте runtime-файл
    ChromaVisuals-<version>.jar. Не устанавливайте -sources.jar, ZIP артефакта
@@ -40,8 +42,10 @@ A build that passes the package checks is not yet a GPU-tested release.
 
 1. Create a separate **Minecraft Java Edition 26.1.2** instance in your usual
    launcher. Use Java 25, Fabric Loader 0.19.5+ and a compatible Fabric API.
-   Loader 0.19.5 is the declared minimum, not a separately tested combination
-   for this candidate. Prefer the build's 0.20.1; see gradle.properties.
+   Loader 0.19.5 is the declared minimum; Friends.13 passed a
+   [separate smoke test](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52329156618)
+   with Fabric API 0.155.5+26.1.2 on a software GPU (title, J menu and single-player).
+   Prefer the build's 0.20.1; this does not test every effect or modpack.
    Minecraft 1.21.x, Bedrock, Forge and
    NeoForge compatibility is not claimed.
 2. Exit the game. Put the runtime ChromaVisuals-<version>.jar in that instance's
@@ -134,7 +138,7 @@ and fresh output directory are required. Add `[verify-source-zip]` to the pushed
 smoke test: before upload CI extracts the full ZIP outside the checkout, runs an
 offline Gradle build using the runner’s warmed dependency cache and verifies the
 rebuilt runtime. Ordinary pushes skip this extra build. The hashes detect byte changes; they
-are not signatures or proof that rebuilding later with a snapshot toolchain will
+are not signatures or proof that rebuilding later with different dependencies or JDK will
 produce an identical binary. Public release remains a separate manual decision.
 
 ## 3. Воспроизводимая матрица / Repeatable acceptance matrix
