@@ -104,6 +104,10 @@ public class MinimapPixelChecks {
     }
 
     private static void lifetime() {
+        check(!MinimapLifetime.hudHidden(false, true), "visible HUD must keep scanning");
+        check(MinimapLifetime.hudHidden(true, true), "F1 alone must suspend");
+        check(MinimapLifetime.hudHidden(false, false), "Chroma HUD switch alone must suspend");
+        check(MinimapLifetime.hudHidden(true, false), "both hidden must suspend");
         Object p=new Object(), first=new Object(), second=new Object();
         check(!MinimapLifetime.detached(p,first,true),"live map must survive");
         check(!MinimapLifetime.detached(p,second,true),"live dimension change is handled by scanner");

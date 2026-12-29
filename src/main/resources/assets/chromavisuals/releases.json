@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.16",
+    "label": "Friends.16",
+    "entries": [
+      {
+        "ru": "Пока HUD скрыт клавишей F1 или выключен в Chroma, миникарта не сканирует рельеф. При возвращении HUD карта обновляется вокруг текущей позиции игрока.",
+        "en": "The minimap stops scanning terrain while F1 hides the HUD or Chroma's HUD is off. Showing the HUD refreshes the map around your current position."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.15",
     "label": "Friends.15",
     "entries": [

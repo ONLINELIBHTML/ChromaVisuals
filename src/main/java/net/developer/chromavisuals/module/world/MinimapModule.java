@@ -111,6 +111,14 @@ public class MinimapModule extends Module implements HudDraggable {
             cleanupTick(mc);
             return;
         }
+        // A hidden map has no consumer (including the HUD editor). Drop the sampled
+        // world/center once, but keep the owned texture for reuse and normal cleanup.
+        // The first visible tick takes a full fresh sample; renderHud cannot show the
+        // old map in between. Do not force GPU uploads if the pixels did not change.
+        if (MinimapLifetime.hudHidden(mc.options.hideGui, ModConfig.hudEnabled)) {
+            if (world != null) reset(false);
+            return;
+        }
         if (world != level) {
             reset(false);
             world = level;
@@ -236,7 +244,7 @@ public class MinimapModule extends Module implements HudDraggable {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null || this.world != mc.level || this.centerX == Integer.MIN_VALUE
-                || mc.options.hideGui || !ModConfig.hudEnabled || this.texture == null) {
+                || MinimapLifetime.hudHidden(mc.options.hideGui, ModConfig.hudEnabled) || this.texture == null) {
             return;
         }
         int s = Math.round(this.size.get());
