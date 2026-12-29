@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.17",
+    "label": "Friends.17",
+    "entries": [
+      {
+        "ru": "Названия биомов в HUD теперь берутся из языка Minecraft и ресурс-паков. Переход между одноимёнными биомами разных модов тоже отображается.",
+        "en": "Biome titles now use the active Minecraft language and resource packs. Transitions between same-path biomes from different namespaces also appear."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.16",
     "label": "Friends.16",
     "entries": [
