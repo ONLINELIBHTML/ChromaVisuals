@@ -12,6 +12,7 @@ jobs:
       matrix:
         include:
           - {mode: baseline, ref: 7a5f4344409e9c41710c1af944384d71a0c0f4a0}
+          - {mode: candidate, ref: b5e7c31cea92dce65e13c9d68f80dc96c8649368}
     env: {LIBGL_ALWAYS_SOFTWARE: '1', ALSOFT_DRIVERS: 'null'}
     steps:
       - uses: actions/checkout@v6
