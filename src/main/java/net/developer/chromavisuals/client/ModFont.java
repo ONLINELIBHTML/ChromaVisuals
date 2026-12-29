@@ -146,10 +146,16 @@ public final class ModFont {
     }
 
     public static void drawBold(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color, boolean shadow) {
+        if (text.isEmpty()) return;
+        if (!net.developer.chromavisuals.client.gui.components.UiTheme.menuActive) {
+            text = net.developer.chromavisuals.Translations.hudText(text);
+        }
+        drawBoldLiteral(g, font, text, x, y, color, shadow);
+    }
+
+    /** Draw already localized names verbatim, without applying Chroma's HUD glossary. */
+    public static void drawBoldLiteral(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color, boolean shadow) {
         if (!text.isEmpty()) {
-            if (!net.developer.chromavisuals.client.gui.components.UiTheme.menuActive) {
-                text = net.developer.chromavisuals.Translations.hudText(text);
-            }
             g.text(font, sequence(text, true), x, y, net.developer.chromavisuals.client.gui.components.UiTheme.readable(color), shadow);
         }
     }

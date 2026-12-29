@@ -119,8 +119,8 @@ public class BiomeTitleModule extends Module {
         pose.pushMatrix();
         pose.translate(cx, cy);
         pose.scale(s, s);
-        ModFont.drawBold(g, mc.font, label, -w / 2 + 1, 1, UiTheme.withAlpha(0xFF000000, alpha * 0.6f), false);
-        ModFont.drawBold(g, mc.font, label, -w / 2, 0, UiTheme.withAlpha(0xFFF4F5FA, alpha), false);
+        ModFont.drawBoldLiteral(g, mc.font, label, -w / 2 + 1, 1, UiTheme.withAlpha(0xFF000000, alpha * 0.6f), false);
+        ModFont.drawBoldLiteral(g, mc.font, label, -w / 2, 0, UiTheme.withAlpha(0xFFF4F5FA, alpha), false);
         int lw = Math.round(w * 0.6f * Math.min(1f, t / 0.2f));
         UiTheme.fill(g, -lw / 2, 11, lw / 2, 12, UiTheme.withAlpha(UiTheme.hudAccent(), alpha));
         pose.popMatrix();
