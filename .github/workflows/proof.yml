@@ -36,6 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXACT"
+          echo "Verified exact product $EXACT ($SCENARIO)"
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1 python3-pil
           echo '127.0.0.1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts >/dev/null
