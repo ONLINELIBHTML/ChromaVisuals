@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.14",
+    "label": "Friends.14",
+    "entries": [
+      {
+        "ru": "Если Chroma Social занят или временно недоступен, повторное нажатие «Подключиться» не отправляет новый запрос раньше времени.",
+        "en": "If Chroma Social is busy or temporarily unavailable, pressing Connect again waits for the retry window instead of sending another request."
+      },
+      {
+        "ru": "При сбое отправки сообщения клиент выдерживает паузу. Сообщение не отправляется повторно само: проверьте историю перед новой попыткой.",
+        "en": "After a temporary outage during a message send, the client waits before contacting the relay again. It never resends the message for you; check the chat history before retrying."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.13",
     "label": "Friends.13",
     "entries": [
