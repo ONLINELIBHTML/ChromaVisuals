@@ -31,9 +31,9 @@ import net.minecraft.world.level.material.MapColor;
  */
 public class MinimapModule extends Module implements HudDraggable {
 
-    private static final int RES = 128;
+    private static final int RES = MinimapViewport.RES;
     /** Запас по краям текстуры: карту можно сдвигать на столько пикселей без перерисовки. */
-    private static final int CROP = 15;
+    private static final int CROP = MinimapViewport.CROP;
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("chromavisuals", "minimap");
 
     private final NumberSetting x = register(new NumberSetting("X", "Horizontal position (-1 = right edge)", -1, 4000, 1, -1, " px"));
@@ -244,20 +244,20 @@ public class MinimapModule extends Module implements HudDraggable {
         int py = Math.round(this.y.get());
         HudStyle.panel(g, px - 3, py - 3, s + 6, s + 6 + (this.coords.get() ? 12 : 0), 1f);
 
-        // Карта строится вокруг клетки игрока; сдвигаем на дробную часть, чтобы не «прыгала»
+        // Keep the on-screen square fixed. Move the source window across the already
+        // scanned guard pixels instead of sliding a cropped quad out of its scissor.
         float z = this.shownZoom;
-        float offX = (float) ((p.getX() - this.centerX - 0.5) / z) * s / (RES - CROP * 2);
-        float offZ = (float) ((p.getZ() - this.centerZ - 0.5) / z) * s / (RES - CROP * 2);
-        int crop = CROP;
+        float u = MinimapViewport.sourceStart(p.getX(), this.centerX, z);
+        float v = MinimapViewport.sourceStart(p.getZ(), this.centerZ, z);
         g.enableScissor(px, py, px + s, py + s);
-        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, Math.round(px - offX), Math.round(py - offZ), crop, crop,
-                s, s, RES - crop * 2, RES - crop * 2, RES, RES, 0xFFFFFFFF);
+        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, px, py, u, v, s, s,
+                MinimapViewport.SPAN, MinimapViewport.SPAN, RES, RES, 0xFFFFFFFF);
         g.disableScissor();
         UiTheme.rrectBorder(g, px, py, s, s, 3, 0x40FFFFFF);
 
         float cx = px + s / 2f;
         float cy = py + s / 2f;
-        float scale = (float) s / ((RES - crop * 2) * z); // пикселей экрана на блок
+        float scale = (float) s / (MinimapViewport.SPAN * z); // пикселей экрана на блок
 
         if (this.waypoints.get()) {
             String dim = mc.level.dimension().identifier().toString();

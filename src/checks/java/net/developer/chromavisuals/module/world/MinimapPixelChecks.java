@@ -114,5 +114,38 @@ public class MinimapPixelChecks {
         check(!MinimapLifetime.detached(p,second,false),"joining world without prior state");
         System.out.println("MinimapLifetime: title, partial teardown, no double disposal, reconnect passed.");
     }
-    public static void main(String[] args) { lifetime(); new MinimapPixelChecks().run(); }
+    private static void viewport() {
+        // Compare both axes' shared sampling rule to a world-coordinate oracle, independent
+        // of the map pixel indexing. Cover every selectable zoom and display size.
+        int cases = 0;
+        for (int zoomStep = 2; zoomStep <= 16; zoomStep++) {
+            float zoom = zoomStep / 4f;
+            int cachedRange = (int) Math.floor(15 * zoom - 1);
+            for (int center : new int[] {-29_999_900, -1, 0, 29_999_900}) {
+                for (int size = 48; size <= 160; size += 4) {
+                    for (int delta = -cachedRange; delta <= cachedRange; delta++) {
+                        for (double fraction : new double[] {0.01, 0.5, 0.99}) {
+                            double player = center + delta + fraction;
+                            float start = MinimapViewport.sourceStart(player, center, zoom);
+                            check(start >= 0 && start + MinimapViewport.SPAN <= 128, "escaped guard band");
+                            for (int screenX : new int[] {0, size / 2, size - 1}) {
+                                double t = (screenX + 0.5) / size;
+                                double readWorld = center + 0.5 + (start + t * MinimapViewport.SPAN - 64) * zoom;
+                                double wantWorld = player + (t - 0.5) * 98 * zoom;
+                                check(Math.abs(readWorld - wantWorld) < 0.00001, "terrain and marker drift");
+                            }
+                            cases++;
+                        }
+                    }
+                }
+            }
+        }
+        check(MinimapViewport.sourceStart(1234.5, 1234, 1) == 15f, "stationary crop moved");
+        check(MinimapViewport.sourceStart(1248.5, 1234, 1) == 29f, "right guard not sampled");
+        check(MinimapViewport.sourceStart(1220.5, 1234, 1) == 1f, "left guard not sampled");
+        check(MinimapViewport.sourceStart(100_000, 0, 0.5f) == 30f, "teleport wrapped right");
+        check(MinimapViewport.sourceStart(-100_000, 0, 4f) == 0f, "teleport wrapped left");
+        System.out.println("MinimapViewport: " + cases + " signed movement/position/zoom/size cases passed.");
+    }
+    public static void main(String[] args) { viewport(); lifetime(); new MinimapPixelChecks().run(); }
 }

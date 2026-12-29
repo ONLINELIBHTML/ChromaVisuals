@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.15",
+    "label": "Friends.15",
+    "entries": [
+      {
+        "ru": "При движении по прямой и по диагонали миникарта больше не открывает пустые полосы по краям: рельеф заполняет всё окно карты.",
+        "en": "Moving straight or diagonally no longer exposes empty strips at the edges of the minimap. Terrain fills the entire map window."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.14",
     "label": "Friends.14",
     "entries": [
