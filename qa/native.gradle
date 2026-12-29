@@ -1,2 +1,2 @@
 
-fabricApi { configureTests { createSourceSet=true; modId='chroma-biome-title-qa'; enableGameTests=false; enableClientGameTests=true; eula=false } }
+fabricApi { configureTests { createSourceSet=true; modId='chroma-font-reload-qa'; enableGameTests=false; enableClientGameTests=true; eula=false } }

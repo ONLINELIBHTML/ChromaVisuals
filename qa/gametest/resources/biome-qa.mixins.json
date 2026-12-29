@@ -1,1 +1,0 @@
-{"required":true,"package":"qa.biome.mixin","compatibilityLevel":"JAVA_25","client":["FontProbe","TitleProbe"],"injectors":{"defaultRequire":1}}
