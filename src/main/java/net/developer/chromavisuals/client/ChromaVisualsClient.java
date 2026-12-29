@@ -84,6 +84,7 @@ public class ChromaVisualsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
 
+        ModFont.registerReloadListener();
         registerModules();
         net.developer.chromavisuals.client.gui.changelog.TitleJournal.register();
         net.developer.chromavisuals.api.module.FeatureGroups.install();

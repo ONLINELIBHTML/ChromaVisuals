@@ -1,11 +1,15 @@
 package net.developer.chromavisuals.client;
 
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.reloader.ResourceReloaderKeys;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.HashMap;
@@ -29,6 +33,18 @@ public final class ModFont {
     private static final int CACHE_LIMIT = 4096;
 
     private ModFont() {
+    }
+
+    /** Widths depend on the loaded fonts; shaped text depends on the active language. */
+    static void registerReloadListener() {
+        ResourceLoader loader = ResourceLoader.get(PackType.CLIENT_RESOURCES);
+        Identifier id = Identifier.fromNamespaceAndPath("chromavisuals", "ui_font_cache");
+        loader.registerReloadListener(id, (ResourceManagerReloadListener) manager -> {
+            WIDTHS.clear();
+            SEQUENCES.clear();
+        });
+        loader.addListenerOrdering(ResourceReloaderKeys.Client.FONTS, id);
+        loader.addListenerOrdering(ResourceReloaderKeys.Client.LANGUAGES, id);
     }
 
     private static Component component(String text, boolean bold) {

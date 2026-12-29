@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.18",
+    "label": "Friends.18",
+    "entries": [
+      {
+        "ru": "После смены ресурс-пака или языка ширина и порядок текста в меню и HUD пересчитываются без перезапуска игры.",
+        "en": "Menu and HUD text widths and visual order now refresh when resource packs or the game language change, without restarting the game."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.17",
     "label": "Friends.17",
     "entries": [
