@@ -1,6 +1,6 @@
 # ChromaVisuals
 
-Авторы: **STRAXVDUSHE**, **x3demco** · Версия этой ветки: **1.0.0-beta.17-friends.16** · Лицензия: **Все права защищены** (см. LICENSE)
+Авторы: **STRAXVDUSHE**, **x3demco** · Версия этой ветки: **1.0.0-beta.17-friends.17** · Лицензия: **Все права защищены** (см. LICENSE)
 
 Клиентский мод для Minecraft **26.1.2** (Fabric): своё меню, информационные панели HUD, визуальные эффекты,
 текст песен в мире и оптимизация для слабых ПК.
@@ -8,6 +8,8 @@
 Неофициальный мод, не связан с Mojang или Microsoft. / Unofficial mod, not associated with Mojang or Microsoft.
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
+
+**Friends.17 · Названия биомов / Biome titles.** При переходе в биом HUD показывает название из текущего языка Minecraft, включая переводы ресурс-паков; если перевода нет, отображается читаемое имя. / When you enter a biome, its title uses Minecraft’s active language and resource-pack translations, with a readable fallback for untranslated biomes.
 
 **Friends.16 · Скрытый HUD / Hidden HUD.** Миникарта приостанавливает сканирование, пока HUD скрыт через F1 или выключен в Chroma. При возвращении HUD карта обновляется в текущем месте на первом игровом тике. / The minimap pauses terrain scans while F1 hides the HUD or Chroma’s HUD is off, then refreshes around your position on the first visible game tick.
 
@@ -33,18 +35,18 @@
 
 ## Быстрый старт / Quick start
 
-**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Тестовая сборка Friends.16 / Friends.16 tester build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52492771506) · [Исходники именно этой сборки / Exact matching source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/9e9e03d80b328ed4c089fc4d2ec1642367287e10). В Artifacts есть обычный JAR, полный ZIP исходников и SHA256SUMS. / Artifacts include the runtime JAR, full source ZIP and SHA256SUMS. Это временный артефакт CI для тестеров, не общедоступный релиз. / This is a temporary CI artifact for testers, not a public release. [Откат на Friends.15 / Friends.15 rollback](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52474365579) · [Friends.15: исходники / source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/66904144e64deb60c404ecfd2fbd3c8c7d36756f). [Friends.14: сборка / older build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52455417317) · [Friends.14: исходники / source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/541a4360cb4b3f9c35cc8c4c3c787a85ffa651cb). [Friends.13: сборка / older build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52327785065). [Откат на Friends.11 / Optional Friends.11 rollback](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52062437983).
+**Какой файл брать? / Which file?** Для игры нужен только обычный JAR. Архив `-sources.jar` нужен для просмотра кода, а не для запуска. / Install the runtime JAR only; keep `-sources.jar` outside `mods`. [Тестовая сборка Friends.17 / Friends.17 tester build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52512513936) · [Исходники именно этой сборки / Exact matching source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/582ccd0a2bc842b7c909e0a9f444541d303b9c0b). В Artifacts есть обычный JAR, полный ZIP исходников и SHA256SUMS. / Artifacts include the runtime JAR, full source ZIP and SHA256SUMS. Это временный артефакт CI для тестеров, не общедоступный релиз. / This is a temporary CI artifact for testers, not a public release. [Откат на Friends.16 / Friends.16 rollback](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52492771506) · [Friends.16: исходники / source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/9e9e03d80b328ed4c089fc4d2ec1642367287e10). [Friends.15: сборка / older build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52474365579) · [Friends.15: исходники / source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/66904144e64deb60c404ecfd2fbd3c8c7d36756f). [Friends.14: сборка / older build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52455417317) · [Friends.14: исходники / source](https://github.com/ONLINELIBHTML/ChromaVisuals/tree/541a4360cb4b3f9c35cc8c4c3c787a85ffa651cb). [Friends.13: сборка / older build](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52327785065). [Откат на Friends.11 / Optional Friends.11 rollback](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52062437983).
 
 **RU**
 1. Создайте отдельный экземпляр **Minecraft Java Edition 26.1.2** с Java 25 и Fabric Loader 0.19.5+. Рекомендуемая проверенная сборка: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. На Friends.13 минимальный Loader 0.19.5 прошёл [отдельный smoke-тест меню и одиночного мира](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52329156618); не гарантирует совместимость любых модпаков. На сервер мод ставить не нужно.
-2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.17-friends.16.jar` (не `-sources.jar`) в папку `mods`
+2. Поместите совместимый Fabric API и `ChromaVisuals-1.0.0-beta.17-friends.17.jar` (не `-sources.jar`) в папку `mods`
    вашего экземпляра игры. Не оставляйте две версии ChromaVisuals; перед тестом сохраните копию конфигов.
 3. Войдите в одиночный мир и нажмите **J**. Для слабого ПК включите Performance → Optimization и выберите **Laptop 4 GB**. Начните без шейдерпака со сценой **Drift** (Studio → Drift → Применить B); если всё ещё тормозит, попробуйте **Potato**. «4 GB» в названии не означает, что Java нужно отдать всю память компьютера.
 
 **EN**
 This free test build requires no subscription or license key. Visuals work without registering for the optional social feature.
 1. Create a separate **Minecraft Java Edition 26.1.2** instance using Java 25 and Fabric Loader 0.19.5+. Recommended tested build: Loader **0.20.1**, Fabric API **0.155.5+26.1.2**. Minimum Loader 0.19.5 passed on Friends.13 a [separate menu and single-player smoke test](https://github.com/ONLINELIBHTML/ChromaVisuals/actions/runs/52329156618); arbitrary modpacks are not guaranteed. No server installation is needed.
-2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.17-friends.16.jar` (not the sources JAR) to your instance's
+2. Add a compatible Fabric API and `ChromaVisuals-1.0.0-beta.17-friends.17.jar` (not the sources JAR) to your instance's
    `mods` folder. Keep just one ChromaVisuals version and back up your configs before testing.
 3. Enter a single-player world and press **J**. On a low-end PC, enable Performance → Optimization and select **Laptop 4 GB**. Start without a shader pack and try **Studio → Drift → Apply B**; if it still stutters, try **Potato**. The profile name is not a recommendation to allocate all 4 GB of system RAM to Java.
 
