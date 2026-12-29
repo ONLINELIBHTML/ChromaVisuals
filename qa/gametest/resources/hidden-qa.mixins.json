@@ -1,0 +1,1 @@
+{"required":true,"minVersion":"0.8","package":"qa.map.mixin","compatibilityLevel":"JAVA_25","client":["MapProbe","PixelProbe","TextureProbe"],"injectors":{"defaultRequire":1}}

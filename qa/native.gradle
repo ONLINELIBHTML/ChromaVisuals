@@ -1,0 +1,2 @@
+
+fabricApi { configureTests { createSourceSet=true; modId='chroma-minimap-hidden-qa'; enableGameTests=false; enableClientGameTests=true; eula=false } }

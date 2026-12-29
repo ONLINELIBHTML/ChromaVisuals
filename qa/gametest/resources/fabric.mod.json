@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"chroma-minimap-hidden-qa","version":"1.0.0","name":"Minimap Hidden Native QA","environment":"client","depends":{"chromavisuals":"*","fabric-client-gametest-api-v1":"*"},"mixins":["hidden-qa.mixins.json"],"entrypoints":{"fabric-client-gametest":["qa.map.HiddenMap"]}}
