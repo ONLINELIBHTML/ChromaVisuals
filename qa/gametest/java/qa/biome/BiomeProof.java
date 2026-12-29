@@ -41,5 +41,7 @@ public final class BiomeProof implements FabricClientGameTest{
  resetView();transition("qa_west:caverns/silver_pine",NEW?"Caverns Silver Pine":"Caverns/silver Pine","translated-key-absent");
  c.getInput().pressKey(GLFW.GLFW_KEY_F1);c.waitFor(mc->mc.options.hideGui,60);int hiddenBase=c.computeOnClient(mc->draws);c.waitTicks(3);insist(c.computeOnClient(mc->draws)==hiddenBase,"title visible under F1");c.getInput().pressKey(GLFW.GLFW_KEY_F1);c.waitFor(mc->!mc.options.hideGui,60);
  language("en_us");resetTo("minecraft:plains");transition("qa_east:hidden_grove",NEW?"East Grove QA":"Hidden Grove","en-custom");shot("05-en-custom");
+ c.runOnClient(mc->{ModConfig.descriptionsRussian=true;insist(!net.developer.chromavisuals.Translations.hudText("Clear").equals("Clear"),"test collision key not in RU HUD glossary");});
+ transition("qa_west:clear",NEW?"Clear":net.developer.chromavisuals.Translations.hudText("Clear"),"localized-literal-vs-Chroma-RU");shot("06-glossary");
  c.runOnClient(mc->{title.setEnabled(false);text="";draws=0;});c.waitTicks(3);insist(draws==0,"visible while disabled");
  }c.waitForScreen(TitleScreen.class);System.out.println("BIOME_NATIVE_PASS "+System.getenv("SCENARIO"));}}

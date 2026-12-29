@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - {mode: baseline, ref: 80271401239c258cedae834f9240eea2b66c8693}
-          - {mode: candidate, ref: 3e23afe10700e1beedf10a57dbcf9add33572e96}
+          - {mode: candidate, ref: 582ccd0a2bc842b7c909e0a9f444541d303b9c0b}
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     env:
