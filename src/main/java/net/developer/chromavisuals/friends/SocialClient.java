@@ -45,6 +45,9 @@ public final class SocialClient {
         clock.failure(System.nanoTime(),f.status,f.retryAfterSeconds);
         registrationPauses.put(origin,new RegistrationPause(clock,f.code));
     }
+    private record AccountPause(String uid,SyncSchedule.Retry retry,String reason) {}
+    // Only the transient deadline follows the same saved account. No token, chat or presence state here.
+    private static final Map<String,AccountPause> accountPauses=new HashMap<>();
     private static long generation,chatEpoch,acknowledgedSendId,lastRefresh;
     private static Protocol protocol=Protocol.UNKNOWN;
     private static boolean polling,busy,rejectedAccount,disconnectNotSaved;
@@ -154,7 +157,13 @@ public final class SocialClient {
                     if(!c.save()){c.enabled=false;throw new Failure("save_failed");}
                     disconnectNotSaved=false; // This newly opted-in configuration is now on disk.
                     self=new Peer(a.uid(),a.name(),true,null);fresh=false;lastRefresh=0;protocol=Protocol.UNKNOWN;rejectedAccount=false;
-                    schedule.reset();error="";busy=false;publish();
+                    schedule.reset();error="";
+                    long now=System.nanoTime();
+                    var pause=accountPauses.get(origin);
+                    if(pause!=null&&pause.uid.equals(a.uid())&&pause.retry.active(now)){
+                        schedule.respect(pause.retry,now);error=pause.reason;
+                    }
+                    busy=false;publish();
                 }
             }catch(RuntimeException e){synchronized(SocialClient.class){if(g==generation){busy=false;fail(e);}}}
         });
@@ -212,19 +221,36 @@ public final class SocialClient {
                 synchronized(SocialClient.class){if(current(s))schedule.success();}
             }catch(RuntimeException ex){
                 synchronized(SocialClient.class){
+                    penalize(s,ex);
                     if(current(s)){
                         fresh=false;
                         if(ex instanceof Failure f && f.status==401) forgetPrivateView();
                         else if(ex instanceof Failure f&&f.code.equals("not_friends"))closeChat();
-                        penalize(ex);fail(ex);
+                        fail(ex);
                     }
                 }
             }finally{synchronized(SocialClient.class){if(current(s))polling=false;}}
         });
     }
-    private static void penalize(RuntimeException ex){
-        if(ex instanceof Failure f)schedule.failure(System.nanoTime(),f.status,f.retryAfterSeconds);
-        else schedule.failure(System.nanoTime(),0,0);
+    /** Called under the client lock; late transient results affect only the same saved identity. */
+    private static void penalize(Session s,RuntimeException ex){
+        boolean active=current(s);
+        Failure f=ex instanceof Failure failure?failure:null;
+        boolean temporary=f!=null&&transientFailure(f);
+        if(!active&&!temporary)return;
+        long now=System.nanoTime();
+        var clock=active?schedule:new SyncSchedule();
+        if(!temporary){clock.failure(now,f==null?0:f.status,f==null?0:f.retryAfterSeconds);return;}
+        var saved=config().accounts.get(s.origin);
+        if(saved==null||!saved.uid().equals(s.account.uid())||!saved.token().equals(s.account.token()))return;
+        // No retained entry for an expired or removed account; at most the saved relays can remain.
+        accountPauses.entrySet().removeIf(e->!e.getValue().retry.active(now)||!config().accounts.containsKey(e.getKey()));
+        var prior=accountPauses.get(s.origin);
+        if(prior!=null&&prior.uid.equals(saved.uid()))clock.respect(prior.retry,now);
+        clock.failure(now,f.status,f.retryAfterSeconds);
+        if(prior!=null&&prior.uid.equals(saved.uid()))clock.respect(prior.retry,now); // never shorten a live deadline
+        String reason=f.status==429?"rate_limited":"store_unavailable".equals(f.code)?f.code:"service_offline";
+        accountPauses.put(s.origin,new AccountPause(saved.uid(),clock.retry(),reason));
     }
     /** Used by deliberate UI navigation. Hints obey the same pacing and backoff as background polls. */
     public static synchronized void refreshSoon(){if(config().enabled)schedule.soon();}
@@ -397,20 +423,21 @@ public final class SocialClient {
                 if(!dm){
                     try{refresh(s);}
                     catch(RuntimeException ex){synchronized(SocialClient.class){
+                        penalize(s,ex);
                         if(current(s)){
-                            fresh=false;penalize(ex);
+                            fresh=false;
                             if(ex instanceof Failure f&&f.status==401){forgetPrivateView();err("unauthorized");}
                             else err("state_refresh_pending"); // The write succeeded; only retry the read.
                         }
                     }}
                 }
             }catch(RuntimeException ex){synchronized(SocialClient.class){
+                // A write may have reached the relay even if the player disconnected before its response.
+                if(ex instanceof Failure f&&transientFailure(f))penalize(s,ex);
                 if(current(s)){
                     if(ex instanceof Failure f){
-                        if(f.status==401){forgetPrivateView();penalize(ex);}
+                        if(f.status==401){forgetPrivateView();penalize(s,ex);}
                         else if(dm&&f.status==403&&"not_friends".equals(f.code)){forgetRelation(p);schedule.soon();}
-                        // A write may already have reached the relay: pause contact, then retry reads only.
-                        else if(transientFailure(f))penalize(ex);
                     }
                     fail(ex);
                 }

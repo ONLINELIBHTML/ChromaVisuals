@@ -10,6 +10,8 @@ SUITES = {
     'SocialRecoveryChecks': ['recovery','outage'],
     'SocialStatusChecks': ['store503','disablefail','sharefail'],
     'IndependentCooldownChecks': ['reg-429','reg-date','reg-validation','reg-503','dm-503','dm-timeout'],
+    'IndependentSessionPauseChecks': ['auth-cycle-same','auth-cycle-cross'],
+    'IndependentLateFailureChecks': ['auth-inflight-same','auth-inflight-cross'],
     'IndependentReconnectChecks': ['inflight-same-success','inflight-same-failure','inflight-cross-success','inflight-cross-failure','inflight-cross-off'],
 }
 CASE_SUITE = {case: suite for suite, cases in SUITES.items() for case in cases}

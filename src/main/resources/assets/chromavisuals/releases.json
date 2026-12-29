@@ -10,6 +10,10 @@
       {
         "ru": "При сбое отправки сообщения клиент выдерживает паузу. Сообщение не отправляется повторно само: проверьте историю перед новой попыткой.",
         "en": "After a temporary outage during a message send, the client waits before contacting the relay again. It never resends the message for you; check the chat history before retrying."
+      },
+      {
+        "ru": "Если отключиться и сразу снова войти в тот же профиль, пауза сервера сохраняется. На другой сервер Chroma Social она не переходит.",
+        "en": "Disconnecting and reconnecting the same profile no longer skips the retry window. Other Chroma Social relays keep their own connection status."
       }
     ]
   },

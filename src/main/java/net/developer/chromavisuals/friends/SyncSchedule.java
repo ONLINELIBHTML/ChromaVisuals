@@ -12,6 +12,14 @@ final class SyncSchedule {
 
     static long seconds(long n){return TimeUnit.SECONDS.toNanos(n);}
     private static boolean reached(long now,long at){return at==0 || now-at>=0;}
+    record Retry(long at,int failures){boolean active(long now){return !reached(now,at);}}
+    Retry retry(){return new Retry(retryAt,failures);}
+    void respect(Retry pause,long now){
+        if(pause.active(now)){
+            if(reached(now,retryAt)||pause.at-retryAt>0)retryAt=pause.at;
+            failures=Math.max(failures,pause.failures);
+        }
+    }
     void reset(){due=lastStart=retryAt=lastChatActivity=0;failures=0;started=revoke=false;}
     void soon(){due=0;}
     void presenceChanged(boolean withdrawing){soon();revoke|=withdrawing;}
