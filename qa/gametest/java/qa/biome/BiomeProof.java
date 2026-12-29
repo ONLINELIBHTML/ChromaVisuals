@@ -21,12 +21,12 @@ public final class BiomeProof implements FabricClientGameTest{
  ClientGameTestContext c;TestSingleplayerContext w;BiomeTitleModule title;
  static void insist(boolean b,String msg){if(!b)throw new AssertionError(msg);}
  void resetView(){c.runOnClient(mc->{title.setEnabled(false);text="";draws=0;watched="";firstTick=-1;ticksAfterChange=0;title.setEnabled(true);title.onTick();});c.waitTicks(3);insist(c.computeOnClient(mc->draws)==0,"title on join/reset");}
- void fill(String id){w.getServer().runCommand("execute at @p run fillbiome ~-12 ~-12 ~-12 ~12 ~12 ~12 "+id);
+ void fill(String id){w.getServer().runCommand("execute at @p run fillbiome ~-12 -64 ~-12 ~12 -36 ~12 "+id);
  c.waitFor(mc->mc.level.getBiome(mc.player.blockPosition()).unwrapKey().orElseThrow().identifier().toString().equals(id),350);}
  void awaitText(String expected){c.waitFor(mc->draws>0&&text.equals(expected),160);}
  void transition(String id,String expected,String tag){c.runOnClient(mc->{text="";draws=0;firstTick=-1;ticksAfterChange=0;watched=expected;});fill(id);awaitText(expected);System.out.println("BIOME_TRANSITION "+tag+" "+id+" text="+expected+" firstObservedTick="+firstTick);}
  void language(String code){CompletableFuture<?> f=c.computeOnClient(mc->{try{var mgr=mc.getLanguageManager();var matches=Arrays.stream(mgr.getClass().getMethods()).filter(m->m.getName().startsWith("set")&&m.getReturnType()==void.class&&Arrays.equals(m.getParameterTypes(),new Class<?>[]{String.class})).toList();insist(matches.size()==1,"language setters "+matches);matches.getFirst().invoke(mgr,code);}catch(ReflectiveOperationException e){throw new AssertionError(e);}mc.options.languageCode=code;return mc.reloadResourcePacks();});c.waitFor(mc->f.isDone(),600);insist(!f.isCompletedExceptionally(),"language reload");}
- void shot(String name){AtomicBoolean done=new AtomicBoolean();c.runOnClient(mc->Screenshot.takeScreenshot(mc.getMainRenderTarget(),im->{try(im){Files.createDirectories(Path.of(System.getenv("CV_PROOF")));im.writeToFile(Path.of(System.getenv("CV_PROOF"),name+".png"));done.set(true);}catch(Exception e){throw new AssertionError(e);}}));c.waitFor(mc->done.get(),100);}
+ void shot(String name){c.waitTicks(7);AtomicBoolean done=new AtomicBoolean();c.runOnClient(mc->Screenshot.takeScreenshot(mc.getMainRenderTarget(),im->{try(im){Files.createDirectories(Path.of(System.getenv("CV_PROOF")));im.writeToFile(Path.of(System.getenv("CV_PROOF"),name+".png"));done.set(true);}catch(Exception e){throw new AssertionError(e);}}));c.waitFor(mc->done.get(),100);}
  void resetTo(String id){c.runOnClient(mc->{title.setEnabled(false);text="";draws=0;});fill(id);resetView();}
  public void runTest(ClientGameTestContext ctx){c=ctx;c.waitForScreen(TitleScreen.class);
  try(TestSingleplayerContext local=c.worldBuilder().create()){w=local;w.getClientLevel().waitForChunksRender();c.waitFor(mc->mc.screen==null&&mc.player!=null,300);
