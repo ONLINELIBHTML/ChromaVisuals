@@ -1,7 +1,7 @@
 name: Chroma Friends — direct J shortcut
 on:
   push:
-    branches: [qa/friends13-direct-shortcut]
+    branches: [qa/friends14-recovery-native]
 permissions:
   contents: read
 jobs:
@@ -9,14 +9,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 24
     env:
-      TARGET: 24388f4dd769bca776479b5f4867daf15571f1b4
+      TARGET: 541a4360cb4b3f9c35cc8c4c3c787a85ffa651cb
       LIBGL_ALWAYS_SOFTWARE: '1'
       ALSOFT_DRIVERS: 'null'
     steps:
       - uses: actions/checkout@v6
         with: {path: harness}
       - uses: actions/checkout@v6
-        with: {path: game, ref: 24388f4dd769bca776479b5f4867daf15571f1b4}
+        with: {path: game, ref: 541a4360cb4b3f9c35cc8c4c3c787a85ffa651cb}
       - uses: gradle/actions/wrapper-validation@v6
       - uses: actions/setup-java@v5
         with: {java-version: '25', distribution: microsoft}
