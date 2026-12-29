@@ -24,6 +24,27 @@ public final class SocialClient {
     private static SocialCredentials config(){return Local.C;}
     private static final ExecutorService IO=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"Chroma Social");t.setDaemon(true);return t;});
     private static final SyncSchedule schedule=new SyncSchedule();
+    private record RegistrationPause(SyncSchedule clock,String code) {}
+    // First opt-in has no session yet. Pace only deliberate attempts at the same normalized relay.
+    private static final Map<String,RegistrationPause> registrationPauses=new HashMap<>();
+    private static boolean transientFailure(Failure f){
+        return f.status==429||(f.status>=500&&f.status<600)||(f.status==0&&"service_offline".equals(f.code));
+    }
+    // Caller holds the client lock. Never evict a live cooldown to make room for a new origin.
+    private static String registrationBlock(String origin){
+        long now=System.nanoTime();
+        var pause=registrationPauses.get(origin);
+        if(pause!=null)return pause.clock.mayContact(now)?null:pause.code;
+        if(registrationPauses.size()>=32)registrationPauses.values().removeIf(p->p.clock.mayContact(now));
+        return registrationPauses.size()>=32?"limit_reached":null;
+    }
+    private static void registrationFailed(String origin,Failure f){
+        if(!transientFailure(f)){registrationPauses.remove(origin);return;}
+        var prior=registrationPauses.get(origin);
+        var clock=prior==null?new SyncSchedule():prior.clock;
+        clock.failure(System.nanoTime(),f.status,f.retryAfterSeconds);
+        registrationPauses.put(origin,new RegistrationPause(clock,f.code));
+    }
     private static long generation,chatEpoch,acknowledgedSendId,lastRefresh;
     private static Protocol protocol=Protocol.UNKNOWN;
     private static boolean polling,busy,rejectedAccount,disconnectNotSaved;
@@ -105,20 +126,29 @@ public final class SocialClient {
         var c=config();var known=c.accounts.get(origin);
         if(known==null&&!name(displayName)){err("invalid_name");return;}
         if(known==null&&c.accounts.size()>=32){err("limit_reached");return;}
+        if(known==null){String block=registrationBlock(origin);if(block!=null){err(block);return;}}
         long g=++generation;
         busy=true;error="";publish();
         IO.execute(()->{
             try {
-                SocialCredentials.Account a=known;
+                SocialCredentials.Account a;
+                synchronized(SocialClient.class){
+                    if(g!=generation)return;
+                    // A prior in-flight registration can finish after cancel/reconnect. Reuse its identity or cooldown.
+                    a=c.accounts.get(origin);
+                    if(a==null){String block=registrationBlock(origin);if(block!=null)throw new Failure(block);}
+                }
                 if(a==null){
-                    var r=exchange(origin,null,"/v1/register",json("name",displayName));
+                    JsonObject r;
+                    try{r=exchange(origin,null,"/v1/register",json("name",displayName));}
+                    catch(Failure f){synchronized(SocialClient.class){registrationFailed(origin,f);}throw f;}
                     String i=text(r,"id"),n=text(r,"name"),t=text(r,"token");
                     if(!id(i)||!name(n)||!t.matches("[A-Za-z0-9_-]{32,128}"))throw new Failure("invalid_response");
                     a=new SocialCredentials.Account(i,n,t);
                 }
                 synchronized(SocialClient.class){
                     // Preserve the per-origin identity even if the user cancels while registration is in flight.
-                    c.accounts.put(origin,a);
+                    registrationPauses.remove(origin);c.accounts.put(origin,a);
                     if(g!=generation){c.save();return;}
                     c.origin=origin;c.enabled=true;c.share=false;
                     if(!c.save()){c.enabled=false;throw new Failure("save_failed");}
@@ -379,7 +409,8 @@ public final class SocialClient {
                     if(ex instanceof Failure f){
                         if(f.status==401){forgetPrivateView();penalize(ex);}
                         else if(dm&&f.status==403&&"not_friends".equals(f.code)){forgetRelation(p);schedule.soon();}
-                        else if(f.status==429)penalize(ex);
+                        // A write may already have reached the relay: pause contact, then retry reads only.
+                        else if(transientFailure(f))penalize(ex);
                     }
                     fail(ex);
                 }
