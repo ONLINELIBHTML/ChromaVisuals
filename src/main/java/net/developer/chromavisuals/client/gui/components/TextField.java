@@ -1,6 +1,7 @@
 package net.developer.chromavisuals.client.gui.components;
 
 import net.developer.chromavisuals.client.ModFont;
+import net.developer.chromavisuals.Translations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -65,7 +66,7 @@ public final class TextField extends UiElement {
     }
 
     private int prefixOffset(Font font) {
-        return this.prefix.isEmpty() ? 0 : UiTheme.width(font, this.prefix) + 8;
+        return this.prefix.isEmpty() ? 0 : ModFont.widthLiteral(font, Translations.uiDraw(this.prefix)) + 8;
     }
 
     private String sanitize(String text) {
@@ -274,7 +275,7 @@ public final class TextField extends UiElement {
         int left = 0;
         for (int next; at < visible.length(); at = next) {
             next = visible.offsetByCodePoints(at, 1);
-            int right = ModFont.width(font, visible.substring(0, next));
+            int right = ModFont.widthLiteral(font, visible.substring(0, next));
             if (mx - textX < (left + right) / 2.0) break;
             left = right;
         }
@@ -288,14 +289,10 @@ public final class TextField extends UiElement {
     /** Carry the actual start: a clipped window may show a prefix, middle or suffix. */
     private Viewport viewport(Font font) {
         int maxW = this.w - 16 - this.rightPadding - this.prefixOffset(font);
-        if (ModFont.width(font, this.value) <= maxW) return new Viewport(0, this.value);
+        if (ModFont.widthLiteral(font, this.value) <= maxW) return new Viewport(0, this.value);
         String before = this.value.substring(0, this.cursor);
-        int start = this.cursor - ModFont.tail(font, before, maxW).length();
-        // The font's width helpers return UTF-16 substrings; skip a partially visible glyph on either edge.
-        if (safeEnd(this.value, start) != start) start++;
-        String rest = this.value.substring(start);
-        int end = safeEnd(rest, ModFont.head(font, rest, maxW).length());
-        return new Viewport(start, rest.substring(0, end));
+        int start = this.cursor - ModFont.tailLiteral(font, before, maxW).length();
+        return new Viewport(start, ModFont.headLiteral(font, this.value.substring(start), maxW));
     }
 
     @Override
@@ -335,15 +332,15 @@ public final class TextField extends UiElement {
         String shown = viewport.text();
 
         if (this.selectAll && this.focused) {
-            UiTheme.fill(g, textX - 1, ty - 2, textX + 1 + ModFont.width(font, shown), ty + font.lineHeight + 1,
+            UiTheme.fill(g, textX - 1, ty - 2, textX + 1 + ModFont.widthLiteral(font, shown), ty + font.lineHeight + 1,
                     UiTheme.withAlpha(UiTheme.accent(), 0.45f));
         }
 
-        UiTheme.text(g, font, shown, textX, ty, UiTheme.TEXT);
+        UiTheme.textLiteral(g, font, shown, textX, ty, UiTheme.TEXT);
 
         if (this.focused && !this.selectAll && (int) (this.caretTime * 2.2f) % 2 == 0) {
             int local = Math.max(0, Math.min(shown.length(), this.cursor - viewport.start()));
-            int cx = textX + ModFont.width(font, shown.substring(0, local));
+            int cx = textX + ModFont.widthLiteral(font, shown.substring(0, local));
             UiTheme.fill(g, cx, ty - 1, cx + 1, ty + font.lineHeight, UiTheme.TEXT);
         }
     }

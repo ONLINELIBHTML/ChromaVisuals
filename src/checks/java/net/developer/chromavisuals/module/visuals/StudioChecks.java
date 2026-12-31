@@ -4,6 +4,7 @@ import net.developer.chromavisuals.client.gui.StudioBoard;
 
 public final class StudioChecks {
     public static void main(String[] args) {
+        checkColorFlow();
         checkWingGeometry();
         HatPatternChecks.main(args);
         checkStudioComparison();
@@ -37,6 +38,32 @@ public final class StudioChecks {
             assert b.hit(-1,0)==-1;
             assert b.hit(width,0)==-1;
             assert b.hit(width/2,b.height())==-1;
+        }
+    }
+
+    private static void checkColorFlow() {
+        // A slow accent and shine, independent of the number of draw calls.
+        long second = 1_000_000_000L;
+        long cycle = Math.round((2.0 * Math.PI / 0.85) * second);
+        assert NeonColorFlow.PERIOD_NANOS == cycle;
+        for (long t : new long[]{-2 * second, -second, -1, 0, 1, second, 2 * second, cycle - 1, cycle, cycle + 1}) {
+            float actual = NeonColorFlow.phase(t, true);
+            assert Math.abs(actual - Math.sin(0.85 * ((double) t / second))) < 1e-6 : t;
+            assert actual == NeonColorFlow.phase(t + cycle, true);
+        }
+        for (long t : new long[]{Long.MIN_VALUE, Long.MIN_VALUE + 1, -1, 0, 1, Long.MAX_VALUE - 1, Long.MAX_VALUE}) {
+            float actual = NeonColorFlow.phase(t, true);
+            assert Float.isFinite(actual) && Math.abs(actual) <= 1;
+            assert NeonColorFlow.phase(t, false) == 0f;
+        }
+        for (int fps : new int[]{20, 40, 60, 144}) {
+            float last = NeonColorFlow.phase(-second, true);
+            for (int i = 1; i <= fps * 10; i++) {
+                long t = i * second / fps - second;
+                float next = NeonColorFlow.phase(t, true);
+                assert Math.abs(next - last) <= (0.85 / fps) + 1e-6 : fps;
+                last = next;
+            }
         }
     }
 

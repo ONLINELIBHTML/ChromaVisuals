@@ -100,6 +100,35 @@ public final class ModFont {
         return measure(font, text, true);
     }
 
+    /** Editable text uses the same glyphs for render and input, even outside the menu render pass. */
+    public static int widthLiteral(Font font, String text) {
+        return measure(font, text, false);
+    }
+
+    public static String headLiteral(Font font, String text, int maxWidth) {
+        return clipLiteral(font, text, maxWidth, false);
+    }
+
+    public static String tailLiteral(Font font, String text, int maxWidth) {
+        return clipLiteral(font, text, maxWidth, true);
+    }
+
+    private static String clipLiteral(Font font, String text, int maxWidth, boolean fromEnd) {
+        if (maxWidth <= 0) return "";
+        if (widthLiteral(font, text) <= maxWidth) return text;
+        int length = text.length();
+        int low = 0, high = text.codePointCount(0, length);
+        while (low < high) {
+            int mid = (low + high + 1) >>> 1;
+            String slice = fromEnd ? text.substring(text.offsetByCodePoints(length, -mid))
+                                   : text.substring(0, text.offsetByCodePoints(0, mid));
+            if (widthLiteral(font, slice) <= maxWidth) low = mid;
+            else high = mid - 1;
+        }
+        return fromEnd ? text.substring(text.offsetByCodePoints(length, -low))
+                       : text.substring(0, text.offsetByCodePoints(0, low));
+    }
+
     /** Самая длинная начальная часть строки, помещающаяся в maxWidth. */
     public static String head(Font font, String text, int maxWidth) {
         if (maxWidth <= 0) {
@@ -167,6 +196,12 @@ public final class ModFont {
             text = net.developer.chromavisuals.Translations.hudText(text);
         }
         drawBoldLiteral(g, font, text, x, y, color, shadow);
+    }
+
+    public static void drawLiteral(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color, boolean shadow) {
+        if (!text.isEmpty()) {
+            g.text(font, sequence(text, false), x, y, net.developer.chromavisuals.client.gui.components.UiTheme.readable(color), shadow);
+        }
     }
 
     /** Draw already localized names verbatim, without applying Chroma's HUD glossary. */

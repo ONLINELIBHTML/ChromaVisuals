@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.19",
+    "label": "Friends.19",
+    "entries": [
+      {
+        "ru": "Color Flow в Neon Studio теперь плавно меняет акцент примерно за 7,4 секунды, вместо быстрых скачков блика.",
+        "en": "Neon Studio Color Flow now transitions over about 7.4 seconds instead of jumping rapidly."
+      },
+      {
+        "ru": "Введённые ники и сообщения в полях меню отображаются без перевода; курсор и выделение соответствуют видимому тексту.",
+        "en": "Typed names and messages are displayed literally; the caret and selection follow the visible input."
+      },
+      {
+        "ru": "Исправлен порядок вершин левой кромки плаща, сохранив цвета, текстуры и уровни детализации.",
+        "en": "Corrected the left cape edge winding while preserving colors, textures and detail levels."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.18",
     "label": "Friends.18",
     "entries": [

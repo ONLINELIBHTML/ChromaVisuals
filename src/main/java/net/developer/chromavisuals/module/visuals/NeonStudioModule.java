@@ -86,7 +86,7 @@ public final class NeonStudioModule extends Module {
     }
 
     private static float phase() {
-        return instance.motion.get() ? (float) Math.sin(System.nanoTime() * 0.00000085) : 0;
+        return NeonColorFlow.phase(System.nanoTime(), instance.motion.get());
     }
 
     public static int accent() {

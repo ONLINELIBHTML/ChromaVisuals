@@ -201,9 +201,16 @@ public class ChromaCapeLayer extends RenderLayer<AvatarRenderState, PlayerModel>
             v[5] = 0f;
         }
         vertex(p, vc, a, tu, t0, col0, light, 1f);
-        vertex(p, vc, b, tu, t0, col0, light, 1f);
-        vertex(p, vc, c, tu, t1, col1, light, 1f);
-        vertex(p, vc, d, tu, t1, col1, light, 1f);
+        if (u < 0.5f) {
+            // The left edge faces -X. Reverse winding without changing the quad diagonal or UVs.
+            vertex(p, vc, d, tu, t1, col1, light, 1f);
+            vertex(p, vc, c, tu, t1, col1, light, 1f);
+            vertex(p, vc, b, tu, t0, col0, light, 1f);
+        } else {
+            vertex(p, vc, b, tu, t0, col0, light, 1f);
+            vertex(p, vc, c, tu, t1, col1, light, 1f);
+            vertex(p, vc, d, tu, t1, col1, light, 1f);
+        }
     }
 
     private static void bottom(PoseStack.Pose p, VertexConsumer vc, ChromaCapeModule m, float[] py, float[] pz, float[] ang,

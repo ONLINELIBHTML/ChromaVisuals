@@ -541,6 +541,11 @@ public final class UiTheme {
         ModFont.draw(g, font, tr(s), x, y, f(color), false);
     }
 
+    /** Draw a player's input as measured, without looking up menu-label translations. */
+    static void textLiteral(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
+        ModFont.drawLiteral(g, font, s, x, y, f(color), false);
+    }
+
     /** Текст поверх цветной плашки: цвет берётся как есть, без подгонки под тему. */
     public static void textOn(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
         exactColor = true;

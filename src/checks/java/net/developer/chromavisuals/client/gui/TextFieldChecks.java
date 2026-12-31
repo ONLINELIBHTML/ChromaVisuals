@@ -1,6 +1,10 @@
 package net.developer.chromavisuals.client.gui;
 
+import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.Translations;
+import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.client.gui.components.TextField;
+import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -66,6 +70,29 @@ public final class TextFieldChecks {
         equal("A", field, "length limit never stores half a surrogate pair");
         field.charTyped(new CharacterEvent(0x1F30C));
         equal("A", field, "typed glyph that cannot fit is rejected intact");
+
+        // Non-label values must use literal metrics even when mouse input happens
+        // outside the menu render pass. "Thunderstorm" is a real HUD glossary key.
+        boolean oldLanguage = ModConfig.descriptionsRussian, oldMenu = UiTheme.menuActive;
+        try {
+            ModConfig.descriptionsRussian = true;
+            UiTheme.menuActive = false;
+            if (!"Гроза".equals(Translations.hudText("Thunderstorm")))
+                throw new AssertionError("Missing RU HUD fixture");
+            if (ModFont.widthLiteral(font, "Thunderstorm") != 72
+                    || !ModFont.tailLiteral(font, "Thunderstorm", 30).equals("storm"))
+                throw new AssertionError("Literal clipping used translated width");
+            TextField raw = new TextField("Search");
+            raw.w = 46; // five six-pixel glyphs
+            raw.setFocused(true);
+            raw.setValue("Thunderstorm");
+            raw.placeCursorAt(font, 8);
+            raw.charTyped(new CharacterEvent('X'));
+            equal("ThunderXstorm", raw, "literal clipped value during click outside menu pass");
+        } finally {
+            ModConfig.descriptionsRussian = oldLanguage;
+            UiTheme.menuActive = oldMenu;
+        }
 
         TextField number = new TextField("X").numeric();
         number.setValue("42");
