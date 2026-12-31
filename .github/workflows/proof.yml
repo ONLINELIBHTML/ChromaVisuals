@@ -1,7 +1,7 @@
-name: ModFont resource reload proof
+name: Friends.19 native menu and movement proof
 on:
   push:
-    branches: [qa/font-reload-native-29dec]
+    branches: [qa/friends19-native-proof]
 permissions: {contents: read}
 jobs:
   native:
@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {mode: baseline, ref: 7a5f4344409e9c41710c1af944384d71a0c0f4a0}
-          - {mode: candidate, ref: b5e7c31cea92dce65e13c9d68f80dc96c8649368}
+          - {mode: baseline, ref: b5e7c31cea92dce65e13c9d68f80dc96c8649368}
+          - {mode: candidate, ref: 72770e0312912a1ee9d130504f08a14162791981}
     env: {LIBGL_ALWAYS_SOFTWARE: '1', ALSOFT_DRIVERS: 'null'}
     steps:
       - uses: actions/checkout@v6
@@ -22,7 +22,7 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v6
       - uses: actions/setup-java@v5
         with: {java-version: '25', distribution: microsoft}
-      - name: Measure visible text with and without QA resource pack
+      - name: Capture real Minecraft J menu and controlled Color Flow phase
         working-directory: game
         env: {SCENARIO: '${{ matrix.mode }}', EXACT: '${{ matrix.ref }}'}
         run: |
@@ -37,15 +37,16 @@ jobs:
           export CV_PROOF="$PWD/proof"; mkdir -p "$CV_PROOF"
           xvfb-run -a glxinfo -B >proof/graphics.txt
           timeout 900s xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee actual.log
-          grep -F 'FONT_NATIVE_PASS' actual.log
-          grep 'FONT_SAMPLE' actual.log >proof/data.txt
+          grep -F 'CHROMA19_NATIVE_PASS' actual.log
+          grep 'CHROMA19_NATIVE_DATA' actual.log >proof/data.txt
           test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
           test ! -e build/run/clientGameTest/.chromavisuals-private/social.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: font-reload-${{ matrix.mode }}-evidence
+          name: friends19-${{ matrix.mode }}-evidence
           retention-days: 5
           path: |
             game/actual.log
             game/proof/
+

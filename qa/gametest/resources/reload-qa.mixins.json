@@ -1,1 +1,1 @@
-{"required":true,"package":"qa.font.mixin","compatibilityLevel":"JAVA_25","client":["FontProbe"],"injectors":{"defaultRequire":1}}
+{"required":true,"package":"qa.font.mixin","compatibilityLevel":"JAVA_25","client":["FontProbe","TextProbe","FillProbe","FlowProbe"],"injectors":{"defaultRequire":1}}

@@ -1,2 +1,3 @@
 
 fabricApi { configureTests { createSourceSet=true; modId='chroma-font-reload-qa'; enableGameTests=false; enableClientGameTests=true; eula=false } }
+
