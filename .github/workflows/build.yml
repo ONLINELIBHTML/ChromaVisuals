@@ -35,6 +35,7 @@ jobs:
           test -f "$gson"
           python3 -B scripts/qa/social-failure/run.py --gson "$gson"
           python3 -B scripts/qa/profile-persistence/run.py --gson "$gson"
+          python3 -B scripts/qa/literal-rows/run.py --gson "$gson"
       - name: test all registered information panels (fixture)
         run: python3 -B scripts/qa/assist_fixture.py
       - name: verify cape edge geometry (source-driven JVM test)

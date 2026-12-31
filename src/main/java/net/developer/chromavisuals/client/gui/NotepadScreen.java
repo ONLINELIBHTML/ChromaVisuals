@@ -316,8 +316,9 @@ public class NotepadScreen extends MenuScreenBase {
             this.note = note;
             Font f = NotepadScreen.this.font;
             int buttons = UiTheme.width(f, "Delete") + UiTheme.width(f, "Copy")
-                    + Math.max(UiTheme.width(f, "Pin"), UiTheme.width(f, "Unpin")) + 3 * 18 + 14;
-            this.lines = UiTheme.wrap(f, note.text, Math.max(60, w - buttons), 6);
+                    + Math.max(UiTheme.width(f, "Pin"), UiTheme.width(f, "Unpin")) + 3 * 18;
+            // Right inset (6), left text inset (9) and the same 4px gap as the other rows.
+            this.lines = UiTheme.wrapLiteral(f, note.text, w - buttons - 6 - 9 - 4, 6);
             this.size(w, Math.max(26, 8 + this.lines.size() * 10 + 10));
         }
 
@@ -329,7 +330,7 @@ public class NotepadScreen extends MenuScreenBase {
             }
             int ty = this.y + 5;
             for (String line : this.lines) {
-                ModFont.draw(g, font, line, this.x + 9, ty, UiTheme.TEXT, false);
+                UiTheme.textLiteral(g, font, line, this.x + 9, ty, UiTheme.TEXT);
                 ty += 10;
             }
             UiTheme.text(g, font, this.note.time, this.x + 9, ty, UiTheme.TEXT_FAINT);
@@ -371,9 +372,10 @@ public class NotepadScreen extends MenuScreenBase {
             int rx = this.button(g, font, "Delete", this.x + this.w - 6, UiTheme.DANGER);
             int color = this.todo.done ? UiTheme.TEXT_FAINT : UiTheme.TEXT;
             int tx = this.x + 28;
-            UiTheme.textFit(g, font, this.todo.text, tx, this.y + 8, rx - tx - 4, color);
+            String shown = UiTheme.fitLiteral(font, this.todo.text, rx - tx - 4);
+            UiTheme.textLiteral(g, font, shown, tx, this.y + 8, color);
             if (this.todo.done) {
-                int tw = Math.min(rx - tx - 4, ModFont.width(font, this.todo.text));
+                int tw = ModFont.widthLiteral(font, shown);
                 UiTheme.fill(g, tx, this.y + 12, tx + tw, this.y + 13, UiTheme.TEXT_FAINT);
             }
         }
@@ -419,7 +421,7 @@ public class NotepadScreen extends MenuScreenBase {
             rx = this.button(g, font, "Copy", rx, UiTheme.TEXT_DIM);
             int tx = this.x + 9;
             String dist = distance(this.place.x, this.place.y, this.place.z, this.place.dimension);
-            UiTheme.textFit(g, font, this.place.name, tx, this.y + 5, rx - tx - 4, UiTheme.TEXT);
+            UiTheme.textFitLiteral(g, font, this.place.name, tx, this.y + 5, rx - tx - 4, UiTheme.TEXT);
             String sub = coords(this.place.x, this.place.y, this.place.z) + "  ·  " + Notepad.shortDimension(this.place.dimension)
                     + (dist.isEmpty() ? "" : "  ·  " + dist) + (this.place.world.isEmpty() ? "" : "  ·  " + this.place.world);
             UiTheme.textFit(g, font, sub, tx, this.y + 17, rx - tx - 4, UiTheme.TEXT_FAINT);

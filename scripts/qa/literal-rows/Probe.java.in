@@ -1,0 +1,176 @@
+import java.io.*;
+import java.nio.file.*;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.Translations;
+import net.developer.chromavisuals.notepad.Notepad;
+import net.developer.chromavisuals.config.SafeJsonFile;
+import net.developer.chromavisuals.waypoint.*;
+
+// The Python runner injects the exact Java bodies from the source under test.
+class Probe {
+    record Glyphs(String text,int x,int y) {}
+    static class GuiGraphicsExtractor {
+        final List<Glyphs> calls=new ArrayList<>(); int strike=-1;
+        void text(Font font,String visual,int x,int y,int color,boolean shadow){calls.add(new Glyphs(visual,x,y));}
+        void clear(){calls.clear();strike=-1;}
+        String at(int x,int y){return calls.stream().filter(t->t.x()==x && t.y()==y).map(Glyphs::text).findFirst().orElse("");}
+        boolean has(String s){return calls.stream().anyMatch(t->t.text().equals(s));}
+    }
+    // Deliberately irregular widths: a broken code-point prefix and a too-wide strike are observable.
+    static class Font {
+        int lineHeight=9;
+        int width(String s) {return s.codePoints().map(c->c>65535?11:c>127?7:c==' '?3:c=='W'?10:c=='i'?2:5).sum();}
+    }
+    static class ModFont {
+        static int measure(Font f,String s,boolean bold){return f.width(s);}
+        static String sequence(String s,boolean bold){return s;}
+        /*@FONT*/
+    }
+    static class UiTheme {
+        static boolean menuActive=true;
+        static final int CARD=1,CARD_HOVER=2,TEXT=3,TEXT_DIM=4,TEXT_FAINT=5,DANGER=6,WARNING=7,BORDER=8,BORDER_STRONG=9;
+        static int readable(int c){return c;} static int f(int c){return c;}
+        static int accent(){return 1;} static int accentLight(){return 1;}
+        static int lerpColor(int a,int b,float t){return a;}
+        static int withAlpha(int a,float t){return a;} static float approach(float p,float q,float d,float r){return q;}
+        static void rrect(GuiGraphicsExtractor g,int...p){} static void rrectBorder(GuiGraphicsExtractor g,int...p){}
+        static void rrectExact(GuiGraphicsExtractor g,int...p){}
+        static void fill(GuiGraphicsExtractor g,int x,int y,int x2,int y2,int c){g.strike=x2-x;}
+        /*@THEME*/
+    }
+    static class Widgets {
+        enum Icon { CLOSE }
+        static void drawIcon(GuiGraphicsExtractor g,Icon i,int...p){}
+        static void drawCheck(GuiGraphicsExtractor g,int x,int y,int w,float a){}
+        static void drawSwitch(GuiGraphicsExtractor g,int x,int y,int w,int h,float a){}
+    }
+    static class UiElement {
+        int x,y,w,h; float hoverAnim; boolean hovered; double mouseX,mouseY;
+        void size(int w,int h){this.w=w;this.h=h;}
+        public void render(GuiGraphicsExtractor g,Font f,float dt){}
+    }
+    static class ConfigsScreen {
+        int selected=-1; Path configsDir=dir.resolve("profiles");
+        String previewName; boolean previewBackup,invalidProfile,keepKeys;
+        record Summary(int keys,int enabled,int disabled,int settings) {} Summary summary;
+        /*@PROFILE*/
+    }
+    static class WaypointListScreen { /*@WAYPOINT*/ }
+    static class NotepadScreen {
+        Font font=new Font();
+        static String distance(int x,int y,int z,String dimension){return "";}
+        /*@NOTEPAD*/
+    }
+
+    static final Path dir=Path.of(System.getProperty("cv.configDir")).resolve("chromavisuals");
+    static final List<String> words=List.of("Save","Remove","Cancel: abc","Thunderstorm","Unnamed","a😀😀Wz");
+    static final String noteBreak="Save\r\nRemove\nCancel: abc";
+    static int assertions=0;
+    static void eq(Object got,Object wanted,String what) {
+        assertions++;
+        if(!Objects.equals(got,wanted))throw new AssertionError(what+": expected ["+wanted+"] got ["+got+"]");
+    }
+    static void seed() throws Exception {
+        String title="a𐐀𐐁Wz";
+        eq(SafeJsonFile.write(dir.resolve("profiles").resolve(title+".json"),"{}"),true,"supplementary-letter profile write");
+        for(String s:words) {
+            if(!s.contains(":"))eq(SafeJsonFile.write(dir.resolve("profiles").resolve(s+".json"),"{}"),true,"profile write");
+            Notepad.addNote(s);Notepad.addTodo(s);Notepad.todos().getLast().done=true;Notepad.addPlace(s);
+            WaypointManager.add(s,0,1,2,"minecraft:overworld",1,2,3);
+        }
+        Notepad.addNote(noteBreak);Notepad.addPlace("");Notepad.logDeath(1,2,3,"minecraft:overworld","",0);Notepad.save();
+        WaypointManager.add("",0,1,2,"minecraft:overworld",1,2,3);
+        WaypointManager.setDeathWaypoint(2,3,4,"minecraft:overworld");
+        Waypoint death=WaypointManager.all().stream().filter(w->w.isDeathWaypoint).findFirst().orElseThrow();
+        WaypointManager.rename(death,"Cancel: abc");
+    }
+    static final Font f=new Font(); static final GuiGraphicsExtractor g=new GuiGraphicsExtractor();
+    static void render(UiElement el){g.clear();el.render(g,f,0f);}
+    static Waypoint wp(String s,boolean death){return WaypointManager.all().stream().filter(w->s.equals(w.name)&&w.isDeathWaypoint==death).findFirst().orElseThrow();}
+    static Notepad.Note note(String s){return Notepad.notes().stream().filter(n->s.equals(n.text)).findFirst().orElseThrow();}
+    static Notepad.Todo todo(String s){return Notepad.todos().stream().filter(n->s.equals(n.text)).findFirst().orElseThrow();}
+    static Notepad.Place place(String s){return Notepad.places().stream().filter(n->s.equals(n.name)).findFirst().orElseThrow();}
+    static String display(String s,boolean old,boolean ru){return old && ru ? Translations.uiDraw(s):s;}
+    // Independent scalar-by-scalar oracle, not production binary clipping.
+    static String clipped(String s,int budget){
+        if(budget<=0)return ""; if(f.width(s)<=budget)return s; if(f.width("…")>budget)return "";
+        String t=""; for(int cp:s.codePoints().toArray()){String n=t+Character.toString(cp);if(f.width(n+"…")>budget)break;t=n;}return t+"…";
+    }
+    static void test(boolean old) throws Exception {
+        WaypointManager.load();
+        eq(Notepad.notes().size(),words.size()+1,"persisted notes");
+        eq(Notepad.todos().size(),words.size(),"persisted todos");
+        eq(Notepad.places().size(),words.size()+1,"persisted places");
+        eq(WaypointManager.all().size(),words.size()+2,"persisted waypoints");
+        var cfg=new ConfigsScreen(); var way=new WaypointListScreen();var pad=new NotepadScreen();
+        for(boolean ru:new boolean[]{false,true})for(boolean menu:new boolean[]{true,false}){
+            ModConfig.descriptionsRussian=ru; UiTheme.menuActive=menu;
+            cfg.previewName="a𐐀𐐁Wz.json";eq(Files.exists(cfg.configsDir.resolve(cfg.previewName)),true,"persisted preview name");
+            for(boolean backup:new boolean[]{true,false}) {
+                cfg.previewBackup=backup;
+                String prefix=backup?(ru?"КОПИЯ · ":"BACKUP · "):(ru?"ПРЕДПРОСМОТР · ":"PREVIEW · ");
+                String full=prefix+"a𐐀𐐁Wz";
+                render(cfg.new PreviewCard(500));
+                eq(g.at(8,7),full,"explicitly translated preview heading plus verbatim profile name");
+                int budget=f.width(prefix+"a")+7+f.width("…");
+                render(cfg.new PreviewCard(budget+16));
+                String wanted=old?prefix+"a"+Character.highSurrogate(0x10400)+"…":clipped(full,budget);
+                eq(g.at(8,7),wanted,"supplementary filename in clipped preview");
+            }
+            for(String s:words) {
+                String want=display(s,old,ru);
+                if(!s.contains(":")) {
+                    var file=cfg.configsDir.resolve(s+".json");eq(Files.exists(file),true,"persisted filename");
+                    for(int width:new int[]{140,490}) {
+                        cfg.selected=-1; var row=cfg.new ProfileRow(0,file.getFileName().toString(),width); render(row);
+                        eq(g.calls.getFirst().text(),want,"profile "+s+" "+width);
+                        cfg.selected=0;render(row);eq(g.calls.getFirst().text(),"> "+s,"selected profile");
+                    }
+                }
+                render(way.new WaypointRow(wp(s,false),580)); eq(g.at(26,11),want,"waypoint "+s);
+                eq(g.has(ru?"Имя":"Name"),true,"waypoint control localized");
+                render(pad.new NoteRow(note(s),580));eq(g.at(9,5),want,"note "+s);eq(g.has(ru?"Копировать":"Copy"),true,"note copy control");
+                render(new NotepadScreen.TodoRow(todo(s),580));eq(g.at(28,8),want,"todo "+s);
+                if(!old)eq(g.strike,f.width(want),"todo underline matches exact measured glyphs");
+                render(new NotepadScreen.PlaceRow(place(s),580));eq(g.at(9,5),want,"place "+s);eq(g.has(ru?"Удалить":"Delete"),true,"place delete control");
+            }
+            render(way.new WaypointRow(wp("",false),580));eq(g.at(26,11),ru?"Без названия":"Unnamed","empty generated fallback");
+            render(way.new WaypointRow(wp("Cancel: abc",true),580));
+            eq(g.at(26,11),old&&ru?"Отмена: abc (death)":ru?"Cancel: abc (смерть)":"Cancel: abc (death)","death badge + custom saved name");
+            render(new NotepadScreen.DeathRow(Notepad.deaths().getFirst(),580));eq(g.at(9,5),ru?"Смерть":"Died","generated death fallback");
+            render(new NotepadScreen.PlaceRow(place("Place "+(words.size()+1)),580));eq(g.at(9,5),"Place "+(words.size()+1),"persisted generated place");
+            if(!old) {
+                render(pad.new NoteRow(note(noteBreak),580));
+                eq(g.at(9,5),"Save","CRLF line 1");eq(g.at(9,15),"Remove","CRLF line 2");eq(g.at(9,25),"Cancel: abc","CRLF line 3");
+                final String s="a😀😀Wz";
+                int chrome=6+UiTheme.width(f,"Delete")+12+6+28+4;
+                for(int budget=0;budget<58;budget++){
+                    render(new NotepadScreen.TodoRow(todo(s),chrome+budget));String wanted=clipped(s,budget);
+                    eq(g.at(28,8),wanted,"Unicode fit width "+budget);
+                    eq(g.strike,f.width(wanted),"exact strikethrough budget "+budget);
+                }
+            }
+        }
+        if(!old){
+            // Narrow note rows must never overlap the first control, including locale-dependent label widths.
+            for(boolean ru:new boolean[]{false,true}) {
+                ModConfig.descriptionsRussian=ru;
+                var longNote=new Notepad.Note();longNote.text="😀Save ".repeat(30);
+                for(int width:new int[]{130,168,200,255,320,432}){
+                    var row=pad.new NoteRow(longNote,width);render(row);
+                    int firstButton=width-6-(UiTheme.width(f,"Delete")+12+6)-(UiTheme.width(f,"Copy")+12+6)-(UiTheme.width(f,"Pin")+12);
+                    eq(row.lines.size()<=6,true,"note six lines");
+                    for(String line:row.lines){
+                        eq(line.codePoints().anyMatch(c->c>=0xd800&&c<=0xdfff),false,"no broken surrogate in note");
+                        eq(9+f.width(line)<=firstButton-4,true,"no button overlap "+width+" "+line);
+                    }
+                }
+            }
+        }
+        System.out.printf("%s: %d assertions; persisted profile/waypoint/note/todo/place, real RU/EN dictionaries, locale controls, selected profile, generated fallbacks%s.%n",old?"BASELINE":"FIXED",assertions,old?"":"; Unicode clips, strike extents, wrap/controls");
+        System.out.println(old?"RU stored Save → Сохранить; Remove → Удалить; Cancel: abc → Отмена: abc":"RU stored Save → Save; Remove → Remove; Cancel: abc → Cancel: abc");
+    }
+    public static void main(String[] args)throws Exception{if(args[0].equals("seed"))seed();else test(args[0].equals("old"));}
+}

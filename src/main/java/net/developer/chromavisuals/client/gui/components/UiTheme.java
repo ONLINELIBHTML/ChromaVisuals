@@ -542,7 +542,7 @@ public final class UiTheme {
     }
 
     /** Draw a player's input as measured, without looking up menu-label translations. */
-    static void textLiteral(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
+    public static void textLiteral(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
         ModFont.drawLiteral(g, font, s, x, y, f(color), false);
     }
 
@@ -605,6 +605,50 @@ public final class UiTheme {
 
     public static void textFit(GuiGraphicsExtractor g, Font font, String s, int x, int y, int maxW, int color) {
         text(g, font, fit(font, tr(s), maxW), x, y, color);
+    }
+
+    /** Fit stored/player text without looking up either the full string or a clipped fragment. */
+    public static String fitLiteral(Font font, String s, int maxW) {
+        if (s == null || s.isEmpty() || maxW <= 0) return "";
+        if (ModFont.widthLiteral(font, s) <= maxW) return s;
+        int ellipsisWidth = ModFont.widthLiteral(font, "…");
+        if (ellipsisWidth > maxW) return "";
+        return ModFont.headLiteral(font, s, maxW - ellipsisWidth) + "…";
+    }
+
+    public static void textFitLiteral(GuiGraphicsExtractor g, Font font, String s, int x, int y, int maxW, int color) {
+        textLiteral(g, font, fitLiteral(font, s, maxW), x, y, color);
+    }
+
+    /** Wrap literal notes, including pasted line breaks. Split long words on code-point boundaries. */
+    public static java.util.List<String> wrapLiteral(Font font, String text, int maxW, int maxLines) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        if (text == null || text.isEmpty() || maxW <= 0 || maxLines <= 0) return lines;
+        text = text.replace("\r\n", "\n").replace('\r', '\n');
+        int start = 0;
+        while (true) {
+            int newline = text.indexOf('\n', start);
+            String rest = text.substring(start, newline < 0 ? text.length() : newline);
+            if (lines.size() == maxLines - 1) {
+                lines.add(fitLiteral(font, newline < 0 ? rest : rest + "…", maxW));
+                return lines;
+            }
+            String head = ModFont.headLiteral(font, rest, maxW);
+            if (head.length() == rest.length()) {
+                lines.add(head);
+                if (newline < 0) return lines;
+                start = newline + 1;
+            } else if (head.isEmpty()) {
+                // Even one glyph is wider than the entire column; never split it or spin.
+                lines.add(fitLiteral(font, "…", maxW));
+                return lines;
+            } else {
+                int space = rest.lastIndexOf(' ', head.length());
+                int cut = space > 0 ? space : head.length();
+                lines.add(rest.substring(0, cut));
+                start += cut + (space > 0 ? 1 : 0);
+            }
+        }
     }
 
     /** Перенос по словам на maxLines строк; последняя строка обрезается с многоточием. */

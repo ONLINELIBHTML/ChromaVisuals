@@ -188,9 +188,9 @@ public class WaypointModule extends Module {
 
         if (this.showLabel.get()) {
             String name = (tracked ? "\u2605 " : "") + wp.name;
-            int w = ModFont.width(font, name);
+            int w = ModFont.widthLiteral(font, name);
             g.fill(sx - w / 2 - 2, sy - 20, sx + w / 2 + 2, sy - 9, 0x80000000);
-            ModFont.draw(g, font, name, sx - w / 2, sy - 18, color, true);
+            ModFont.drawLiteral(g, font, name, sx - w / 2, sy - 18, color, true);
         }
 
         if (this.showDistance.get()) {
@@ -238,10 +238,10 @@ public class WaypointModule extends Module {
         ModFont.draw(g, font, arrow, px - ModFont.width(font, arrow) / 2, py - 4, color, true);
 
         String label = (tracked ? "\u2605 " : "") + wp.name + " " + Math.round(dist) + " m";
-        int w = ModFont.width(font, label);
+        int w = ModFont.widthLiteral(font, label);
         int lx = Math.max(2, Math.min(screenW - w - 2, px - w / 2));
         int ly = py + (py < screenH / 2 ? 11 : -19);
-        ModFont.draw(g, font, label, lx, ly, 0xFFE8E8F4, true);
+        ModFont.drawLiteral(g, font, label, lx, ly, 0xFFE8E8F4, true);
     }
 
     private void drawTopBar(GuiGraphicsExtractor g, Minecraft mc, Camera camera, List<Waypoint> all, String dim, Vec3 eye,

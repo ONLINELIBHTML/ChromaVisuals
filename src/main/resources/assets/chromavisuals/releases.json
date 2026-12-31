@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.20",
+    "label": "Friends.20",
+    "entries": [
+      {
+        "ru": "Названия профилей, меток в списке и на HUD, сохранённых мест, заметки и задачи остаются такими, как их ввёл игрок; кнопки по-прежнему переводятся.",
+        "en": "Profile and waypoint names in the list and HUD, saved places, notes and tasks retain the player’s exact text; interface controls remain translated."
+      },
+      {
+        "ru": "Перенос заметок, обрезка текста и зачёркивание выполненных задач используют фактическую ширину отображаемых символов.",
+        "en": "Note wrapping, text clipping and completed-task strikethrough use the actual displayed glyph widths."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.19",
     "label": "Friends.19",
     "entries": [

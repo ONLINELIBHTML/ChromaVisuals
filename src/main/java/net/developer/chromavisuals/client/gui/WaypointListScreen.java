@@ -2,6 +2,7 @@ package net.developer.chromavisuals.client.gui;
 
 import net.developer.chromavisuals.client.ModFont;
 import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.Translations;
 import net.developer.chromavisuals.client.gui.components.TextField;
 import net.developer.chromavisuals.client.gui.components.UiElement;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
@@ -409,9 +410,12 @@ public class WaypointListScreen extends MenuScreenBase {
             int rightEdge = this.switchX() - 10;
             int textW = rightEdge - (this.x + 26);
 
-            String name = (wp.name == null || wp.name.isEmpty() ? "Unnamed" : wp.name)
-                    + (wp.isDeathWaypoint ? " (death)" : "");
-            UiTheme.textFit(g, font, name, this.x + 26, this.y + 11, textW, on ? UiTheme.TEXT : UiTheme.TEXT_DIM);
+            // Localize only the fallback and badge; a saved name may itself be a menu label.
+            String name = wp.name == null || wp.name.isEmpty() ? Translations.ui("Unnamed") : wp.name;
+            if (wp.isDeathWaypoint) {
+                name += " " + Translations.ui("(death)");
+            }
+            UiTheme.textFitLiteral(g, font, name, this.x + 26, this.y + 11, textW, on ? UiTheme.TEXT : UiTheme.TEXT_DIM);
 
             String coords = String.format(Locale.ROOT, "%d, %d, %d  ·  %s",
                     Math.round(wp.x), Math.round(wp.y), Math.round(wp.z), dimensionName(wp.dimension));

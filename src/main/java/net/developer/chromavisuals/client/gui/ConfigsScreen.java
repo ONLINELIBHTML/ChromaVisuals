@@ -398,7 +398,8 @@ public class ConfigsScreen extends MenuScreenBase {
         int fy = this.winY + this.winH - 16;
         if (this.statusTime > 0f) {
             this.statusTime -= dt;
-            UiTheme.textFit(g, font, this.status, this.winX + 16, fy, this.winW - 32, this.statusColor);
+            // Status messages are localized at construction and can include the exact saved name.
+            UiTheme.textFitLiteral(g, font, this.status, this.winX + 16, fy, this.winW - 32, this.statusColor);
         } else {
             UiTheme.textFit(g, font, this.summaryLine(), this.winX + 16, fy, this.winW - 32, UiTheme.TEXT_FAINT);
         }
@@ -411,7 +412,7 @@ public class ConfigsScreen extends MenuScreenBase {
         public void render(GuiGraphicsExtractor g, Font font, float dt) {
             UiTheme.rrect(g, this.x, this.y, this.w, this.h, 6, UiTheme.CARD);
             UiTheme.rrectBorder(g, this.x, this.y, this.w, this.h, 6, UiTheme.BORDER);
-            UiTheme.textFit(g, font, (previewBackup ? tr("КОПИЯ · ", "BACKUP · ") : tr("ПРЕДПРОСМОТР · ", "PREVIEW · ")) + displayName(previewName),
+            UiTheme.textFitLiteral(g, font, (previewBackup ? tr("КОПИЯ · ", "BACKUP · ") : tr("ПРЕДПРОСМОТР · ", "PREVIEW · ")) + displayName(previewName),
                     this.x + 8, this.y + 7, this.w - 16, previewBackup ? UiTheme.WARNING : UiTheme.TEXT);
             UiTheme.textFit(g, font, summaryLine(), this.x + 8, this.y + 21, this.w - 16,
                     invalidProfile ? UiTheme.WARNING : UiTheme.TEXT_DIM);
@@ -455,10 +456,10 @@ public class ConfigsScreen extends MenuScreenBase {
             int infoW = ModFont.width(font, this.info);
             int ty = this.y + (this.h - font.lineHeight) / 2 + 1;
             if (this.w - infoW < 110) {
-                UiTheme.textFit(g, font, name, this.x + 8, this.y + 5, this.w - 16, selected ? UiTheme.TEXT : UiTheme.TEXT_DIM);
+                UiTheme.textFitLiteral(g, font, name, this.x + 8, this.y + 5, this.w - 16, selected ? UiTheme.TEXT : UiTheme.TEXT_DIM);
                 UiTheme.textFit(g, font, this.info, this.x + 8, this.y + 18, this.w - 16, UiTheme.TEXT_FAINT);
             } else {
-                UiTheme.textFit(g, font, name, this.x + 8, ty, this.w - infoW - 26, selected ? UiTheme.TEXT : UiTheme.TEXT_DIM);
+                UiTheme.textFitLiteral(g, font, name, this.x + 8, ty, this.w - infoW - 26, selected ? UiTheme.TEXT : UiTheme.TEXT_DIM);
                 UiTheme.text(g, font, this.info, this.x + this.w - 8 - infoW, ty, UiTheme.TEXT_FAINT);
             }
         }
