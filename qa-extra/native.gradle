@@ -1,0 +1,2 @@
+dependencies { implementation files(file(System.getenv("CV_SODIUM_JAR"))) }
+fabricApi { configureTests { createSourceSet=true; modId='chroma-sodium-extra-qa'; enableGameTests=false; enableClientGameTests=true; eula=false } }
