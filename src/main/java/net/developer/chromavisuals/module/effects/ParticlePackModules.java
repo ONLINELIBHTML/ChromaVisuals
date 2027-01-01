@@ -54,7 +54,7 @@ public final class ParticlePackModules {
             Minecraft mc = Minecraft.getInstance();
             ClientLevel level = mc.level;
             LocalPlayer p = mc.player;
-            if (level == null || p == null || !raining(level)) {
+            if (level == null || p == null || !raining(level) || !OptimizationModule.hasModParticleBudget()) {
                 return;
             }
             int tries = Math.round(this.density.get()) * 4;
@@ -68,6 +68,7 @@ public final class ParticlePackModules {
                     continue;
                 }
                 ModParticles.spawn(ParticleTypes.SPLASH, x + RANDOM.nextDouble(), top + 0.95, z + RANDOM.nextDouble(), 0, 0.05, 0);
+                if (!OptimizationModule.hasModParticleBudget()) break;
             }
         }
     }
@@ -159,7 +160,7 @@ public final class ParticlePackModules {
                 return;
             }
             long t = level.getDefaultClockTime() % 24000L;
-            if (t > 12000 || raining(level)) {
+            if (t > 12000 || raining(level) || !OptimizationModule.hasModParticleBudget()) {
                 return;
             }
             int tries = Math.round(this.density.get()) * 3;
@@ -170,6 +171,7 @@ public final class ParticlePackModules {
                 }
                 ModParticles.spawn(new DustParticleOptions(0xFFE36B, 0.45f), pos.getX() + RANDOM.nextDouble(),
                         pos.getY() + 0.6 + RANDOM.nextDouble() * 0.8, pos.getZ() + RANDOM.nextDouble(), 0, 0.01, 0);
+                if (!OptimizationModule.hasModParticleBudget()) break;
             }
         }
     }

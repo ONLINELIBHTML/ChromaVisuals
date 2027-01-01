@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.22",
+    "label": "Friends.22",
+    "entries": [
+      {
+        "ru": "Круги дождя, пыльца и искры лавы прекращают поиск мест для новых частиц при исчерпанном общем лимите эффектов на текущий тик. При доступном лимите обычные условия появления сохраняются.",
+        "en": "Rain Ripples, Pollen and Lava Embers stop searching for new particle locations when the shared effects budget for the current tick runs out. Normal spawn conditions remain in place when capacity is available."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.21",
     "label": "Friends.21",
     "entries": [

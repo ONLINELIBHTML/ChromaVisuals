@@ -36,7 +36,7 @@ public final class ParticlePack2Modules {
             Minecraft mc = Minecraft.getInstance();
             ClientLevel level = mc.level;
             LocalPlayer p = mc.player;
-            if (level == null || p == null) {
+            if (level == null || p == null || !OptimizationModule.hasModParticleBudget()) {
                 return;
             }
             int tries = Math.round(this.density.get()) * 12;
@@ -48,6 +48,7 @@ public final class ParticlePack2Modules {
                 ModParticles.spawn(RANDOM.nextInt(3) == 0 ? ParticleTypes.LAVA : ParticleTypes.SMALL_FLAME,
                         pos.getX() + RANDOM.nextDouble(), pos.getY() + 1.0, pos.getZ() + RANDOM.nextDouble(),
                         (RANDOM.nextDouble() - 0.5) * 0.02, 0.04 + RANDOM.nextDouble() * 0.04, (RANDOM.nextDouble() - 0.5) * 0.02);
+                if (!OptimizationModule.hasModParticleBudget()) break;
             }
         }
     }

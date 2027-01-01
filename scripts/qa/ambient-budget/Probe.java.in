@@ -1,0 +1,234 @@
+import java.util.*;
+import java.nio.ByteBuffer;
+import java.nio.file.*;
+import java.security.MessageDigest;
+
+// Only Minecraft boundary objects/settings are doubles; emitter, admission and spawn bodies are injected from source.
+class Probe {
+    static int checks, cases, hintCalls;
+    static boolean baseline;
+    static void ck(boolean ok,String message){checks++; if(!ok)throw new AssertionError(message);}
+    static class Module { Module(Object... args){} boolean enabled=true; boolean isEnabled(){return enabled;}
+        public void onTick(){} <T>T register(T v){return v;} }
+    enum Category {EFFECTS}
+    static class NumberSetting {float v; NumberSetting(String a,String b,int min,int max,int step,int init,String unit){v=init;} float get(){return v;}}
+    static class Mode {int v; int index(){return v;}}
+    static class Flag {boolean v=true; boolean get(){return v;}}
+    /*@PROFILE*/
+    static class OptimizationModule extends Module {
+        static final PerformanceProfile[] PROFILES=PerformanceProfile.values();
+        static final PerformanceProfile ADAPTIVE=PerformanceProfile.ADAPTIVE;
+        Mode mode=new Mode(); Flag budgetFx=new Flag();
+        PerformanceProfile.Adaptive controller=new PerformanceProfile.Adaptive();
+        PerformanceProfile.Pressure pressure=new PerformanceProfile.Pressure();
+        static OptimizationModule INSTANCE; static boolean recovered; int spawned;
+        void restore(Object options){throw new AssertionError("unexpected restore");}
+        /*@LIMITER*/
+    }
+    static final class Level {static final Object OVERWORLD=new Object(), OTHER=new Object();}
+    interface LevelWeatherAccessor {float chromavisuals$rainLevel();}
+    static class Biome { enum Precipitation{NONE,SNOW,RAIN}
+        Biome value(){return this;}
+        Precipitation getPrecipitationAt(BlockPos p,int seaLevel) {
+            ck(seaLevel==63,"sea level"); return Minecraft.m.level.precip(p);
+        }
+    }
+    static class Heightmap {enum Types{MOTION_BLOCKING}}
+    record BlockPos(int x,int y,int z){int getX(){return x;}int getY(){return y;}int getZ(){return z;}
+        BlockPos above(){return offset(0,1,0);} BlockPos offset(int a,int b,int c){return new BlockPos(x+a,y+b,z+c);}}
+    enum Fluids {WATER,LAVA,EMPTY}
+    record Fluid(Fluids type){boolean is(Fluids target){return target==type;}}
+    enum BlockTags {FLOWERS}
+    record BlockState(boolean flower,boolean air){boolean is(BlockTags t){return t==BlockTags.FLOWERS&&flower;} boolean isAir(){return air;}}
+    static int[] reads=new int[6]; // height, fluid, biome, block, dust allocation, RNG-independent accepted spawns
+    static int[] atLimit;
+    enum Terrain{DENSE,MIXED,EMPTY}
+    enum Kind{RAIN,POLLEN,LAVA}
+    static Kind k;
+    static class ClientLevel implements LevelWeatherAccessor {
+        Terrain terrain=Terrain.DENSE; Object dim=Level.OVERWORLD; long time=6000;
+        float rain; boolean snowy,desert,high,roof;
+        public float chromavisuals$rainLevel(){return rain;}
+        int getSeaLevel(){return 63;} Object dimension(){return dim;} long getDefaultClockTime(){return time;}
+        static int cell(int x,int y,int z){return Math.floorMod((x*211+y*157+z*173)^Integer.rotateLeft(x*z+y,7),17);}
+        int getHeight(Heightmap.Types t,int x,int z){reads[0]++;
+            return 65+((high || terrain==Terrain.MIXED && cell(x,64,z)==1) ? 20:0);}
+        Fluid getFluidState(BlockPos p){reads[1]++;boolean hit=terrain==Terrain.DENSE||terrain==Terrain.MIXED&&cell(p.x,p.y,p.z)<8;
+            return new Fluid(hit?(k==Kind.RAIN?Fluids.WATER:Fluids.LAVA):Fluids.EMPTY);}
+        Biome getBiome(BlockPos p){reads[2]++;return new Biome();}
+        Biome.Precipitation precip(BlockPos p){return snowy?Biome.Precipitation.SNOW:desert||terrain==Terrain.MIXED&&cell(p.x,40,p.z)<4?
+            Biome.Precipitation.NONE:Biome.Precipitation.RAIN;}
+        BlockState getBlockState(BlockPos p){reads[3]++;int h=cell(p.x,p.y,p.z);
+            return new BlockState(terrain==Terrain.DENSE || terrain==Terrain.MIXED&&h<4,
+                !roof&&(terrain!=Terrain.MIXED||h>=5));}
+    }
+    static class LocalPlayer{
+        int x=-31,y=64,z=11; int getBlockX(){return x;} int getBlockY(){return y;} int getBlockZ(){return z;}
+        BlockPos blockPosition(){return new BlockPos(x,y,z);}
+    }
+    static class Minecraft {
+        static Minecraft m; static Minecraft getInstance(){return m;}
+        Object options=null; ClientLevel level=new ClientLevel(); LocalPlayer player=new LocalPlayer(); Engine particleEngine=new Engine();
+    }
+    interface ParticleOptions {}
+    enum ParticleTypes implements ParticleOptions {SPLASH,LAVA,SMALL_FLAME}
+    record DustParticleOptions(int color,float size) implements ParticleOptions {
+        DustParticleOptions{reads[4]++;}
+    }
+    record Event(int type,int color,int size,long x,long y,long z,long vx,long vy,long vz){}
+    static ArrayList<Event> events=new ArrayList<>();
+    static int slots;
+    static boolean glow;
+    static void capture(ParticleOptions opt,double x,double y,double z,double vx,double vy,double vz) {
+        int type=(opt instanceof ParticleTypes p)?p.ordinal():3;
+        int color=opt instanceof DustParticleOptions d?d.color:0;
+        int size=opt instanceof DustParticleOptions d?Float.floatToRawIntBits(d.size):0;
+        events.add(new Event(type,color,size,Double.doubleToLongBits(x),Double.doubleToLongBits(y),Double.doubleToLongBits(z),
+            Double.doubleToLongBits(vx),Double.doubleToLongBits(vy),Double.doubleToLongBits(vz)));
+        reads[5]++;
+        if(slots>0&&events.size()==slots)atLimit=reads.clone();
+    }
+    static class Engine {void createParticle(ParticleOptions o,double x,double y,double z,double vx,double vy,double vz){
+        ck(ModParticles.spawning(),"spawn depth");capture(o,x,y,z,vx,vy,vz);}}
+    static class GlowFx {static boolean convert(ParticleOptions o,double x,double y,double z,double vx,double vy,double vz){
+        if(glow)capture(o,x,y,z,vx,vy,vz);return glow;}}
+    /*@SPAWN*/
+    static class Pack { /*@RAND1*/
+        /*@RAINING*/
+        /*@RAIN*/
+        /*@POLLEN*/
+    }
+    static class Pack2 { /*@RAND2*/
+        /*@LAVA*/
+    }
+    static Module emitter(Kind kk,int d) {
+        return switch(kk){
+            case RAIN->{var m=new Pack.RainRipplesModule();m.density.v=d;yield m;}
+            case POLLEN->{var m=new Pack.PollenModule();m.density.v=d;yield m;}
+            case LAVA->{var m=new Pack2.LavaEmbersModule();m.density.v=d;yield m;}
+        };
+    }
+    static Random rng(){return k==Kind.LAVA?Pack2.RANDOM:Pack.RANDOM;}
+    static void clean(){reads=new int[6];events.clear();atLimit=null;hintCalls=0;}
+    static OptimizationModule setup(Kind kk,Terrain terrain,int available,long seed){
+        k=kk; Minecraft.m=new Minecraft();var w=Minecraft.m.level;w.terrain=terrain;w.rain=k==Kind.RAIN?1f:0f;
+        var m=new OptimizationModule();OptimizationModule.INSTANCE=m;OptimizationModule.recovered=true;
+        // 0..64 = known slots left on Balanced; -1 flag off; -2 module disabled; -3 instance absent.
+        if(available==-1)m.budgetFx.v=false;if(available==-2)m.enabled=false;if(available==-3)OptimizationModule.INSTANCE=null;
+        m.spawned=64-Math.max(0,available);slots=available;
+        rng().setSeed(seed);glow=(seed&1L)!=0;clean();return m;
+    }
+    static int capDensity(Kind kk){return kk==Kind.RAIN?20:10;}
+    static int probes(Kind kk,int d){return d*(kk==Kind.RAIN?4:kk==Kind.POLLEN?3:12);}
+    static int primary(){return reads[k==Kind.RAIN?0:k==Kind.POLLEN?3:1];}
+    static long seed(int i){return 0x9e3779b97f4a7c15L*(i+1L)^0x8ffc13d2L;}
+    static class Hash {
+        final MessageDigest md;final ByteBuffer b=ByteBuffer.allocate(8);
+        Hash(){try{md=MessageDigest.getInstance("SHA-256");}catch(Exception e){throw new AssertionError(e);}}
+        void put(long n){b.clear();b.putLong(n);md.update(b.array());} void put(int[] row){for(int n:row)put(n);}
+        String finish(){return HexFormat.of().formatHex(md.digest());}
+    }
+    static final int SEEDS=48;
+    static String row(Kind kk,Terrain t,int d,int q,boolean write,Map<String,String[]> golden) {
+        String key=kk+"/"+t+"/"+d+"/"+q;
+        var eh=new Hash();var wh=new Hash();var ph=new Hash();var rh=new Hash();long totalP=0,totalE=0,totalD=0;
+        for(int i=0;i<SEEDS;i++){
+            long s=seed(i);var m=setup(kk,t,q,s);emitter(kk,d).onTick();cases++;
+            int primary=primary();
+            if(baseline)ck(primary==probes(k,d),"baseline searches full range "+key);
+            if(q<0)ck(primary==probes(k,d),"disabled unchanged "+key);
+            if(q==0&&!baseline)ck(Arrays.stream(reads).sum()==0,"exhaustion must bypass all scans/allocations "+key);
+            if(t==Terrain.DENSE){
+                int n=q>=0?Math.min(q,probes(k,d)):probes(k,d);ck(events.size()==n,"dense admitted count "+key);
+                if(!baseline)ck(primary==n,"dense stop exactly "+key);
+            }
+            if(t==Terrain.EMPTY&&q!=0)ck(primary==probes(k,d)&&events.isEmpty(),"misses must not truncate "+key);
+            ck(q<0||events.size()<=q,"cap "+key);
+            ck(m.spawned==(q>=0?64-q+events.size():64),"exact quota "+key);
+            ck(!ModParticles.spawning(),"depth restored");
+            int attempts=events.size(); // engine/level/nonfinite rejections are separately exercised below
+            if(!baseline)ck(hintCalls<=1+attempts,"per-miss hint overhead "+key);
+            eh.put(i);eh.put(events.size());
+            for(Event v:events){eh.put(v.type);eh.put(v.color);eh.put(v.size);eh.put(v.x);eh.put(v.y);eh.put(v.z);eh.put(v.vx);eh.put(v.vy);eh.put(v.vz);}
+            wh.put(i);wh.put(reads);
+            // Exact baseline oracle at the operation that spent the last available slot, including all preceding misses.
+            ph.put(i);ph.put(q==0?new int[6]:atLimit!=null?atLimit:reads);
+            if(q<0||events.size()<q){rh.put(i);rh.put(rng().nextLong());}
+            totalP+=primary;totalE+=events.size();totalD+=reads[4];
+        }
+        String e=eh.finish(),w=wh.finish(),p=ph.finish(),r=rh.finish();
+        if(!write){
+            var ref=Objects.requireNonNull(golden.remove(key),key);
+            ck(ref[1].equals(e),"ordered option/color/scale/XYZ/velocity vector per seed "+key);
+            ck(ref[baseline?2:3].equals(w),"exact terrain/alloc and engine counters per seed "+key);
+            ck(ref[4].equals(r),"unchanged RNG when no possible search truncation "+key);
+        }
+        if(d==capDensity(k)&&t!=Terrain.EMPTY&&(q==0||q==1||q==-1))
+            System.out.printf("%s seeds=%d probes=%d allocatedDust=%d admitted=%d%n",key,SEEDS,totalP,totalD,totalE);
+        return String.join("\t",key,e,w,p,r);
+    }
+    static void gates() {
+        for(Kind kk:Kind.values()){
+            for(int q:new int[]{0,1,-1}){
+                setup(kk,Terrain.DENSE,q,99);Module m=emitter(kk,capDensity(kk));var game=Minecraft.m;
+                var w=game.level;var p=game.player;game.level=null;m.onTick();game.level=w;
+                game.player=null;m.onTick();game.player=p;
+                ck(primary()==0 && events.isEmpty(),"null player/world no probes");
+            }
+            setup(kk,Terrain.DENSE,1,11);var g=Minecraft.m;Module m=emitter(kk,1);
+            // ModParticles returns without charging when particleEngine is unavailable; do not stop after the first attempt.
+            g.particleEngine=null;m.onTick();
+            ck(primary()==probes(kk,1)&&events.isEmpty()&&OptimizationModule.INSTANCE.spawned==63,"no debit on null engine "+kk);
+            g.particleEngine=new Engine();m.onTick();ck(events.size()==1,"engine recovery "+kk);
+            setup(kk,Terrain.DENSE,1,91);m=emitter(kk,1);var w=Minecraft.m.level;
+            if(kk==Kind.RAIN){
+                w.rain=.2f;m.onTick();ck(primary()==0,"rain threshold");
+                w.rain=Math.nextUp(.2f);w.snowy=true;m.onTick();ck(primary()==4&&events.isEmpty()&&reads[2]==4,"snow not rain");
+                clean();w.snowy=false;w.desert=true;m.onTick();ck(events.isEmpty()&&reads[2]==4,"biome no precipitation");
+                clean();w.desert=false;w.high=true;m.onTick();ck(events.isEmpty()&&reads[1]==0&&reads[2]==0,"vertical bounds");
+                clean();w.high=false;m.onTick();ck(events.size()==1,"rain recovery");
+            }else if(kk==Kind.POLLEN){
+                w.dim=Level.OTHER;m.onTick();w.dim=Level.OVERWORLD;w.time=12001;m.onTick();
+                w.time=12000;w.rain=Math.nextUp(.2f);m.onTick();ck(primary()==0,"pollen realm/time/weather");
+                w.rain=.2f;m.onTick();ck(events.size()==1,"pollen at precise time/rain thresholds");
+            }else{
+                w.dim=Level.OTHER;w.time=18000;w.rain=1;w.roof=true;m.onTick();
+                ck(events.isEmpty()&&reads[1]==12&&reads[3]==12,"lava blocked by cover");
+                clean();w.roof=false;m.onTick();ck(events.size()==1,"lava valid in other realm and at night");
+            }
+        }
+    }
+    static String recovery(Kind kk,int q,boolean write,Map<String,String[]> golden) {
+        String key="recovery/"+kk+"/"+q;long total=0,lava=0,left=0,above=0; int max=capDensity(kk);
+        for(int i=0;i<384;i++){
+            var lim=setup(kk,Terrain.MIXED,q,seed(i));Module m=emitter(kk,max);m.onTick();
+            OptimizationModule.clientTick(Minecraft.m);ck(lim.spawned==0,"real client tick resets allowance");slots=64;clean();m.onTick();
+            ck(lim.spawned==events.size()&&lim.spawned<=64,"no stale allowance after reset");
+            for(Event e:events){total++;if(e.type==ParticleTypes.LAVA.ordinal())lava++;
+                if(Double.longBitsToDouble(e.x)<Minecraft.m.player.x)left++;
+                if(Double.longBitsToDouble(e.z)<Minecraft.m.player.z)above++;
+            }
+        }
+        // A skipped denied draw shifts later RNG. Compare seeded sample rates, not exact placements.
+        long[] a={total,lava,left,above};
+        if(!write){
+            var ref=Objects.requireNonNull(golden.remove(key),key);long old=Long.parseLong(ref[1]);
+            ck(total>0 && Math.abs(total-old)<=Math.ceil(.08*old),"recovery admission distribution "+key);
+            for(int i=2;i<=4;i++)
+                ck(Math.abs((double)a[i-1]/total-(double)Long.parseLong(ref[i])/old)<=.045,"recovery mix/axis "+key+" column "+i);
+        }
+        System.out.printf("%s seeds=384 emitted=%d lava=%d left=%d north=%d%n",key,total,lava,left,above);
+        return String.join("\t",key,""+total,""+lava,""+left,""+above);
+    }
+    public static void main(String[] a)throws Exception{
+        baseline=a[0].equals("baseline");boolean write=a[1].equals("write");Path dest=Path.of(a[2]);
+        List<String> out=new ArrayList<>();Map<String,String[]> ref=new HashMap<>();
+        if(!write)for(String line:Files.readAllLines(dest)){if(line.isBlank()||line.startsWith("#"))continue;String[] r=line.split("\t");ck(r.length==5&&ref.put(r[0],r)==null,"unique baseline record");}
+        for(Kind k:Kind.values())for(Terrain t:Terrain.values())for(int d:new int[]{1,capDensity(k)})
+            for(int q:new int[]{0,1,3,64,-1,-2,-3})out.add(row(k,t,d,q,write,ref));
+        gates();for(Kind k:Kind.values())for(int q:new int[]{0,1})out.add(recovery(k,q,write,ref));
+        ck(ref.isEmpty(),"all reference cases exercised");
+        if(write)Files.write(dest,out,StandardOpenOption.CREATE_NEW);
+        System.out.printf("ambient-budget: %s passed %d assertions, %d exact first-tick cases + 2304 paired recovery sequences (source methods, synthetic terrain; not hardware FPS).%n",a[0],checks,cases);
+    }
+}
