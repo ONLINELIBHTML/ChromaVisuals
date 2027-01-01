@@ -63,15 +63,34 @@ public final class LifecycleProof implements FabricClientGameTest {
         try{Method m=ConfigsScreen.class.getDeclaredMethod(name);m.setAccessible(true);m.invoke(screen);}
         catch(Exception ex){throw new AssertionError(name,ex);}
     }
+    static String status(ConfigsScreen screen){
+        try{var f=ConfigsScreen.class.getDeclaredField("status");f.setAccessible(true);return (String)f.get(screen);}
+        catch(Exception e){throw new AssertionError(e);}
+    }
     static void recordProfile(Minecraft mc){
-        var sc=new ConfigsScreen(mc.screen);mc.setScreen(sc);ck(ConfigsScreen.profileNames().isEmpty(),"profile needs fresh dedicated instance");
+        var menu=mc.screen;
+        var sc=new ConfigsScreen(menu);mc.setScreen(sc);ck(ConfigsScreen.profileNames().isEmpty(),"profile needs fresh dedicated instance");
         try{var f=ConfigsScreen.class.getDeclaredField("nameText");f.setAccessible(true);f.set(sc,PROFILE);}catch(Exception e){throw new AssertionError(e);}
         // Actual Save and Apply callbacks; API setters arrange the selected cosmetic setting.
         var rain=mod(RainRipplesModule.class);rain.setEnabled(true);density().set(17);
-        callback(sc,"onSave");ck(Files.isRegularFile(profile()),"named profile saved");
+        callback(sc,"onSave");ck(Files.isRegularFile(profile()),"named profile saved; status="+status(sc));
+        var saved=JsonParser.parseString(read(profile())).getAsJsonObject().getAsJsonObject("modules").getAsJsonObject("Rain Ripples");
+        ck(saved.get("enabled").getAsBoolean()&&Float.parseFloat(saved.get("Density").getAsString())==17,"unexpected persisted profile "+saved);
+        // The preview computes a diff against live settings. Changing live settings after
+        // a preview makes the summary stale; Apply must refuse once and refresh it.
         rain.setEnabled(false);density().set(2);callback(sc,"onLoad");
-        ck(rain.isEnabled() && density().get()==17,"saved cosmetic profile applied");
-        mc.setScreen(null);event("J-profile-save-disturb-apply",List.of(PROFILE,17));
+        String staleStatus=status(sc);
+        ck(!rain.isEnabled()&&density().get()==2&&(staleStatus.equals("Data changed. Review the updated preview.")
+                ||staleStatus.equals("Данные изменились, проверьте новый предпросмотр.")),"stale preview did not safely refresh: "+staleStatus);
+        event("stale-preview-no-write",staleStatus);
+        // Reopen as an ordinary user with a fresh preview of the sole named profile,
+        // then Apply once. No direct modification to preview, selection or summary.
+        mc.setScreen(menu);
+        sc=new ConfigsScreen(menu);mc.setScreen(sc);
+        callback(sc,"onLoad");
+        ck(rain.isEnabled() && density().get()==17 && (status(sc).startsWith("Applied: "+PROFILE)||status(sc).startsWith("Применён: "+PROFILE)),
+                "saved cosmetic profile applied; status="+status(sc)+" enabled="+rain.isEnabled()+" density="+density().get());
+        mc.setScreen(null);event("J-profile-save-disturb-apply",List.of(PROFILE,17,status(sc)));
     }
     static void awaitWorld(ClientGameTestContext c){c.waitFor(mc->mc.level!=null&&mc.player!=null&&mc.screen==null,420);c.waitTicks(5);}
     void seed(ClientGameTestContext c){
