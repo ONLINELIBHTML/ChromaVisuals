@@ -202,11 +202,20 @@ public class OptimizationModule extends Module {
         return m != null && m.profile() != BALANCED;
     }
 
+    private boolean hasParticleRoom() {
+        return spawned < particleLimit();
+    }
+
+    /** Cheap, non-reserving hint before expensive cosmetic searches. Admission still happens at spawn. */
+    static boolean hasModParticleBudget() {
+        OptimizationModule m = active();
+        return m == null || !m.budgetFx.get() || m.hasParticleRoom();
+    }
+
     public static boolean allowModParticle() {
         OptimizationModule m = active();
         if (m == null || !m.budgetFx.get()) return true;
-        int limit = m.particleLimit();
-        if (m.spawned >= limit) return false;
+        if (!m.hasParticleRoom()) return false;
         m.spawned++;
         return true;
     }

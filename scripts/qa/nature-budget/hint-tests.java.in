@@ -1,0 +1,11 @@
+        OptimizationModule m=setup("grass",1);
+        // Genuine profile/pressure path: Potato at critical pressure has one token.
+        m.mode.v=PerformanceProfile.POTATO.ordinal();m.pressure.sample(5,40,100);m.spawned=0;
+        ok(m.particleLimit()==1,"effective Potato critical quota is 1");
+        for(int i=0;i<8;i++)ok(OptimizationModule.hasModParticleBudget()&&m.spawned==0,"probes do not reserve");
+        ok(OptimizationModule.allowModParticle()&&m.spawned==1,"real admit takes exactly one slot");
+        for(int i=0;i<8;i++)ok(!OptimizationModule.hasModParticleBudget()&&m.spawned==1,"failed probes are pure");
+        ok(!OptimizationModule.allowModParticle()&&m.spawned==1,"reject on full budget");
+        m.enabled=false;ok(OptimizationModule.hasModParticleBudget()&&OptimizationModule.allowModParticle()&&m.spawned==1,"disabled unlimited");
+        m.enabled=true;m.budgetFx.v=false;ok(OptimizationModule.hasModParticleBudget()&&OptimizationModule.allowModParticle()&&m.spawned==1,"budget opt-out unlimited");
+        OptimizationModule.INSTANCE=null;ok(OptimizationModule.hasModParticleBudget()&&OptimizationModule.allowModParticle(),"missing instance unlimited");

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.21",
+    "label": "Friends.21",
+    "entries": [
+      {
+        "ru": "Светлячки и падающие листья прекращают искать новые места для частиц, если общий лимит эффектов на текущий тик исчерпан. Уже появившиеся светлячки продолжают естественно стареть и исчезать; при смене F1 поведение свечения не изменено.",
+        "en": "Fireflies and Falling Leaves stop searching for new particle locations once the shared effects budget for the current tick is exhausted. Existing fireflies still age and expire normally; F1 glow behavior is unchanged."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.20",
     "label": "Friends.20",
     "entries": [

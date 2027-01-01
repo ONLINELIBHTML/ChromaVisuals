@@ -136,6 +136,8 @@ public final class NatureAmbienceModules {
                 if (motes.size()>=cap) return;
             }
 
+            // Age and cull existing lights first, even if another effect spent this tick's budget.
+            if (!OptimizationModule.hasModParticleBudget()) return;
             int tries=luminous ? (3+3*tier) : Math.min(amount,4<<tier);
             int added=0;
             for (int i=0;i<tries;i++) {
@@ -146,6 +148,7 @@ public final class NatureAmbienceModules {
                 double sx=x+0.15+random.nextDouble()*0.7,sy=y+0.30+random.nextDouble()*1.0,sz=z+0.15+random.nextDouble()*0.7;
                 if (!luminous) {
                     ModParticles.spawn(ParticleTypes.FIREFLY,sx,sy,sz,0,0,0);
+                    if (!OptimizationModule.hasModParticleBudget()) break;
                     continue;
                 }
                 if (!OptimizationModule.allowModParticle()) break;
@@ -156,7 +159,7 @@ public final class NatureAmbienceModules {
                 m.size=0.036f+random.nextFloat()*0.024f;
                 m.rgb=UiTheme.lerpColor(0xFFB2FF73,0xFFFFCF71,random.nextFloat());
                 motes.add(m);
-                if (++added>=1+(tier>0?1:0) || motes.size()>=cap) break;
+                if (++added>=1+(tier>0?1:0) || motes.size()>=cap || !OptimizationModule.hasModParticleBudget()) break;
             }
         }
 
@@ -230,7 +233,7 @@ public final class NatureAmbienceModules {
             Minecraft mc = Minecraft.getInstance();
             ClientLevel level = mc.level;
             LocalPlayer p = mc.player;
-            if (level == null || p == null) {
+            if (level == null || p == null || !OptimizationModule.hasModParticleBudget()) {
                 return;
             }
             int tries = Math.round(this.density.get()) * 6;
@@ -256,6 +259,7 @@ public final class NatureAmbienceModules {
                 }
                 ModParticles.spawn(particle, x + this.random.nextDouble(), y - 0.05, z + this.random.nextDouble(), 0, 0, 0);
                 spawned++;
+                if (!OptimizationModule.hasModParticleBudget()) break;
             }
         }
     }
