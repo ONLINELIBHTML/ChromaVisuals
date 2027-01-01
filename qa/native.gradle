@@ -1,1 +1,5 @@
-fabricApi { configureTests { createSourceSet=true; modId='chroma-lifecycle-qa'; enableGameTests=false; enableClientGameTests=true; eula=false } }
+dependencies {
+    implementation files(file(System.getenv("CV_SODIUM_JAR")))
+    if (System.getenv("CV_IRIS_JAR")) implementation files(file(System.getenv("CV_IRIS_JAR")))
+}
+fabricApi { configureTests { createSourceSet=true; modId='chroma-sodium-durability-qa'; enableGameTests=false; enableClientGameTests=true; eula=false } }
