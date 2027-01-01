@@ -1,0 +1,79 @@
+name: Friends.26 native key and soft HUD A-B
+on:
+  push:
+    branches: [qa/friends26-native-proof]
+permissions: {contents: read}
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {mode: baseline, ref: 52d5fa71fbeb9940da4900a4feb5ed7bef00b19b}
+          - {mode: candidate, ref: 8dd4a92dc67aaa1f0f44e27718accaa91a512a3a}
+    env: {LIBGL_ALWAYS_SOFTWARE: '1', ALSOFT_DRIVERS: 'null'}
+    steps:
+      - uses: actions/checkout@v6
+        with: {path: harness, persist-credentials: false}
+      - uses: actions/checkout@v6
+        with: {path: game, ref: '${{ matrix.ref }}', persist-credentials: false}
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with: {java-version: '25', distribution: microsoft}
+      - name: Exercise actual Friends key mapping and render production HUD
+        working-directory: game
+        env: {CV_MODE: '${{ matrix.mode }}', EXACT: '${{ matrix.ref }}'}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = "$EXACT"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+          echo '127.0.0.1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts >/dev/null
+          echo '::1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts >/dev/null
+          cp -r ../harness/qa/gametest src/
+          cat ../harness/qa/native.gradle >> build.gradle
+          git diff --exit-code -- src/main src/checks gradle gradle.properties social-service
+          export CV_PROOF="$PWD/proof" CV_RELAY="$RUNNER_TEMP/qa-local-relay"
+          mkdir -p "$CV_PROOF" "$CV_RELAY"
+          python3 -B ../harness/qa/loopback.py "$PWD" "$CV_RELAY" & relay_pid=$!
+          trap 'kill "$relay_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do test -f "$CV_RELAY/origin" && break; sleep .1; done
+          test "$(cat "$CV_RELAY/count")" = 0
+          xvfb-run -a glxinfo -B > proof/graphics.txt
+          timeout 1150s xvfb-run -a -s '-screen 0 1320x860x24' ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee actual.log
+          grep -F 'CHROMA26_NATIVE_PASS' actual.log
+          grep -F 'CHROMA26_NATIVE_DATA' actual.log > proof/data.txt
+          test ! -e "$CV_RELAY/leaked"
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+          for i in hud-on hud-off hud-world; do test -s "proof/$i.png"; done
+          printf '%s\n' "$EXACT" > proof/source-commit.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: friends26-${{ matrix.mode }}-evidence
+          retention-days: 7
+          path: |
+            game/proof/*.png
+            game/proof/data.txt
+            game/proof/graphics.txt
+            game/proof/source-commit.txt
+  compare:
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v5
+        with: {pattern: 'friends26-*-evidence', path: evidence}
+      - name: Compare real game framebuffer pixels
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil
+          /usr/bin/python3 qa/compare.py evidence | tee comparison.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: friends26-pixel-comparison, path: comparison.txt, retention-days: 7}

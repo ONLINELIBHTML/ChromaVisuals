@@ -1,0 +1,1 @@
+fabricApi { configureTests { createSourceSet=true; modId='chroma-friends26-qa'; enableGameTests=false; enableClientGameTests=true; eula=false } }
