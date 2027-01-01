@@ -1,0 +1,67 @@
+name: Friends.23 native settings lifecycle regression proof
+on:
+  push:
+    branches: [qa/friends23-lifecycle-proof]
+permissions: {contents: read}
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Exact Friends.22 baseline reproduced both defects in workflow 53095901570.
+          - {mode: candidate, scenario: disabled, ref: 'a8e3ea4c40f493fab7512d519dba8163088597c6'}
+          - {mode: candidate, scenario: stopping, ref: 'a8e3ea4c40f493fab7512d519dba8163088597c6'}
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      ALSOFT_DRIVERS: 'null'
+      EXACT: ${{ matrix.ref }}
+      MODE: ${{ matrix.mode }}
+      SCENARIO: ${{ matrix.scenario }}
+    steps:
+      - uses: actions/checkout@v6
+        with: {path: harness, persist-credentials: false}
+      - uses: actions/checkout@v6
+        with: {path: game, ref: '${{ matrix.ref }}', persist-credentials: false}
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with: {java-version: '25', distribution: microsoft}
+      - name: Seed fresh local profile and observe normal client shutdown
+        working-directory: game
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXACT"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+          echo '127.0.0.1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts >/dev/null
+          cp -r ../harness/qa/gametest src/
+          cat ../harness/qa/native.gradle >> build.gradle
+          git diff --exit-code -- src/main src/checks gradle gradle.properties
+          export CV_PROOF="$PWD/proof" PHASE=seed; mkdir "$CV_PROOF"
+          xvfb-run -a glxinfo -B >proof/graphics.txt
+          timeout 900s xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee seed.log
+          grep -F "CHROMA_LIFE_PHASE_PASS $SCENARIO seed" seed.log
+          grep 'CHROMA_LIFE_DATA' seed.log >proof/seed-summary.txt
+          python3 -B ../harness/qa/check_disk.py between
+      - name: Reopen the same instance in a new JVM; compare real preferences, not the mod status flag
+        working-directory: game
+        run: |
+          set -euo pipefail
+          export CV_PROOF="$PWD/proof" PHASE=reopen
+          timeout 480s xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew --offline --no-daemon runClientGameTest -x deleteGameTestRunDir --stacktrace 2>&1 | tee cold.log
+          grep -F "CHROMA_LIFE_PHASE_PASS $SCENARIO reopen" cold.log
+          grep 'CHROMA_LIFE_DATA' cold.log >proof/cold-summary.txt
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+          test -z "$(find build/run run -name social.json -print 2>/dev/null || true)"
+          python3 -B ../harness/qa/check_disk.py verdict
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: friends23-lifecycle-${{ matrix.mode }}-${{ matrix.scenario }}
+          retention-days: 5
+          path: |
+            game/proof/*.json
+            game/proof/graphics.txt
+            game/proof/*-summary.txt

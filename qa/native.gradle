@@ -1,0 +1,1 @@
+fabricApi { configureTests { createSourceSet=true; modId='chroma-lifecycle-qa'; enableGameTests=false; enableClientGameTests=true; eula=false } }

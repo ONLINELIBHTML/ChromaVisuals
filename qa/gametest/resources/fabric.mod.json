@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"chroma-lifecycle-qa","version":"1.0.0","environment":"client","depends":{"chromavisuals":"*","fabric-client-gametest-api-v1":"*"},"entrypoints":{"fabric-client-gametest":["qa.lifecycle.LifecycleProof"]}}
