@@ -1,158 +1,204 @@
 package qa.budget;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.util.List;
-import java.util.Random;
-import net.developer.chromavisuals.api.module.BooleanSetting;
-import net.developer.chromavisuals.api.module.ModeSetting;
-import net.developer.chromavisuals.api.module.ModuleManager;
-import net.developer.chromavisuals.api.module.NumberSetting;
-import net.developer.chromavisuals.module.effects.NatureAmbienceModules.FallingLeavesModule;
-import net.developer.chromavisuals.module.effects.NatureAmbienceModules.FirefliesModule;
-import net.developer.chromavisuals.module.effects.OptimizationModule;
-import net.developer.chromavisuals.module.visuals.NeonStudioModule;
+import java.util.*;
+import net.developer.chromavisuals.api.module.Module;
+import net.developer.chromavisuals.api.module.*;
+import net.developer.chromavisuals.client.mixin.LevelWeatherAccessor;
+import net.developer.chromavisuals.module.effects.*;
+import net.developer.chromavisuals.module.effects.ParticlePackModules.*;
+import net.developer.chromavisuals.module.effects.ParticlePack2Modules.LavaEmbersModule;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
-import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.*;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Counters observe real production reads/admissions. Never alters the result of an injected call. */
+/** Disposable integrated flat world. Mixin observers do not replace terrain or admission. */
 public final class BudgetProof implements FabricClientGameTest {
-    private static final boolean FIXED="candidate".equals(System.getenv("SCENARIO"));
-    private static boolean collecting, awaitingManager, inManager;
-    private static volatile boolean managerDone;
-    private static int reads, accepted, rejected;
-    private static boolean originalOptEnabled, originalBudget, originalHide, originalNight, originalLeaves, originalFly;
-    private static int originalMode, originalStyle, originalSpent;
-    private static float originalDensity;
-    private static OptimizationModule opt;
-    private static FallingLeavesModule leaves;
-    private static FirefliesModule fly;
-    private static BooleanSetting limiter,night;
-    private static NumberSetting density;
-    private static ModeSetting style;
-    private static final long LEAF_SEED=343137L;
-    private static final StackWalker WALK=StackWalker.getInstance();
-
-    public static void terrain(){if(collecting)reads++;}
-    public static void admit(boolean ok){if(collecting){if(ok)accepted++;else rejected++;}}
-    static void check(boolean ok,String what){if(!ok)throw new AssertionError(what+"; reads="+reads+" accepted="+accepted+" rejected="+rejected);}
-    static void start(){reads=accepted=rejected=0;collecting=true;}
-    static void finish(String label){collecting=false;System.out.println("CHROMA21_NATIVE_DATA "+label+" reads="+reads+" accepted="+accepted+" denied="+rejected);}
-    static Field field(Class<?> c,String n){
-        try{Field f=c.getDeclaredField(n);f.setAccessible(true);return f;}
-        catch(Exception e){throw new AssertionError(e);}
+    static final boolean FIXED="candidate".equals(System.getenv("SCENARIO"));
+    enum Kind { RAIN(80,"height"), POLLEN(30,"block"), LAVA(120,"fluid");
+        final int tries; final String primary; Kind(int n,String p){tries=n;primary=p;} }
+    static final EnumMap<Kind,Module> mods=new EnumMap<>(Kind.class);
+    static final EnumMap<Kind,Float> densities=new EnumMap<>(Kind.class);
+    static OptimizationModule opt;
+    static BooleanSetting limiter;
+    static boolean collecting;
+    static String current;
+    static int denied;
+    static final Map<String,Integer> counts=new TreeMap<>();
+    static final List<String> accepted=new ArrayList<>();
+    static void insist(boolean b,String why){if(!b)throw new AssertionError(why+"; reads="+counts+" accepted="+accepted.size()+" denied="+denied);}
+    static Field field(Class<?> c,String n){try{Field f=c.getDeclaredField(n);f.setAccessible(true);return f;}catch(Exception e){throw new AssertionError(e);}}
+    static Object get(Class<?> c,Object o,String n){try{return field(c,n).get(o);}catch(Exception e){throw new AssertionError(e);}}
+    static void spent(int val){try{field(OptimizationModule.class,"spawned").setInt(opt,val);}catch(Exception e){throw new AssertionError(e);}}
+    static int spent(){return (Integer)get(OptimizationModule.class,opt,"spawned");}
+    static int limit(){try{var m=OptimizationModule.class.getDeclaredMethod("particleLimit");m.setAccessible(true);return (Integer)m.invoke(opt);}catch(Exception e){throw new AssertionError(e);}}
+    static void weather(ClientLevel l,float rain){try{field(Level.class,"rainLevel").setFloat(l,rain);}catch(Exception e){throw new AssertionError(e);}insist(((LevelWeatherAccessor)l).chromavisuals$rainLevel()==rain,"fixture rain");}
+    static NumberSetting density(Kind k){var m=mods.get(k);return (NumberSetting)get(m.getClass(),m,"density");}
+    static <T>T mod(Class<T> type){return ModuleManager.all().stream().filter(type::isInstance).map(type::cast).findFirst().orElseThrow();}
+    static Random rng(Kind k){return (Random)get(k==Kind.LAVA?ParticlePack2Modules.class:ParticlePackModules.class,null,"RANDOM");}
+    public static void read(String type){if(collecting)counts.merge(type,1,Integer::sum);}
+    static int n(String type){return counts.getOrDefault(type,0);}
+    public static void attempt(ParticleOptions o,double... coords){
+        if(!collecting)return;
+        String option;
+        if(o==ParticleTypes.SPLASH)option="SPLASH";
+        else if(o==ParticleTypes.LAVA)option="LAVA";
+        else if(o==ParticleTypes.SMALL_FLAME)option="SMALL_FLAME";
+        else if(o instanceof DustParticleOptions d){
+            var c=d.getColor();option="DUST:"+Float.toHexString(c.x())+","+Float.toHexString(c.y())+","+Float.toHexString(c.z())+","+Float.toHexString(d.getScale());
+        }else throw new AssertionError("unexpected option "+o.getClass());
+        var s=new StringBuilder(option);
+        for(double v:coords)s.append('/').append(Double.toHexString(v));
+        current=s.toString();
     }
-    static <T>T get(Object o,String key,Class<T> t){
-        try{return t.cast(field(o.getClass(),key).get(o));}catch(Exception e){throw new AssertionError(e);}
+    public static void admit(boolean ok){
+        if(!collecting)return;
+        insist(current!=null,"admission outside real spawn");
+        if(ok)accepted.add(current);else denied++;current=null;
     }
-    static void spent(int value){try{field(opt.getClass(),"spawned").setInt(opt,value);}catch(Exception e){throw new AssertionError(e);}}
-    static int limit(){
-        try{Method m=opt.getClass().getDeclaredMethod("particleLimit");m.setAccessible(true);return (Integer)m.invoke(opt);}
-        catch(Exception e){throw new AssertionError(e);}
+    static List<String> sample(Kind k,long seed,String label,boolean parity,Runnable tick){
+        rng(k).setSeed(seed);counts.clear();accepted.clear();denied=0;current=null;collecting=true;
+        try{tick.run();}finally{collecting=false;}
+        insist(current==null,"spawn did not reach actual admission");
+        System.out.println("CHROMA22_NATIVE_DATA "+k+" "+label+" reads="+counts+" accepted="+accepted.size()+" denied="+denied);
+        if(parity)System.out.println("CHROMA22_NATIVE_PARITY "+k+" "+label+" "+String.join(";",accepted));
+        return List.copyOf(accepted);
     }
-    static List<?> pool(){return get(fly,"motes",List.class);}
-    static void seed(Object module,long seed){get(module,"random",Random.class).setSeed(seed);}
-    static <T>T module(Class<T> type){
-        return ModuleManager.all().stream().filter(type::isInstance).map(type::cast).findFirst().orElseThrow();
+    static BlockPos probe(Kind k,Random r,BlockPos base){
+        return switch(k){
+            case RAIN -> base.offset(r.nextInt(24)-12,2,r.nextInt(24)-12);
+            case POLLEN -> base.offset(r.nextInt(17)-8,r.nextInt(7)-3,r.nextInt(17)-8);
+            case LAVA -> base.offset(r.nextInt(25)-12,r.nextInt(13)-6,r.nextInt(25)-12);
+        };
     }
-    // Genuine next regular END_CLIENT_TICK -> ModuleManager.tickAll -> FallingLeaves.onTick.
-    // Simulate only prior consumers taking the remainder. Reset occurs before tickAll otherwise.
-    public static void beginManagerSample(){
-        if(!awaitingManager || !WALK.walk(stack->stack.anyMatch(s->s.getClassName().equals(ModuleManager.class.getName())&&s.getMethodName().equals("tickAll"))))return;
-        awaitingManager=false;inManager=true;seed(leaves,LEAF_SEED);spent(limit());start();
+    // Used ONLY to place multiple positive fixture locations. Outputs and results are observed from
+    // real modules, and not manufactured by this function or by replacing any game read.
+    static void consumeForHabitat(Kind k,Random r){
+        if(k==Kind.LAVA)r.nextInt(3);
+        int nd=k==Kind.RAIN?2:k==Kind.POLLEN?3:5;
+        for(int i=0;i<nd;i++)r.nextDouble();
     }
-    public static void endManagerSample(){
-        if(!inManager)return;
-        inManager=false;finish("real-END_CLIENT_TICK exhausted leaves");
-        check(FIXED?reads==0:reads>=20,"real registered leaf behavior under full quota");
-        check(accepted==0,"exhausted real tick accepted a particle");managerDone=true;
+    record Scene(long seed,List<BlockPos> points){}
+    static Scene scene(Kind k,BlockPos base){
+        for(int seed=0;seed<50000;seed++){
+            Random r=new Random(seed);List<BlockPos> points=new ArrayList<>();
+            for(int i=0;i<3;i++){points.add(probe(k,r,base));consumeForHabitat(k,r);}
+            // First three fixtures above the flat surface, spread out from each other and the player.
+            if(points.stream().anyMatch(p->p.getY()<base.getY()||Math.abs(p.getX()-base.getX())+Math.abs(p.getZ()-base.getZ())<3))continue;
+            boolean close=false;
+            for(int x=0;x<3;x++)for(int y=x+1;y<3;y++)
+                if(Math.abs(points.get(x).getX()-points.get(y).getX())+Math.abs(points.get(x).getZ()-points.get(y).getZ())<3)close=true;
+            if(!close)return new Scene(seed,List.copyOf(points));
+        }
+        throw new AssertionError("no deterministic fixture");
     }
-
-    static void terrainPair(Minecraft mc,BlockPos pos,BlockState here,BlockState below,Runnable test){
-        var l=mc.level; BlockState origHere=l.getBlockState(pos),origBelow=l.getBlockState(pos.below());
+    static void put(ClientLevel l,Map<BlockPos,BlockState> originals,BlockPos p,BlockState s){
+        originals.putIfAbsent(p,l.getBlockState(p));l.setBlock(p,s,18);
+        insist(l.getBlockState(p).is(s.getBlock()),"fixture not applied "+p+" "+s);
+    }
+    static void fixture(Minecraft mc,Kind k,Scene sc,boolean cappedLava,Runnable body){
+        Map<BlockPos,BlockState> old=new LinkedHashMap<>();var l=mc.level;
         try{
-            l.setBlock(pos.below(),below,18);l.setBlock(pos,here,18);
-            check(l.getBlockState(pos).is(here.getBlock())&&l.getBlockState(pos.below()).is(below.getBlock()),"real fixture blocks");
-            test.run();
-        }finally{l.setBlock(pos,origHere,18);l.setBlock(pos.below(),origBelow,18);}
-    }
-    static void leafCases(Minecraft mc){
-        Random rng=new Random(LEAF_SEED);int dx=rng.nextInt(21)-10,dz=rng.nextInt(21)-10,dy=rng.nextInt(14)-2;
-        BlockPos pos=mc.player.blockPosition().offset(dx,dy,dz);
-        terrainPair(mc,pos,Blocks.CHERRY_LEAVES.defaultBlockState(),Blocks.AIR.defaultBlockState(),()->{
-            for(boolean f1:new boolean[]{false,true}){
-                mc.options.hideGui=f1;seed(leaves,LEAF_SEED);spent(limit());start();leaves.onTick();finish("leaves exhausted F1="+f1);
-                check(FIXED?reads==0:reads>=20,"leaf scans");check(accepted==0,"budget overflow");
-            }
-            seed(leaves,LEAF_SEED);spent(limit()-1);start();leaves.onTick();finish("leaf one-slot first valid cherry");
-            check(accepted==1 && get(opt,"spawned",Integer.class)==limit(),"last leaf grant");
-            check(FIXED?reads==2:reads>2,"stop after last cherry spawn");
-            limiter.set(false);seed(leaves,LEAF_SEED);spent(limit());start();leaves.onTick();finish("leaf limiter OFF same fixture");
-            check(reads>=20 && accepted>=1&&rejected==0,"unlimited gate");limiter.set(true);
-        });
-    }
-    static void flyCases(Minecraft mc){
-        int tier=NeonStudioModule.detailLevel(), radius=8+2*tier;
-        long s=0;int dx,dz,dy;
-        for(;;s++){
-            Random rng=new Random(s);dx=rng.nextInt(2*radius+1)-radius;dz=rng.nextInt(2*radius+1)-radius;
-            if(dx*dx+dz*dz<=radius*radius && dx*dx+dz*dz>=9){dy=rng.nextInt(7)-3;break;}
-        }
-        final long fs=s;BlockPos pos=mc.player.blockPosition().offset(dx,dy,dz);
-        terrainPair(mc,pos,Blocks.AIR.defaultBlockState(),Blocks.GRASS_BLOCK.defaultBlockState(),()->{
-            for(int sty:new int[]{0,1}){
-                style.setIndex(sty);
-                for(boolean f1:new boolean[]{false,true}){
-                    mc.options.hideGui=f1;seed(fly,fs);spent(limit());start();fly.onTick();finish("firefly style="+sty+" exhausted F1="+f1);
-                    check(FIXED?reads==0:reads>=2,"firefly denied reads");check(accepted==0&&pool().isEmpty(),"no denied motes");
+            for(var p:sc.points()){
+                switch(k){
+                    case RAIN -> put(l,old,p,Blocks.WATER.defaultBlockState());
+                    case POLLEN -> {put(l,old,p.below(),Blocks.DIRT.defaultBlockState());put(l,old,p,Blocks.DANDELION.defaultBlockState());}
+                    case LAVA -> {put(l,old,p,Blocks.LAVA.defaultBlockState());put(l,old,p.above(),(cappedLava?Blocks.STONE:Blocks.AIR).defaultBlockState());}
                 }
-                mc.options.hideGui=true;seed(fly,fs);spent(limit()-1);start();fly.onTick();finish("firefly style="+sty+" one-slot in F1");
-                check(accepted==1 && get(opt,"spawned",Integer.class)==limit(),"one-slot F1 grant");
-                check(FIXED?reads==2:reads>=2,"visible warm-state terrain lookup");
-                if(sty==0){check(pool().isEmpty(),"vanilla emitted as custom luminous");continue;}
-                check(pool().size()==1,"Luminous denied F1 warm spawn");
-                Object mote=pool().get(0);int age=get(mote,"age",Integer.class),life=get(mote,"life",Integer.class);
-                mc.options.hideGui=false;seed(fly,fs);spent(limit());start();fly.onTick();finish("reshown existing luminous");
-                check(pool().size()==1 && pool().get(0)==mote && get(mote,"age",Integer.class)==age+1,"existing warm mote not retained and aged");
-                check(FIXED?reads==0:reads>=2,"check performed before aging / probes");
-                mc.options.hideGui=true;
-                for(int i=age+1;i<life;i++){spent(limit());fly.onTick();}
-                check(pool().isEmpty(),"expired hidden mote not cleaned");
-                System.out.println("CHROMA21_NATIVE_DATA admitted luminous age="+age+" life="+life+" kept-on-reshow=1 expired-at-life=true");
             }
-        });
+            body.run();
+        }finally{for(var e:old.entrySet())l.setBlock(e.getKey(),e.getValue(),18);}
     }
-    @Override public void runTest(ClientGameTestContext ctx) {
-        ctx.waitForScreen(TitleScreen.class);
-        try(TestSingleplayerContext world=ctx.worldBuilder().create()){
-            world.getClientLevel().waitForChunksRender();ctx.waitFor(mc->mc.player!=null&&mc.screen==null,300);
-            ctx.runOnClient(mc->{
-                opt=module(OptimizationModule.class);leaves=module(FallingLeavesModule.class);fly=module(FirefliesModule.class);
-                limiter=get(opt,"budgetFx",BooleanSetting.class);night=get(fly,"nightOnly",BooleanSetting.class);
-                style=get(fly,"style",ModeSetting.class);density=get(leaves,"density",NumberSetting.class);
-                originalOptEnabled=opt.isEnabled();originalBudget=limiter.get();originalMode=opt.mode.index();
-                originalNight=night.get();originalStyle=style.index();originalDensity=density.get();originalHide=mc.options.hideGui;
-                originalLeaves=leaves.isEnabled();originalFly=fly.isEnabled();originalSpent=get(opt,"spawned",Integer.class);
-                opt.mode.setIndex(4);limiter.set(true);opt.setEnabled(true);night.set(false);density.set(20);
-                check(NeonStudioModule.detailLevel()==0,"Potato low-detail fixture");
-                fly.setEnabled(true);leafCases(mc);flyCases(mc);fly.setEnabled(false);
-                mc.options.hideGui=false;leaves.setEnabled(true);awaitingManager=true;
+    static void primary(Kind k,int expected,String why){insist(n(k.primary)==expected,why);}
+    static void mainCases(Minecraft mc,Kind k){
+        var m=mods.get(k);var s=scene(k,mc.player.blockPosition());long seed=s.seed();
+        weather(mc.level,k==Kind.RAIN?1f:0f);
+        fixture(mc,k,s,false,()->{
+            limiter.set(false);spent(limit());
+            List<String> unlimited=sample(k,seed,"limiter-off",true,m::onTick);
+            primary(k,k.tries,"unlimited search");insist(unlimited.size()>=3&&denied==0,"positive fixture");
+            limiter.set(true);
+            for(boolean hide:new boolean[]{false,true}){
+                mc.options.hideGui=hide;spent(limit());sample(k,seed,"exhausted F1="+hide,false,m::onTick);
+                primary(k,FIXED?0:k.tries,"exhausted terrain");insist(accepted.isEmpty()&&denied==(FIXED?0:unlimited.size()),"exhaustion");
+                if(FIXED)insist(counts.isEmpty(),"no auxiliary reads at exhaustion");
+            }
+            for(int left:new int[]{1,2}){
+                spent(limit()-left);var partial=sample(k,seed,"remaining-"+left,true,m::onTick);
+                primary(k,FIXED?left:k.tries,"partial terrain");insist(partial.equals(unlimited.subList(0,left))&&spent()==limit(),"same admitted prefix");
+                insist(denied==(FIXED?0:unlimited.size()-left),"missing denial or extra admission");
+            }
+            // A real dispatch through the mod's registered module, all unrelated modules disabled.
+            m.setEnabled(true);spent(limit());sample(k,seed,"registered-manager exhausted",false,ModuleManager::tickAll);
+            primary(k,FIXED?0:k.tries,"manager path");insist(accepted.isEmpty(),"registered exhaustion");m.setEnabled(false);
+        });
+        mc.options.hideGui=false;limiter.set(true);spent(limit());
+    }
+    static void noOutput(Minecraft mc,Kind k,String label,boolean expectSearch,boolean withHabitat,boolean cappedLava){
+        limiter.set(true);spent(0);Scene s=scene(k,mc.player.blockPosition());
+        Runnable t=()->{sample(k,s.seed(),label,false,mods.get(k)::onTick);primary(k,expectSearch?k.tries:0,"gate search");insist(accepted.isEmpty()&&denied==0,"gate allowed spawn");};
+        if(withHabitat)fixture(mc,k,s,cappedLava,t);else t.run();
+    }
+    static void biome(TestSingleplayerContext w,ClientGameTestContext c,String name){
+        w.getServer().runCommand("execute at @p run fillbiome ~-16 -64 ~-16 ~16 -40 ~16 minecraft:"+name);
+        c.waitFor(mc->mc.level.getBiome(mc.player.blockPosition()).unwrapKey().orElseThrow().identifier().toString().equals("minecraft:"+name),350);
+    }
+    @Override public void runTest(ClientGameTestContext c){
+        c.waitForScreen(TitleScreen.class);
+        try(TestSingleplayerContext w=c.worldBuilder().create()){
+            w.getClientLevel().waitForChunksRender();c.waitFor(mc->mc.player!=null&&mc.screen==null,300);
+            c.runOnClient(mc->{
+                for(var m:ModuleManager.all())if(m.isEnabled())m.setEnabled(false);
+                opt=mod(OptimizationModule.class);mods.put(Kind.RAIN,mod(RainRipplesModule.class));
+                mods.put(Kind.POLLEN,mod(PollenModule.class));mods.put(Kind.LAVA,mod(LavaEmbersModule.class));
+                for(Kind k:Kind.values()){densities.put(k,density(k).get());density(k).set(k==Kind.RAIN?20:10);}
+                opt.mode.setIndex(0);opt.setEnabled(true);limiter=(BooleanSetting)get(OptimizationModule.class,opt,"budgetFx");limiter.set(true);
+                insist(limit()>=3,"Balanced limit leaves multiple grants even if pressure tier rises");
             });
-            ctx.waitFor(mc->managerDone,120);
-            ctx.runOnClient(mc->{
-                collecting=false;leaves.setEnabled(originalLeaves);fly.setEnabled(originalFly);
-                style.setIndex(originalStyle);night.set(originalNight);density.set(originalDensity);
-                opt.setEnabled(originalOptEnabled);limiter.set(originalBudget);opt.mode.setIndex(originalMode);spent(originalSpent);
-                mc.options.hideGui=originalHide;
+            w.getServer().runCommand("time set 1000");
+            c.waitFor(mc->mc.level.getDefaultClockTime()%24000<12000,100);
+            biome(w,c,"plains");
+            for(Kind k:Kind.values()){
+                c.runOnClient(mc->mainCases(mc,k));c.waitTicks(2);
+                c.runOnClient(mc->{
+                    insist(spent()==0,"ordinary new client tick did not reset spent quota");
+                    weather(mc.level,k==Kind.RAIN?1f:0f);var sc=scene(k,mc.player.blockPosition());
+                    fixture(mc,k,sc,false,()->{
+                        sample(k,sc.seed(),"natural-next-tick recovery",false,mods.get(k)::onTick);
+                        insist(accepted.size()>=3&&spent()==accepted.size(),"full recovery");
+                    });
+                });
+            }
+            c.runOnClient(mc->{
+                weather(mc.level,0.2f);noOutput(mc,Kind.RAIN,"at rainfall threshold",false,true,false);
+                weather(mc.level,1);noOutput(mc,Kind.POLLEN,"raining",false,true,false);
+                noOutput(mc,Kind.RAIN,"no water",true,false,false);
+                noOutput(mc,Kind.LAVA,"covered lava",true,true,true);
+                weather(mc.level,0);noOutput(mc,Kind.POLLEN,"no flowers",true,false,false);
+            });
+            w.getServer().runCommand("time set 18000");
+            c.waitFor(mc->mc.level.getDefaultClockTime()%24000>12000,120);
+            c.runOnClient(mc->{weather(mc.level,0);noOutput(mc,Kind.POLLEN,"night",false,true,false);});
+            biome(w,c,"desert");
+            c.runOnClient(mc->{weather(mc.level,1);noOutput(mc,Kind.RAIN,"desert rainfall over water",true,true,false);insist(n("biome")>0,"precipitation actually read");});
+            biome(w,c,"snowy_plains");
+            c.runOnClient(mc->{weather(mc.level,1);noOutput(mc,Kind.RAIN,"snowfall over water",true,true,false);insist(n("biome")>0,"snow precipitation actually read");});
+            w.getServer().runCommand("execute as @p in minecraft:the_nether run tp @s 0 90 0");
+            c.waitFor(mc->mc.level!=null&&mc.player!=null&&mc.level.dimension()==Level.NETHER,400);
+            c.runOnClient(mc->{
+                weather(mc.level,0);noOutput(mc,Kind.POLLEN,"Nether",false,false,false);
+                for(Kind k:Kind.values())density(k).set(densities.get(k));opt.setEnabled(false);
             });
         }
-        ctx.waitForScreen(TitleScreen.class);
-        System.out.println("CHROMA21_NATIVE_PASS "+System.getenv("SCENARIO"));
+        c.waitForScreen(TitleScreen.class);
+        c.runOnClient(mc->{for(Kind k:Kind.values()){sample(k,1L,"title/disconnected",false,mods.get(k)::onTick);insist(counts.isEmpty()&&accepted.isEmpty(),"title touch");}});
+        System.out.println("CHROMA22_NATIVE_PASS "+System.getenv("SCENARIO"));
     }
 }
