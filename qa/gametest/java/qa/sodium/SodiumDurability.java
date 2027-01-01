@@ -29,7 +29,7 @@ public final class SodiumDurability implements FabricClientGameTest {
     static void ck(boolean ok,String reason){if(!ok)throw new AssertionError(reason);}
     static Path config(){return FabricLoader.getInstance().getConfigDir();}
     static Path file(){return config().resolve("sodium-options.json");}
-    static String read(Path path){try{return Files.readString(path);}catch(IOException e){throw new AssertionError(path,e);}}
+    static String read(Path path){try{return Files.readString(path);}catch(IOException e){throw new AssertionError(path.toString(),e);}}
     static void save(String name,String s){try{Files.writeString(PROOF.resolve(name),s);}catch(IOException e){throw new AssertionError(name,e);}}
     static JsonObject object(Path path){return JsonParser.parseString(read(path)).getAsJsonObject();}
     static String version(String mod){return FabricLoader.getInstance().getModContainer(mod).orElseThrow().getMetadata().getVersion().getFriendlyString();}
