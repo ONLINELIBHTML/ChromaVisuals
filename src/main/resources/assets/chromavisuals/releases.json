@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.23",
+    "label": "Friends.23",
+    "entries": [
+      {
+        "ru": "После отключения Optimization или обычного выхода восстановленные настройки графики сохраняются для следующего запуска, не записывая посторонние временные настройки. Если безопасно сохранить их не удалось, резервная копия остаётся.",
+        "en": "Disabling Optimization or quitting normally now preserves restored graphics settings for the next launch without persisting unrelated temporary settings. If safe restoration cannot be saved, the backup is retained."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.22",
     "label": "Friends.22",
     "entries": [

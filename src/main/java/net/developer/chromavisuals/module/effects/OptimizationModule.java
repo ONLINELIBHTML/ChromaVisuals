@@ -2,7 +2,12 @@ package net.developer.chromavisuals.module.effects;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParser;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import com.google.gson.reflect.TypeToken;
+import com.mojang.serialization.JsonOps;
 import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.api.module.BooleanSetting;
 import net.developer.chromavisuals.api.module.Category;
@@ -19,8 +24,18 @@ import net.minecraft.client.Options;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
+import java.io.IOException;
+import java.io.StringReader;
 import java.lang.reflect.Type;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -546,6 +561,114 @@ public class OptimizationModule extends Module {
         this.appliedSodium = this.sodium.get();
     }
 
+    private static final int MAX_OPTIONS_BYTES = 1024 * 1024;
+
+    /** Minecraft 26.1.2's Options keys (verified: all 18 codecs, two aliases). */
+    private static String diskOptionKey(String backupKey) {
+        return switch (backupKey) {
+            case "cloudStatus" -> "renderClouds";
+            case "ambientOcclusion" -> "ao";
+            default -> backupKey;
+        };
+    }
+
+    /** Match the game's own OptionInstance codec; preserve the literal bytes if already equal. */
+    private static <T> String restoredOptionJson(String raw, OptionInstance<T> option) throws IOException {
+        try (JsonReader reader = new JsonReader(new StringReader(raw))) {
+            reader.setStrictness(Strictness.STRICT);
+            var json = JsonParser.parseReader(reader);
+            if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing option value");
+            var codec = option.codec();
+            T saved = codec.parse(JsonOps.INSTANCE, json).result()
+                    .orElseThrow(() -> new IOException("Invalid saved option value"));
+            if (option.get().equals(saved)) return raw;
+            return codec.encodeStart(JsonOps.INSTANCE, option.get()).result()
+                    .orElseThrow(() -> new IOException("Cannot encode restored option value")).toString();
+        }
+    }
+
+    private static byte[] readOptionsFile(Path path) throws IOException {
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Not a regular options file");
+        try (var in = Files.newInputStream(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = in.readNBytes(MAX_OPTIONS_BYTES + 1);
+            if (bytes.length > MAX_OPTIONS_BYTES) throw new IOException("Options file too large");
+            return bytes;
+        }
+    }
+
+    /**
+     * Only repair the options Optimization owns. Options.save() would also persist
+     * unrelated temporary camera/window overrides, including at client shutdown.
+     * Keep the durable original-values backup unless all tracked lines are valid
+     * and the repaired file has been atomically replaced and read back.
+     */
+    private static boolean persistRestoredOptions(Map<String, OptionInstance<?>> restored) {
+        if (restored.isEmpty()) return true;
+        Path path = FabricLoader.getInstance().getGameDir().resolve("options.txt");
+        Path tmp = null;
+        try {
+            if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) return true; // no persisted caps
+            byte[] before = readOptionsFile(path);
+            String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(before)).toString();
+            Map<String, OptionInstance<?>> remaining = new LinkedHashMap<>();
+            for (var entry : restored.entrySet()) {
+                if (remaining.put(diskOptionKey(entry.getKey()), entry.getValue()) != null)
+                    throw new IOException("Duplicate tracked option mapping");
+            }
+            Set<String> tracked = Set.copyOf(remaining.keySet());
+            StringBuilder patched = new StringBuilder(text.length());
+            for (String line : text.split("(?<=\\n)|(?<=\\r)(?!\\n)", -1)) {
+                int end = line.length();
+                if (line.endsWith("\n")) --end;
+                if (end > 0 && line.charAt(end - 1) == '\r') --end;
+                int colon = line.indexOf(':');
+                String key = colon >= 0 && colon < end ? line.substring(0, colon) : "";
+                if (!tracked.contains(key)) {
+                    patched.append(line);
+                    continue;
+                }
+                OptionInstance<?> option = remaining.remove(key);
+                if (option == null) throw new IOException("Duplicate tracked option: " + key);
+                String value = restoredOptionJson(line.substring(colon + 1, end), option);
+                patched.append(line, 0, colon + 1).append(value).append(line, end, line.length());
+            }
+            if (!remaining.isEmpty()) throw new IOException("Missing tracked option keys");
+            byte[] after = patched.toString().getBytes(StandardCharsets.UTF_8);
+            if (Arrays.equals(before, after)) return Arrays.equals(before, readOptionsFile(path));
+            if (after.length > MAX_OPTIONS_BYTES) throw new IOException("Restored options too large");
+            if (!Files.isWritable(path)) throw new IOException("Options file is not writable");
+
+            tmp = Files.createTempFile(path.toAbsolutePath().getParent(), ".chromavisuals-options-", ".tmp");
+            try (var channel = FileChannel.open(tmp, StandardOpenOption.WRITE)) {
+                ByteBuffer buffer = ByteBuffer.wrap(after);
+                while (buffer.hasRemaining()) {
+                    if (channel.write(buffer) <= 0) throw new IOException("Incomplete options write");
+                }
+                channel.force(true);
+            }
+            try {
+                Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS));
+            } catch (UnsupportedOperationException ignored) {
+                // Windows does not expose POSIX mode bits.
+            }
+            if (!Arrays.equals(before, readOptionsFile(path))) throw new IOException("Options file changed during restore");
+            // No in-place/truncating fallback: an unsupported/failed atomic move retains the backup.
+            Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            tmp = null;
+            if (!Arrays.equals(after, readOptionsFile(path))) throw new IOException("Restored options verification failed");
+            return true;
+        } catch (IOException | RuntimeException e) {
+            // Do not print raw option values or file contents.
+            return false;
+        } finally {
+            if (tmp != null) {
+                try {
+                    Files.deleteIfExists(tmp);
+                } catch (IOException | RuntimeException ignored) {}
+            }
+        }
+    }
+
     private void restore(Options o) {
         if (this.originals.isEmpty()) {
             Map<String, String> backup = SafeJsonFile.load(backupPath(), text -> GSON.fromJson(text, MAP_TYPE));
@@ -558,11 +681,21 @@ public class OptimizationModule extends Module {
             return; // нечего восстанавливать
         }
 
+        boolean restoredAll = true;
+        Map<String, OptionInstance<?>> restored = new LinkedHashMap<>();
         for (Map.Entry<String, OptionInstance<?>> entry : options(o).entrySet()) {
-            Object original = this.original(entry.getKey(), entry.getValue());
-
-            if (original != null) {
-                setOption(entry.getValue(), original);
+            if (!this.originals.containsKey(entry.getKey())) continue;
+            OptionInstance<?> option = entry.getValue();
+            Object original = this.original(entry.getKey(), option);
+            if (original == null) {
+                restoredAll = false;
+                continue;
+            }
+            setOption(option, original);
+            if (!original.equals(option.get())) {
+                restoredAll = false;
+            } else {
+                restored.put(entry.getKey(), option);
             }
         }
 
@@ -572,12 +705,18 @@ public class OptimizationModule extends Module {
             }
         }
 
+        boolean persisted = persistRestoredOptions(restored);
+        if (!restoredAll || !persisted || !SafeJsonFile.write(backupPath(), "{}")) {
+            System.err.println("[ChromaVisuals] Could not verify restored options; optimization backup retained");
+        }
+
+        // No retry in the regular tick or shutdown after an explicit disable.
+        // A later startup/enable can recover the retained originals.
         this.originals.clear();
         this.applied = false;
         this.appliedMode = -1;
         this.sampling = false;
         this.sampleWorld = null;
-        SafeJsonFile.write(backupPath(), "{}"); // копия больше не нужна
     }
 
     @Override
