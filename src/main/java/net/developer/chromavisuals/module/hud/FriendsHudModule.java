@@ -13,11 +13,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 
-import java.util.List;
+import net.developer.chromavisuals.friends.FriendsHudRoster.Row;
+import net.developer.chromavisuals.friends.FriendsHudRoster.View;
 
 /** Compact, paged HUD; the chat editor handles dragging, wheel scale and right-click paging. */
 public final class FriendsHudModule extends Module implements HudDraggable {
     public static FriendsHudModule INSTANCE;
+    // Default index 0 preserves behaviour for existing profiles that do not have this setting.
+    public final ModeSetting hudSource = register(new ModeSetting("HUD source",
+            "Choose which list the HUD shows; does not connect or disconnect chat",
+            new String[]{"Auto", "Local TAB", "Chroma Social"}, FriendsHudRoster.AUTO));
     public final BooleanSetting showOffline = register(new BooleanSetting("Show offline", "Include offline friends in the active friends list", false));
     // Status colors intentionally do not follow the menu accent or rainbow setting.
     public final ColorSetting onlineColor = register(new ColorSetting("Online color", "Nickname color for online friends", 91, 222, 139, 255));
@@ -26,11 +31,8 @@ public final class FriendsHudModule extends Module implements HudDraggable {
     private final NumberSetting y = register(new NumberSetting("Y", "Vertical position", 0, 16384, 1, 65, " px"));
     private int page;
     private static final int HEADER = 21, FOOT = 4;
-    private record Display(String name, boolean online, String server) {}
-    private List<?> cachedSource;
-    private boolean cachedOffline, cachedGlobal;
-    private int cachedOnline;
-    private List<Display> cachedRows = List.of();
+    private final FriendsHudRoster roster = new FriendsHudRoster();
+    private long pageScope = -1;
 
     public FriendsHudModule() {
         super("Friends", "Friend status from Chroma Social or the local player list", Category.HUD, true);
@@ -40,76 +42,97 @@ public final class FriendsHudModule extends Module implements HudDraggable {
     }
     @Override public void onTick() {
         if (Friends.book().size() != 0) Friends.sync(false);
+        if (Minecraft.getInstance().player == null) roster.clear();
     }
     @Override protected void onEnable() { page = 0; }
-    @Override protected void onDisable() { page = 0; Friends.resetConnection(); }
+    @Override protected void onDisable() { page = 0; roster.clear(); Friends.resetConnection(); }
 
-    private List<Display> rows() {
-        boolean global=SocialClient.enabled(), offline=showOffline.get();
-        var state=SocialClient.state();
-        List<?> source=global?(state.fresh()?state.friends():List.of()):Friends.book().rows(offline);
-        if (source!=cachedSource || offline!=cachedOffline || global!=cachedGlobal) {
-            cachedSource=source;cachedOffline=offline;cachedGlobal=global;
-            cachedOnline=global ? (int)state.friends().stream().filter(SocialClient.Peer::online).count() : Friends.book().onlineCount();
-            cachedRows=global ? (state.fresh()?state.friends().stream().filter(p->offline||p.online())
-                    .map(p->new Display(p.name(),p.online(),p.server())).toList():List.of())
-                    : Friends.book().rows(offline).stream().map(p->new Display(p.name(),p.online(),null)).toList();
+    private View view() {
+        int setting = hudSource.index();
+        boolean enabled = false;
+        SocialClient.Snapshot snapshot = null;
+        // Consent and published generation are sampled together. Explicit TAB never reads a Social account.
+        if (setting != FriendsHudRoster.LOCAL) {
+            synchronized (SocialClient.class) {
+                enabled = SocialClient.enabled();
+                if (!FriendsHudRoster.usesTab(setting, enabled)) snapshot = SocialClient.state();
+            }
         }
-        return cachedRows;
+        View next;
+        if (snapshot == null) {
+            Friends.invalidateChangedConnection();
+            next = roster.tab(Friends.book().rows(true), showOffline.get(),
+                    p -> new Row(p.name(), p.online(), null));
+        } else {
+            next = roster.social(enabled, snapshot.self() == null ? null : snapshot.self().id(),
+                    snapshot.fresh(), snapshot.friends(), showOffline.get(),
+                    p -> new Row(p.name(), p.online(), p.server()));
+        }
+        if (pageScope != next.scope()) { page = 0; pageScope = next.scope(); }
+        return next;
     }
-    private static int lineHeight() { return SocialClient.enabled() ? 23 : 13; }
+    private static int lineHeight(View view) { return view.cloud() ? 23 : 13; }
     public int color(boolean online) { return (online ? onlineColor : offlineColor).argb(); }
     private int screenWidth() { return Minecraft.getInstance().getWindow().getGuiScaledWidth(); }
     private int screenHeight() { return Minecraft.getInstance().getWindow().getGuiScaledHeight(); }
-    private int perPage() { return Math.min(12, HudViewport.rows(screenHeight(), hudScale(), HEADER + FOOT, lineHeight(), 12)); }
-    private int pages() { int n = Math.max(1, perPage()); return Math.max(1, (rows().size()+n-1)/n); }
-    public void nextPage() { page = (page + 1) % pages(); }
-    private boolean visible() {
-        return Minecraft.getInstance().player != null && (SocialClient.enabled() || Friends.book().size() > 0 || Minecraft.getInstance().screen instanceof ChatScreen);
+    private int perPage(View view) { return Math.min(12, HudViewport.rows(screenHeight(), hudScale(), HEADER + FOOT, lineHeight(view), 12)); }
+    private static int pages(View view, int perPage) {
+        int n = Math.max(1, perPage); return Math.max(1, (view.rows().size()+n-1)/n);
+    }
+    public void nextPage() {
+        var v = view(); page = (page + 1) % pages(v, perPage(v));
+    }
+    private boolean visible(View v) {
+        var mc = Minecraft.getInstance();
+        return mc.player != null && (v.cloud() || v.total() != 0 || hudSource.index() == FriendsHudRoster.LOCAL || mc.screen instanceof ChatScreen);
     }
     @Override public String hudLabel() { return Translations.ui("Friends list"); }
     @Override public String hudId() { return "module:Friends"; }
-    @Override public int hudWidth() { return visible() ? Math.min(SocialClient.enabled() ? 178 : 150, HudViewport.logical(screenWidth(), hudScale())) : 0; }
-    @Override public int hudHeight() {
-        if (!visible()) return 0;
-        return Math.min(HudViewport.logical(screenHeight(), hudScale()), HEADER + FOOT + lineHeight() * Math.min(perPage(), Math.max(1,rows().size())));
+    private int width(View v) { return visible(v) ? Math.min(v.cloud() ? 178 : 150, HudViewport.logical(screenWidth(), hudScale())) : 0; }
+    private int height(View v) {
+        if (!visible(v)) return 0;
+        return Math.min(HudViewport.logical(screenHeight(), hudScale()), HEADER + FOOT + lineHeight(v) * Math.min(perPage(v), Math.max(1,v.rows().size())));
     }
+    @Override public int hudWidth() { return width(view()); }
+    @Override public int hudHeight() { return height(view()); }
     @Override public int hudX() { return HudViewport.clampPosition(Math.round(x.get()), screenWidth(), hudWidth(), hudScale()); }
     @Override public int hudY() { return HudViewport.clampPosition(Math.round(y.get()), screenHeight(), hudHeight(), hudScale()); }
     @Override public void setHudPosition(int hx, int hy) { x.set(hx); y.set(hy); }
 
     @Override public void renderHud(GuiGraphicsExtractor g, DeltaTracker dt) {
         var mc = Minecraft.getInstance();
-        if (!visible() || mc.options.hideGui || !ModConfig.hudEnabled) return;
-        var list = rows();
-        int w = hudWidth(), h = hudHeight(), count = perPage();
+        if (mc.player == null || mc.options.hideGui || !ModConfig.hudEnabled) return;
+        // The badge, dimensions, status and all rows in this frame use the very same immutable view.
+        var v = view();
+        if (!visible(v)) return;
+        var list = v.rows();
+        int w = width(v), h = height(v), count = perPage(v);
         if (w < 50 || h < HEADER || count == 0) return;
-        int left = hudX(), top = hudY();
-        int pages = pages();
+        int left = HudViewport.clampPosition(Math.round(x.get()), screenWidth(), w, hudScale());
+        int top = HudViewport.clampPosition(Math.round(y.get()), screenHeight(), h, hudScale());
+        int pages = pages(v, count);
         page = Math.min(page, pages-1);
         HudStyle.panel(g, left, top, w, h, 1f);
-        String badge = pages > 1 ? (page+1) + "/" + pages : (SocialClient.enabled() ? (SocialClient.state().fresh() ? Integer.toString(cachedOnline) : "…") : Integer.toString(Friends.book().onlineCount()));
+        String badge = pages > 1 ? (page+1) + "/" + pages : v.available() ? Integer.toString(v.online()) : "…";
         int badgeW = ModFont.width(mc.font, badge) + 9;
         int bx = left+w-badgeW-6;
         UiTheme.rrect(g, bx, top+4, badgeW, 12, 5, 0x443E8B63);
         ModFont.draw(g, mc.font, badge, bx+4, top+6, 0xFFDAF6E6, false);
-        ModFont.drawBold(g, mc.font, ModFont.head(mc.font, (SocialClient.enabled() ? "Chroma Social" : Translations.ui("Friends list")), bx-left-10), left+7, top+6, 0xFFF1F5FA, true);
+        ModFont.drawBold(g, mc.font, ModFont.head(mc.font, (v.cloud() ? "Chroma Social" : Translations.ui("Local TAB")), bx-left-10), left+7, top+6, 0xFFF1F5FA, true);
         g.fill(left+6, top+HEADER-3, left+w-6, top+HEADER-2, 0x35FFFFFF);
         if (list.isEmpty()) {
-            String key = SocialClient.enabled() ? (!SocialClient.state().fresh() ? (ModConfig.descriptionsRussian?"Нет связи с сервисом":"Service unavailable")
-                    : SocialClient.state().friends().isEmpty() ? "No friends added" : (ModConfig.descriptionsRussian?"Нет друзей в сети":"No friends online"))
-                    : Friends.book().size() == 0 ? "No friends added" : "No friends online here";
+            String key = v.emptyLabel();
             ModFont.draw(g,mc.font,ModFont.head(mc.font,Translations.ui(key),w-14),left+7,top+HEADER+2,0xFFB3BAC5,true);
         }
         for (int i=page*count, line=0; i<Math.min(list.size(),(page+1)*count); i++, line++) {
             var row = list.get(i);
-            int cy = top + HEADER + line*lineHeight() + 2, c = color(row.online());
+            int cy = top + HEADER + line*lineHeight(v) + 2, c = color(row.online());
             if (row.online()) UiTheme.rrect(g,left+7,cy+2,5,5,2,c);
             else UiTheme.rrectBorder(g,left+7,cy+2,5,5,2,c);
             // Literal name, never translate it as a UI/HUD keyword.
             String name = mc.font.plainSubstrByWidth(row.name(), w-22);
             g.text(mc.font, name, left+17, cy, c, true);
-            if (SocialClient.enabled()) {
+            if (v.cloud()) {
                 String address=SocialClient.visibleServer(row.server());
                 String sub = address!=null ? address
                       : (row.online() ? (ModConfig.descriptionsRussian?"Онлайн":"Online") : (ModConfig.descriptionsRussian?"Офлайн":"Offline"));

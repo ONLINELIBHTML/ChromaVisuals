@@ -1,6 +1,12 @@
 package net.developer.chromavisuals.client.gui;
 
 import net.developer.chromavisuals.ModConfig;
+import net.developer.chromavisuals.Translations;
+import net.developer.chromavisuals.client.gui.components.Widgets;
+import net.developer.chromavisuals.friends.SocialClient;
+import net.developer.chromavisuals.module.overview.StreamerModeModule;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.developer.chromavisuals.client.gui.components.UiElement;
 import net.developer.chromavisuals.client.gui.components.UiTheme;
 import net.developer.chromavisuals.config.HudLayout;
@@ -12,6 +18,36 @@ abstract class FriendsWindowScreen extends MenuScreenBase {
     private static final String KEY = "window:friends:relative";
 
     FriendsWindowScreen(String title) { super(title); }
+
+    /** This is a view choice only: no configure/request/disconnect and no shared text fields. */
+    static Screen defaultView(Screen parent) {
+        return SocialClient.enabled() ? new SocialScreen(parent) : new FriendsScreen(parent);
+    }
+
+    /** Both tabs always work, including before consent, during an outage, and inside a DM. */
+    protected final int addModeTabs(Screen parent, boolean cloud) {
+        int x = winX + 12, y = winY + HEADER_H + 4, width = winW - 24;
+        int left = (width - 5) / 2;
+        addFixed(new Widgets.Button("Nicknames · TAB", cloud ? Widgets.Button.NEUTRAL : Widgets.Button.PRIMARY,
+                () -> { if (cloud) minecraft.setScreen(new FriendsScreen(parent)); })
+                .tooltip("Saved on this device. Looks only in the current server's TAB list; no invitations."),
+                x, y, left, 20);
+        addFixed(new Widgets.Button("Cloud chat", cloud ? Widgets.Button.PRIMARY : Widgets.Button.NEUTRAL,
+                () -> { if (!cloud) minecraft.setScreen(new SocialScreen(parent)); })
+                .tooltip("Chroma Social: invitations and private messages between accepted friends across servers."),
+                x + left + 5, y, width - left - 5, 20);
+        return y + 24;
+    }
+
+    /** Menus opt out of global text rewriting: mask only display labels, never the stored identity. */
+    protected static String rosterLabel(String nickname) {
+        if (!StreamerModeModule.hideName()) return nickname;
+        var user = Minecraft.getInstance().getUser();
+        if (user != null && nickname.equalsIgnoreCase(user.getName())) return Translations.ui("Hidden nickname");
+        for (String hidden : StreamerModeModule.otherNames())
+            if (nickname.equalsIgnoreCase(hidden)) return Translations.ui("Hidden nickname");
+        return nickname;
+    }
 
     protected abstract void buildWindow();
 

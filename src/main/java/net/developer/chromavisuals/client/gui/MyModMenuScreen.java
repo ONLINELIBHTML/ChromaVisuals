@@ -161,12 +161,12 @@ public class MyModMenuScreen extends MenuScreenBase {
             this.addFixed(new Widgets.Button(tr("ЗАКРЫТЬ", "CLOSE MENU"), Widgets.Button.DANGER, this::onClose),
                     this.winX + 10, this.winY + this.winH - STATUS_H - 30, this.sideW - 20, 20);
         }
-        // Always visible, including compact mode and search. Opening Social never opts the player in.
+        // Always visible. An unconnected player starts locally; existing Social users keep the cloud landing page.
         int journalX = this.winX + this.winW - JOURNAL_W - 5;
         int footerY = this.winY + this.winH - STATUS_H + 1;
         this.addFixed(new Widgets.Button(tr("Друзья", "Friends"), Widgets.Button.PRIMARY,
-                () -> Minecraft.getInstance().setScreen(new SocialScreen(this)))
-                        .tooltip(tr("Открыть Chroma Social: друзья, заявки и сообщения", "Open Chroma Social: friends, requests and messages")),
+                () -> Minecraft.getInstance().setScreen(FriendsWindowScreen.defaultView(this)))
+                        .tooltip(tr("Ники из TAB или облачный чат с друзьями", "Local TAB nicknames or cloud chat with friends")),
                 journalX - FOOTER_ACTION_GAP - FRIENDS_W, footerY, FRIENDS_W, STATUS_H - 2);
         this.addFixed(new Widgets.Button(tr("Изменения", "Changelog"), Widgets.Button.NEUTRAL,
                 () -> Minecraft.getInstance().setScreen(new net.developer.chromavisuals.client.gui.changelog.ChangelogScreen(this))),
@@ -1033,9 +1033,9 @@ public class MyModMenuScreen extends MenuScreenBase {
         }
 
         if (module instanceof net.developer.chromavisuals.module.hud.FriendsHudModule) {
-            UiElement social = new Widgets.Button("Chroma Social", Widgets.Button.PRIMARY,
+            UiElement social = new Widgets.Button("Cloud chat", Widgets.Button.PRIMARY,
                     () -> this.minecraft.setScreen(new SocialScreen(this))).size(colW - 16, 24);
-            UiElement open = new Widgets.Button("Manage friends", Widgets.Button.PRIMARY,
+            UiElement open = new Widgets.Button("Nicknames · TAB", Widgets.Button.NEUTRAL,
                     () -> this.minecraft.setScreen(new FriendsScreen(this))).size(colW - 16, 24);
             rows.add(0, open);
             rows.add(0, social);

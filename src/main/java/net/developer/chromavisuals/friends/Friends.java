@@ -17,16 +17,22 @@ public final class Friends {
     private static long nextCheck;
     public static FriendBook book() { return Local.BOOK; }
     public static void resetConnection() { previous = null; nextCheck = 0; book().refresh(List.of()); }
-    public static void sync(boolean immediately) {
+    /** Clears observations immediately after a server switch, without scanning TAB or using the network. */
+    public static void invalidateChangedConnection() { checkedConnection(); }
+    private static ClientPacketListener checkedConnection() {
         var mc = Minecraft.getInstance();
         var connection = mc.level == null || mc.player == null ? null : mc.getConnection();
-        long now = System.nanoTime();
         if (connection != previous) {
             book().refresh(List.of());
             previous = connection;
             nextCheck = 0;
         }
-        if (connection == null || (!immediately && now - nextCheck < 0)) return;
+        return connection;
+    }
+    public static void sync(boolean immediately) {
+        var connection = checkedConnection();
+        long now = System.nanoTime();
+        if (connection == null || (!immediately && nextCheck != 0 && now - nextCheck < 0)) return;
         nextCheck = now + 500_000_000L;
         var players = new ArrayList<FriendBook.Player>();
         for (var entry : connection.getListedOnlinePlayers()) {

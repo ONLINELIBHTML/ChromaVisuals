@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.25",
+    "label": "Friends.25",
+    "entries": [
+      {
+        "ru": "В меню J → Друзья появились два доступных режима: локальный список игровых ников и Chroma Social. Локальный режим без регистрации проверяет только TAB текущего сервера; облачные заявки, друзья и чат остаются отдельными.",
+        "en": "J → Friends now has two accessible modes: local Minecraft nicknames and Chroma Social. Local mode needs no registration and checks only the current server’s TAB list; cloud invitations, friends and chat remain separate."
+      },
+      {
+        "ru": "Источник HUD можно выбрать независимо: локальные друзья, Chroma Social или автоматический режим. Локальные ники не отправляются в облако; облачный чат требует взаимного принятия заявки.",
+        "en": "Choose the HUD source independently: local friends, Chroma Social, or automatic. Local nicknames are never sent to the cloud; cloud chat requires mutual friend acceptance."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.24",
     "label": "Friends.24",
     "entries": [

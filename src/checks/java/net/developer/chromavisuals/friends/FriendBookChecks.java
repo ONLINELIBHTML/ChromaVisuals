@@ -13,6 +13,7 @@ public final class FriendBookChecks {
     private static void check(boolean pass,String message) { if (!pass) throw new AssertionError(message); }
     private static void status(String msg) { System.out.println("FRIEND_BOOK_PASS "+msg); }
     public static void main(String[] args) throws Exception {
+        FriendsHudRosterChecks.main(args);
         Path root=Files.createTempDirectory("cv-friend-book-");
         try {
             Path file=root.resolve("friends.json");

@@ -50,13 +50,16 @@ public final class SocialScreen extends FriendsWindowScreen {
         if (page == Page.CHAT || page == Page.MANAGE) navigate(Page.PEOPLE);
         else minecraft.setScreen(parent);
     }
-    @Override public void removed() { SocialClient.closeChat(); super.removed(); }
-    private void navigate(Page next) {
+    @Override public void removed() { SocialClient.closeChat(); purge(); super.removed(); }
+    private void navigate(Page next) { navigate(next, false); }
+    /** Immediate rebuilds are only used before drawing, never during widget input dispatch. */
+    private void navigate(Page next, boolean beforeDraw) {
         if (next != Page.CHAT) SocialClient.closeChat();
         if (next != Page.CHAT && next != Page.MANAGE) peerId = "";
         page = next; confirm = ""; notice = ""; follow = true; advanced=false;codeMode=false;
         if(next==Page.PEOPLE || next==Page.REQUESTS)SocialClient.refreshSoon();
-        scroll.resetScroll(); requestRebuild();
+        scroll.resetScroll();
+        if (beforeDraw) rebuildWidgets(); else requestRebuild();
     }
     private Peer peer(Snapshot s) {
         for (Peer p : s.friends()) if (p.id().equals(peerId)) return p;
@@ -88,7 +91,7 @@ public final class SocialScreen extends FriendsWindowScreen {
         addFixed(new Widgets.IconButton(Widgets.Icon.BACK,false,this::onEscape),winX+8,winY+6,21,21);
         addFixed(new Widgets.IconButton(Widgets.Icon.CLOSE,true,this::onClose),winX+winW-29,winY+6,21,21);
         addFixed(new StatusFooter(),winX+12,winY+winH-21,winW-24,19);
-        int x = winX+12, y = winY+HEADER_H+4, width = winW-24;
+        int x = winX+12, y = addModeTabs(parent,true), width = winW-24;
         int third = (width-8)/3;
         tab(Page.PEOPLE, t("Friends","Друзья"),x,y,third,s.self()!=null);
         tab(Page.REQUESTS,t("Requests","Заявки") + (s.incoming().isEmpty()?"":" ("+s.incoming().size()+")"),x+third+4,y,third,s.self()!=null);
@@ -224,7 +227,7 @@ public final class SocialScreen extends FriendsWindowScreen {
                 t("Official Chroma · Free beta","Официальная Chroma · Бесплатная бета"):t("Custom Chroma service","Свой сервис Chroma");
     }
     private void account(Snapshot s) {
-        String game=gameNickname(),shown=shownNickname(game);
+        String game=gameNickname();
         if(!SocialClient.enabled()) {
             if(SocialClient.disconnectNotSaved()){
                 Widgets.TextBlock warning=new Widgets.TextBlock(font,t(
@@ -236,12 +239,12 @@ public final class SocialScreen extends FriendsWindowScreen {
                         ()->network(()->{SocialClient.disable();requestRebuild();}));
             }
             note(serviceLabel(relay));
-            line(new NicknameCard(t("YOUR MINECRAFT NICKNAME","ТВОЙ НИК MINECRAFT"),shown.isEmpty()?t("Unavailable","Недоступен"):shown),42);
+            line(new NicknameCard(t("YOUR MINECRAFT NICKNAME","ТВОЙ НИК MINECRAFT"),game),42);
             String saved=SocialClient.savedDisplayName(relay);
             if(!saved.isEmpty()&&!saved.equals(game))note(t("Your existing Chroma profile will be kept. You can update its nickname after reconnecting.",
                     "Существующий профиль Chroma сохранится. После входа можно обновить его ник."));
-            note(t("Connect to share your current launcher nickname and Chroma-only presence with friends. The nickname is not verified by Minecraft; the relay can read messages (no E2EE).",
-                    "Подключись, чтобы друзьям был виден игровой ник и онлайн в Chroma. Ник не проверяется Minecraft; оператор видит переписку (без сквозного шифрования)."));
+            note(t("Connect to share your Minecraft nickname and Chroma presence. Chat works across servers after the other player accepts. Your TAB list stays on this device. Nicknames are unverified; the relay can read messages (no E2EE).",
+                    "При подключении сервису передаются игровой ник и статус в Chroma. Чат между серверами откроется после принятия заявки. Локальный список ников не отправляется. Ник не проверяется; оператор может читать переписку (нет сквозного шифрования)."));
             action(t("Connect to Chroma Social","Подключиться к Chroma Social"),Widgets.Button.PRIMARY,this::connect);
             showAdvancedToggle();
             if(advanced){
@@ -273,7 +276,7 @@ public final class SocialScreen extends FriendsWindowScreen {
             if(SocialClient.validNickname(game)&&!game.equals(s.self().name())){
                 note(t("Your Chroma nickname differs from the current Minecraft nickname. Updating preserves your account, friends and chat.",
                         "Ник Chroma отличается от игрового. При обновлении аккаунт, друзья и переписка сохранятся."));
-                line(new NicknameCard(t("CURRENT MINECRAFT NICKNAME","ТЕКУЩИЙ НИК MINECRAFT"),shown),35);
+                line(new NicknameCard(t("CURRENT MINECRAFT NICKNAME","ТЕКУЩИЙ НИК MINECRAFT"),game),35);
                 action(t("Use current Minecraft nickname","Обновить на игровой ник"),Widgets.Button.PRIMARY,()->{
                     String actual=gameNickname();if(SocialClient.validNickname(actual))network(()->SocialClient.renameCurrent(actual));
                 });
@@ -334,7 +337,8 @@ public final class SocialScreen extends FriendsWindowScreen {
         @Override public void render(GuiGraphicsExtractor g,Font font,float dt){
             UiTheme.rrect(g,x,y,w,h,6,UiTheme.CARD);
             UiTheme.textFit(g,font,label,x+8,y+5,w-16,UiTheme.TEXT_DIM);
-            literal(g,font,nickname,x+8,y+18,w-16,UiTheme.accentLight());
+            String shown=nickname.isEmpty()?t("Unavailable","Недоступен"):shownNickname(nickname);
+            literal(g,font,shown,x+8,y+18,w-16,UiTheme.accentLight());
         }
     }
     private void confirmPeer(Peer p,String key) {
@@ -402,7 +406,8 @@ public final class SocialScreen extends FriendsWindowScreen {
                 ||!identity.equals(selfId(s))||!Objects.equals(originSeen,SocialClient.origin())) {
             boolean joined=identity.isEmpty()&&s.self()!=null;
             if(joined)page=Page.PEOPLE;
-            requestRebuild();return;
+            // A deferred rebuild here would render the previous account's fields and bubbles once.
+            rebuildWidgets();return;
         }
         if(pending!=null){
             var q=pending;
@@ -424,7 +429,7 @@ public final class SocialScreen extends FriendsWindowScreen {
             drafts.keySet().retainAll(accepted);
         }
         if(page==Page.CHAT && (peer(s)==null || !peerId.equals(SocialClient.chatPeer()))){
-            drafts.remove(peerId);pending=null;navigate(Page.PEOPLE);return;
+            drafts.remove(peerId);pending=null;navigate(Page.PEOPLE,true);return;
         }
         if(page==Page.ACCOUNT){
             shareSeen=SocialClient.shareServer();
@@ -508,7 +513,7 @@ public final class SocialScreen extends FriendsWindowScreen {
                 else UiTheme.rrectBorder(g,x+6,y+7,6,6,3,color);
             }
             var self=SocialClient.state().self();
-            String shown=self!=null&&person.id().equals(self.id())?shownNickname(person.name()):person.name();
+            String shown=self!=null&&person.id().equals(self.id())?shownNickname(person.name()):rosterLabel(person.name());
             literal(g,font,SocialText.safe(shown,32),x+lead,y+4,w-lead-7,color);
             String info=(advanced||codeMode)?person.id():t("Chroma nickname · unverified","Ник Chroma · без проверки");
             String address=SocialClient.visibleServer(person.server());

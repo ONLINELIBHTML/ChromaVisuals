@@ -29,13 +29,13 @@ public final class FriendsScreen extends FriendsWindowScreen {
         int x = winX+14, w = winW-28;
         addFixed(new Widgets.IconButton(Widgets.Icon.BACK, false, this::onEscape),winX+9,winY+6,21,21);
         addFixed(new Widgets.IconButton(Widgets.Icon.CLOSE, true, this::onClose),winX+winW-31,winY+6,21,21);
-        int y = winY+HEADER_H+8, bw = Math.min(82,w/3);
+        int y = addModeTabs(parent,false)+4, bw = Math.min(82,w/3);
         input = new TextField("Minecraft username").maxLength(64)
                 .onChange(s -> {draft = s; input.setInvalid(false);}).onEnter(this::addFriend);
         addField(input,x,y,w-bw-6,24);
         input.setValue(draft);
-        addFixed(new Widgets.Button("Add friend",Widgets.Button.PRIMARY,this::addFriend),x+w-bw,y,bw,24);
-        addFixed(new Widgets.ToggleRow("Show offline","",hud.showOffline::get,v -> {
+        addFixed(new Widgets.Button("Save nickname",Widgets.Button.PRIMARY,this::addFriend),x+w-bw,y,bw,24);
+        addFixed(new Widgets.ToggleRow("Show names missing from TAB","",hud.showOffline::get,v -> {
             hud.showOffline.set(v);
             status = ""; // A previous add hint described the old filter.
             ModuleConfigStore.save();
@@ -56,7 +56,9 @@ public final class FriendsScreen extends FriendsWindowScreen {
         scroll.clear();
         int width = Math.max(28,scroll.w-2);
         if (displayed.isEmpty()) {
-            String hint = Friends.book().size() == 0 ? "No friends added" : "No friends online here";
+            String hint = Friends.book().size() == 0
+                    ? "Save a Minecraft nickname above. No invitation is sent."
+                    : "None of your saved names are in TAB. Turn on the filter above to see them.";
             scroll.add(new Widgets.TextBlock(font,Translations.ui(hint),width,UiTheme.TEXT_DIM),0,3);
             return;
         }
@@ -69,15 +71,18 @@ public final class FriendsScreen extends FriendsWindowScreen {
     private void addFriend() {
         Friends.sync(true);
         var result = Friends.book().add(draft);
+        boolean hidden = result == FriendBook.Result.ADDED && !hud.showOffline.get()
+                && Friends.book().rows(false).stream().noneMatch(row -> row.name().equalsIgnoreCase(draft.strip()));
         if (result == FriendBook.Result.ADDED) { draft = ""; input.setValue(""); scroll.resetScroll(); }
         if (result == FriendBook.Result.INVALID) input.setInvalid(true);
         report(result);
+        if (hidden) status = "Saved locally. Hidden until the nickname appears in TAB.";
         fill();
     }
     private void report(FriendBook.Result r) {
         status = switch (r) {
-            case ADDED -> hud.showOffline.get() ? "Friend added" : "Added. Offline friends are hidden.";
-            case REMOVED -> "Friend removed";
+            case ADDED -> "Nickname saved on this device";
+            case REMOVED -> "Nickname removed from this device";
             case INVALID -> "Use 1-16 letters A-Z, digits or underscores";
             case DUPLICATE -> "Already in your friends list";
             case FULL -> "Friends list is full (512)";
@@ -89,10 +94,10 @@ public final class FriendsScreen extends FriendsWindowScreen {
 
     @Override protected void drawChrome(GuiGraphicsExtractor g,int mx,int my,float dt) {
         UiTheme.textBold(g,font,Translations.ui("Friends list"),winX+38,winY+12,UiTheme.TEXT);
-        String counter = Friends.book().onlineCount() + " / " + Friends.book().size();
-        UiTheme.textFit(g,font,counter,winX+winW-100,winY+12,60,UiTheme.TEXT_DIM);
+        String counter = "TAB  " + Friends.book().onlineCount() + " / " + Friends.book().size();
+        UiTheme.textFit(g,font,counter,winX+winW-120,winY+12,80,UiTheme.TEXT_DIM);
         g.fill(winX+1,winY+HEADER_H,winX+winW-1,winY+HEADER_H+1,UiTheme.BORDER);
-        String hint = status.isEmpty() ? "Online = visible in this server's player list" : status;
+        String hint = status.isEmpty() ? "Only this server's TAB · Names stay on this device" : status;
         UiTheme.textFit(g,font,Translations.ui(hint),winX+14,winY+winH-17,winW-28,status.isEmpty()?UiTheme.TEXT_DIM:statusColor);
     }
 
@@ -104,8 +109,8 @@ public final class FriendsScreen extends FriendsWindowScreen {
             int c = hud.color(row.online());
             if (row.online()) UiTheme.rrect(g,x+7,y+7,5,5,2,c);
             else UiTheme.rrectBorder(g,x+7,y+7,5,5,2,c);
-            g.text(f,f.plainSubstrByWidth(row.name(),Math.max(0,w-86)),x+17,y+4,c,false);
-            UiTheme.textFit(g,f,Translations.ui(row.online()?"Online here":"Offline here"),x+17,y+15,w-89,UiTheme.TEXT_DIM);
+            g.text(f,f.plainSubstrByWidth(rosterLabel(row.name()),Math.max(0,w-86)),x+17,y+4,c,false);
+            UiTheme.textFit(g,f,Translations.ui(row.online()?"Visible in TAB":"Not visible in TAB"),x+17,y+15,w-89,UiTheme.TEXT_DIM);
             int bx = x+w-62;
             UiTheme.rrect(g,bx,y+4,58,19,5,UiTheme.withAlpha(UiTheme.DANGER,0.13f));
             String label = UiTheme.fit(f,Translations.ui("Remove"),50);
