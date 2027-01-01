@@ -1,7 +1,7 @@
-name: Friends.20 native stored-label proof
+name: Friends.21 native particle budget proof
 on:
   push:
-    branches: [qa/friends20-native-proof]
+    branches: [qa/friends21-native-proof]
 permissions: {contents: read}
 jobs:
   native:
@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {mode: baseline, ref: 72770e0312912a1ee9d130504f08a14162791981}
-          - {mode: candidate, ref: d064695b34a80e3f2dd87d7402e697d3e1e33c2b}
+          - {mode: baseline, ref: d064695b34a80e3f2dd87d7402e697d3e1e33c2b}
+          - {mode: candidate, ref: 3581f3f2c81857fc5d28a9c18a8c87971e4ce127}
     env: {LIBGL_ALWAYS_SOFTWARE: '1', ALSOFT_DRIVERS: 'null'}
     steps:
       - uses: actions/checkout@v6
@@ -22,7 +22,7 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v6
       - uses: actions/setup-java@v5
         with: {java-version: '25', distribution: microsoft}
-      - name: Observe shaped glyphs in real Minecraft profile, waypoint and notebook rows
+      - name: Count actual terrain reads, particle admissions and preserved firefly lifecycle
         working-directory: game
         env: {SCENARIO: '${{ matrix.mode }}', EXACT: '${{ matrix.ref }}'}
         run: |
@@ -37,14 +37,14 @@ jobs:
           export CV_PROOF="$PWD/proof"; mkdir -p "$CV_PROOF"
           xvfb-run -a glxinfo -B >proof/graphics.txt
           timeout 900s xvfb-run -a -s '-screen 0 1280x800x24' ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee actual.log
-          grep -F 'CHROMA20_NATIVE_PASS' actual.log
-          grep 'CHROMA20_NATIVE_DATA' actual.log >proof/data.txt
+          grep -F 'CHROMA21_NATIVE_PASS' actual.log
+          grep 'CHROMA21_NATIVE_DATA' actual.log >proof/data.txt
           test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
           test -z "$(find build/run run -name social.json -print 2>/dev/null || true)"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: friends20-${{ matrix.mode }}-evidence
+          name: friends21-${{ matrix.mode }}-evidence
           retention-days: 5
           path: |
             game/actual.log

@@ -1,0 +1,1 @@
+{"required":true,"package":"qa.budget.mixin","compatibilityLevel":"JAVA_25","client":["LeafTap","FireflyTap","AdmissionTap"],"injectors":{"defaultRequire":1}}
