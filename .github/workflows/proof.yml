@@ -1,0 +1,58 @@
+name: Friends.25 native dual-mode menu and loopback chat
+on:
+  push:
+    branches: [qa/friends25-native-proof]
+permissions: {contents: read}
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      ALSOFT_DRIVERS: 'null'
+      EXACT: '52d5fa71fbeb9940da4900a4feb5ed7bef00b19b'
+    steps:
+      - uses: actions/checkout@v6
+        with: {path: harness, persist-credentials: false}
+      - uses: actions/checkout@v6
+        with: {path: game, ref: '${{ env.EXACT }}', persist-credentials: false}
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with: {java-version: '25', distribution: microsoft}
+      - name: Capture actual client menu; no real accounts, service or public game servers
+        working-directory: game
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = "$EXACT"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libgl1 libopenal1
+          echo '127.0.0.1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts >/dev/null
+          echo '::1 chroma-social.zeevbac2.workers.dev' | sudo tee -a /etc/hosts >/dev/null
+          cp -r ../harness/qa/gametest src/
+          cat ../harness/qa/native.gradle >> build.gradle
+          git diff --exit-code -- src/main src/checks gradle gradle.properties social-service
+          export CV_PROOF="$PWD/proof" CV_RELAY="$RUNNER_TEMP/qa-local-relay"
+          mkdir -p "$CV_PROOF" "$CV_RELAY"
+          python3 -B ../harness/qa/loopback.py "$PWD" "$CV_RELAY" & relay_pid=$!
+          trap 'kill "$relay_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do test -f "$CV_RELAY/origin" && break; sleep .1; done
+          test "$(cat "$CV_RELAY/count")" = '0'
+          xvfb-run -a glxinfo -B > proof/graphics.txt
+          timeout 1100s xvfb-run -a -s '-screen 0 1320x860x24' ./gradlew --no-daemon runClientGameTest --stacktrace 2>&1 | tee actual.log
+          grep -F 'CHROMA25_NATIVE_PASS' actual.log
+          grep -F 'CHROMA25_NATIVE_DATA' actual.log > proof/data.txt
+          test ! -e "$CV_RELAY/leaked"
+          test -z "$(find run build -name eula.txt -exec grep -il '^eula=true' {} + 2>/dev/null || true)"
+          for i in 01-local-tab 02-cloud-opt-in 03-cloud-friends 04-cloud-chat; do test -s "proof/$i.png"; done
+          printf '%s\n' "$EXACT" > proof/source-commit.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: friends25-native-evidence
+          retention-days: 7
+          path: |
+            game/proof/*.png
+            game/proof/data.txt
+            game/proof/graphics.txt
+            game/proof/source-commit.txt
