@@ -5,6 +5,7 @@ import net.developer.chromavisuals.client.HudStyle;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.developer.chromavisuals.ModConfig;
 import net.developer.chromavisuals.api.module.ModuleManager;
+import net.developer.chromavisuals.client.gui.FriendsShortcut;
 import net.developer.chromavisuals.client.gui.MyModMenuScreen;
 import net.developer.chromavisuals.client.HudEditor;
 import net.developer.chromavisuals.config.LegacyConfigIO;
@@ -108,6 +109,8 @@ public class ChromaVisualsClient implements ClientModInitializer {
                         KEY_CATEGORY
                 )
         );
+
+        FriendsShortcut.register(KEY_CATEGORY);
 
         ZoomModule.zoomKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping(
@@ -491,6 +494,8 @@ public class ChromaVisualsClient implements ClientModInitializer {
                 client.setScreen(new MyModMenuScreen());
             }
         }
+
+        FriendsShortcut.tick(client);
 
         // Скрытая комбинация клавиш секретного меню и замер скорости Гаста
         net.developer.chromavisuals.module.effects.OptimizationModule.clientTick(client);

@@ -29,6 +29,12 @@ jobs:
         run: python3 -B scripts/verify_changelog.py
       - name: build
         run: ./gradlew build
+      - name: verify direct Friends key policy
+        run: python3 -B scripts/qa/friends-shortcut/run.py
+      - name: verify HUD shadow atlas and falloff
+        run: |
+          python3 -B tools/gen_hud_shadow.py --check
+          python3 -B scripts/test_hud_shadow.py
       - name: test social relay failures and isolated profile persistence
         run: |
           gson=$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson" -name 'gson-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | sort -V | tail -1)

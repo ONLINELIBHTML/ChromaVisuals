@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.26",
+    "label": "Friends.26",
+    "entries": [
+      {
+        "ru": "Отдельная клавиша G открывает Друзей из игры. Её можно изменить или отключить в стандартных настройках управления Minecraft; меню J остаётся доступным.",
+        "en": "Press G to open Friends directly from gameplay. Rebind or unbind it in Minecraft Controls; the J menu remains available."
+      },
+      {
+        "ru": "Тени стеклянных панелей HUD и компактных виджетов переработаны: мягкие округлые края и плавное затухание вместо ступенчатых подложек. Прежняя настройка отключения теней сохранена.",
+        "en": "Glass HUD panels and compact widgets now use soft rounded shadows with gradual falloff instead of stepped backplates. The existing shadow toggle is retained."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.25",
     "label": "Friends.25",
     "entries": [

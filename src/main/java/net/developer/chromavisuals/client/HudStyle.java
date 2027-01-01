@@ -89,7 +89,7 @@ public final class HudStyle {
 
                     boolean neon = NeonStudioModule.themed() && ModConfig.hudSyncAccent && !ModConfig.hudRainbow;
                     if (ModConfig.hudShadow) {
-                        UiTheme.shadow(g, x, y, w, h, r, 6, Math.round(60 * ModConfig.hudOpacity));
+                        HudShadow.draw(g, x, y, w, h, r, false);
                     }
                     UiTheme.rrect(g, x, y, w, h, r, (fillA << 24) | (tint & 0xFFFFFF));
                     if (ModConfig.hudBorder) {
@@ -128,7 +128,7 @@ public final class HudStyle {
             int tint = tint();
             int r = radius();
             if (style() == GLASS && ModConfig.hudShadow) {
-                UiTheme.shadow(g, x, y, w, h, r, 4, Math.round(50 * ModConfig.hudOpacity));
+                HudShadow.draw(g, x, y, w, h, r, true);
             }
             UiTheme.rrect(g, x, y, w, h, r, (opacityAlpha(0.62f) << 24) | (tint & 0xFFFFFF));
             if (ModConfig.hudBorder) {
