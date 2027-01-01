@@ -9,7 +9,7 @@
 
 Сообщить об ошибке: https://github.com/ONLINELIBHTML/ChromaVisuals/issues
 
-**Friends.23 · Восстановление графики / Graphics restoration.** Отключение Optimization и обычный выход сохраняют исходные параметры графики в следующем запуске, не записывая посторонние временные настройки. Если сохранение невозможно, резервная копия остаётся. / Disabling Optimization and quitting normally preserve the original graphics settings for the next launch without persisting unrelated transient settings. Failed safe restoration retains the backup. Настройки, потерянные ранее после очистки резервной копии, автоматически не восстанавливаются. / Previously lost preferences cannot be reconstructed from an already cleared backup.
+**Friends.23 · Восстановление графики / Graphics restoration.** Отключение Optimization и обычный выход сохраняют исходные ванильные параметры графики в следующем запуске, не записывая посторонние временные настройки. Если сохранение невозможно, резервная копия остаётся. / Disabling Optimization and quitting normally preserve the original vanilla graphics settings for the next launch without persisting unrelated transient settings. Failed safe restoration retains the backup. Настройки, потерянные ранее после очистки резервной копии, автоматически не восстанавливаются. / Previously lost preferences cannot be reconstructed from an already cleared backup.
 
 **Friends.22 · Атмосферные частицы / Ambient particle searches.** Круги дождя, пыльца и искры лавы прекращают поиск после исчерпания общего лимита частиц; обычные условия появления сохранены. / Rain ripples, pollen and lava embers stop searching once the shared particle budget is exhausted; ordinary spawn eligibility remains unchanged.
 
@@ -73,7 +73,9 @@ Discord RPC is optional. Enable the module and explicitly allow sharing in its s
 ## Требования
 - Fabric Loader 0.19.5+, Fabric API
 - Java 25
-- Необязательно: Sodium, Sodium Extra (функция Optimization настраивает их автоматически)
+- Необязательно: Sodium (Optimization временно управляет пятью проверенными параметрами Sodium 0.9.2/0.9.4; Sodium Extra и другие версии остаются без автоматического изменения). / Optional Sodium: only the five reviewed 0.9.2/0.9.4 settings are temporarily managed; Sodium Extra and other versions remain untouched.
+- Пока временная интеграция включена, выбранное вручную значение, совпадающее с ограничением Optimization, невозможно отличить от самого ограничения. Для изменения этих настроек сначала выключите Sodium Integration и убедитесь, что исходные значения вернулись. При ошибке сохранения резервной копии не изменяйте защищённые параметры до успешного восстановления. / Turn off Sodium Integration and verify the original values return before changing managed settings. If journal persistence failed, wait for a successful restoration before editing those preferences.
+- Незавершённые старые резервные копии не удаляются автоматически, если принадлежность изменения неизвестна. / Unresolved legacy backups are kept rather than guessed.
 
 ## Сборка
 ```

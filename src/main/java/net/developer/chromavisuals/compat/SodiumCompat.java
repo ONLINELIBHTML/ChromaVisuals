@@ -7,12 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Необязательная совместимость с Sodium и Sodium Extra (проверено на Sodium 0.9.4 и Sodium Extra 0.9.6
- * для Minecraft 26.1.2). Мод от них не зависит: всё через рефлексию, и если их нет или в новой версии
- * поле переименовали - настройка просто пропускается.
- *
- * Меняются только значения в памяти (файлы sodium-options.json / sodium-extra-options.json не
- * перезаписываются), исходные значения возвращаются при выключении Optimization.
+ * Optional reflective settings access. No hard mod dependency or broad config save.
+ * Optimization leases only the reviewed Sodium fields via SodiumOptionLease;
+ * unreviewed Sodium versions and Sodium Extra are not automatically tuned.
  */
 public final class SodiumCompat {
 
@@ -43,6 +40,21 @@ public final class SodiumCompat {
             // мод не загружен или изменился API
         }
         return null;
+    }
+
+    // Only schemas reviewed for the current Minecraft version may be leased.
+    public static boolean reviewedVersion() {
+        return SODIUM && version("sodium").matches("0\\.9\\.[24](\\+mc26\\.1\\.2(?:-fabric)?)?");
+    }
+
+    static boolean reviewedWritableOptions() {
+        if (!reviewedVersion()) return false;
+        Object live = root("sodium:performance");
+        try {
+            return live != null && Boolean.FALSE.equals(live.getClass().getMethod("isReadOnly").invoke(live));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            return false;
+        }
     }
 
     private record Target(Object owner, Field field) {
@@ -122,7 +134,8 @@ public final class SodiumCompat {
 
     /**
      * Значения для режима оптимизации. level: 0 - Balanced, 1 - Performance, 2 - Maximum FPS, 3 - Potato.
-     * Только настройки, которые применяются на лету, без перезапуска игры.
+     * Candidate values only: SodiumOptionLease authorizes actual changes to reviewed
+     * persisted fields. No automatic Extra lease is taken.
      */
     public static Map<String, String> targets(int level) {
         Map<String, String> m = new LinkedHashMap<>();

@@ -15,6 +15,7 @@ import net.developer.chromavisuals.api.module.ModeSetting;
 import net.developer.chromavisuals.api.module.Module;
 import net.developer.chromavisuals.api.module.NumberSetting;
 import net.developer.chromavisuals.compat.SodiumCompat;
+import net.developer.chromavisuals.compat.SodiumOptionLease;
 import net.developer.chromavisuals.config.SafeJsonFile;
 import net.developer.chromavisuals.module.qol.QolPackModules;
 import net.fabricmc.loader.api.FabricLoader;
@@ -52,8 +53,8 @@ import static net.developer.chromavisuals.module.effects.PerformanceProfile.*;
  * - То, чего нет в настройках игры (миксины, только пока функция включена):
  *   дальность отрисовки сущностей и блок-сущностей (сундуки, таблички, баннеры) в блоках,
  *   лимит и дальность частиц, ограничение FPS в свёрнутом/неактивном окне.
- * - Sodium / Sodium Extra, если установлены: включаются их отсечения невидимого и
- *   отключаются дорогие мелочи (анимации, звёзды, брызги дождя...) - см. {@link SodiumCompat}.
+ * - Sodium проверенных версий: временные настройки с журналом владения и точечным
+ *   восстановлением сохраняемых значений. Sodium Extra автоматически не меняется.
  *
  * Adaptive сначала меняет детализацию эффектов и только затем дальность прорисовки.
  */
@@ -101,6 +102,8 @@ public class OptimizationModule extends Module {
             "Sodium Integration", sodiumDescription(), true));
 
     private final Map<String, String> originals = new LinkedHashMap<>();
+    private final SodiumOptionLease.Retired retiredSodium = new SodiumOptionLease.Retired();
+    private boolean warnedSodiumPending;
     private boolean applied;
     private int appliedMode = -1;
     private boolean appliedSodium;
@@ -148,7 +151,9 @@ public class OptimizationModule extends Module {
         } else {
             state = "Sodium is not installed";
         }
-        return "Also tune Sodium and Sodium Extra (culling, animations, sky details) - " + state;
+        return "Sodium 0.9.2/0.9.4 temporary tuning only; Sodium Extra unchanged - " + state
+                + (SodiumCompat.SODIUM && !SodiumCompat.reviewedVersion() ? "; tuning unavailable for this version" : "")
+                + "; if restore is pending, see the log and verify Sodium settings after restart";
     }
 
     private static OptimizationModule active() {
@@ -457,12 +462,18 @@ public class OptimizationModule extends Module {
         return current;
     }
 
-    private static boolean isSodiumKey(String key) {
-        return key.startsWith("sodium:") || key.startsWith("extra:");
+    private boolean writeOriginals(Map<String, String> backup) {
+        boolean saved = SafeJsonFile.write(backupPath(), backup.isEmpty() ? "{}" : GSON.toJson(backup, MAP_TYPE));
+        if (saved) this.retiredSodium.saved();
+        return saved;
     }
 
-    private static Iterable<String> sodiumKeys() {
-        return SodiumCompat.targets(3).keySet();
+    private void warnSodiumPending(boolean pending) {
+        if (pending && !this.warnedSodiumPending) {
+            System.err.println("[ChromaVisuals] Sodium restoration or journal cleanup pending; backup retained. "
+                    + "After a restart, recovery may restore an older Sodium value. Review the log and verify your preferences.");
+        }
+        this.warnedSodiumPending = pending;
     }
 
     private boolean loadOriginals(Options o) {
@@ -473,8 +484,14 @@ public class OptimizationModule extends Module {
             this.originals.putAll(backup);
         }
 
+        // Finish pending leases before a fresh activation; unresolved originals stay in the journal.
+        var optionalBefore = new LinkedHashMap<>(this.originals);
+        this.retiredSodium.discard(this.originals);
+        SodiumOptionLease.release(this.originals, Set.of());
+        this.retiredSodium.remember(optionalBefore, this.originals);
+
         // Чего нет в резервной копии - берём из текущих значений и дописываем в копию
-        boolean changed = false;
+        boolean changed = !optionalBefore.equals(this.originals);
         for (Map.Entry<String, OptionInstance<?>> entry : options(o).entrySet()) {
             if (!this.originals.containsKey(entry.getKey())) {
                 this.originals.put(entry.getKey(), serialize(entry.getValue().get()));
@@ -482,17 +499,10 @@ public class OptimizationModule extends Module {
             }
         }
 
-        for (String key : sodiumKeys()) {
-            if (!this.originals.containsKey(key)) {
-                String current = SodiumCompat.get(key);
-                if (current != null) {
-                    this.originals.put(key, current);
-                    changed = true;
-                }
-            }
-        }
-
-        return (!changed && backup != null) || SafeJsonFile.write(backupPath(), GSON.toJson(this.originals, MAP_TYPE));
+        boolean saved = (!changed && backup != null && !this.retiredSodium.pending()) || this.writeOriginals(this.originals);
+        this.warnSodiumPending(this.retiredSodium.pending()
+                || SodiumOptionLease.pendingRelease(this.originals, Set.of()));
+        return saved;
     }
 
     private Object original(String key, OptionInstance<?> option) {
@@ -548,15 +558,31 @@ public class OptimizationModule extends Module {
         int level = mode.sodium;
         Map<String, String> wanted = this.sodium.get() ? SodiumCompat.targets(level) : Map.of();
 
-        for (String key : sodiumKeys()) {
-            // Never change a setting whose original value was unavailable when the durable backup was made.
-            String saved = this.originals.get(key);
-            if (saved == null) continue;
-            String value = wanted.containsKey(key) && !keep.contains(key) ? wanted.get(key) : saved;
-            if (value != null) {
-                SodiumCompat.set(key, value);
-            }
+        if (!keep.isEmpty()) {
+            wanted = new LinkedHashMap<>(wanted);
+            wanted.keySet().removeAll(keep);
         }
+        // If a retired pair still exists on disk, first try to commit its removal.
+        // No new cap while that cleanup cannot be durably recorded.
+        if (this.retiredSodium.pending() && !this.writeOriginals(this.originals)) {
+            var before = new LinkedHashMap<>(this.originals);
+            // End other leases the new mode no longer wants even if the journal
+            // is still blocked. No new cap will be acquired until it is writable.
+            SodiumOptionLease.release(this.originals, wanted.keySet());
+            this.retiredSodium.remember(before, this.originals);
+            this.warnSodiumPending(true);
+            this.appliedSodium = this.sodium.get();
+            return;
+        }
+        var lastSaved = new LinkedHashMap<>(this.originals);
+        boolean settled = SodiumOptionLease.apply(this.originals, wanted, backup -> {
+            this.retiredSodium.remember(lastSaved, backup);
+            boolean saved = this.writeOriginals(backup);
+            if (saved) { lastSaved.clear(); lastSaved.putAll(backup); }
+            return saved;
+        });
+        this.warnSodiumPending(!settled && (this.retiredSodium.pending()
+                || SodiumOptionLease.pendingRelease(this.originals, wanted.keySet())));
 
         this.appliedSodium = this.sodium.get();
     }
@@ -677,8 +703,11 @@ public class OptimizationModule extends Module {
             }
         }
 
+        var priorOptional = new LinkedHashMap<>(this.originals);
+        boolean discarded = this.retiredSodium.discard(this.originals);
         if (this.originals.isEmpty()) {
-            return; // нечего восстанавливать
+            if (discarded || this.retiredSodium.pending()) this.warnSodiumPending(!this.writeOriginals(this.originals));
+            return;
         }
 
         boolean restoredAll = true;
@@ -699,14 +728,18 @@ public class OptimizationModule extends Module {
             }
         }
 
-        for (Map.Entry<String, String> entry : this.originals.entrySet()) {
-            if (isSodiumKey(entry.getKey())) {
-                SodiumCompat.set(entry.getKey(), entry.getValue());
-            }
-        }
-
+        SodiumOptionLease.release(this.originals, Set.of());
+        this.retiredSodium.remember(priorOptional, this.originals);
         boolean persisted = persistRestoredOptions(restored);
-        if (!restoredAll || !persisted || !SafeJsonFile.write(backupPath(), "{}")) {
+        // A remaining optional lease must not cause restored vanilla options to be
+        // rolled back again at a later startup. Retain only the unresolved entries
+        // when vanilla restoration succeeded.
+        Map<String, String> pending = new LinkedHashMap<>();
+        for (var entry : this.originals.entrySet())
+            if (SodiumOptionLease.isOptionalKey(entry.getKey())) pending.put(entry.getKey(), entry.getValue());
+        boolean journalSaved = restoredAll && persisted && this.writeOriginals(pending);
+        this.warnSodiumPending(this.retiredSodium.pending() || !pending.isEmpty());
+        if (!journalSaved || !pending.isEmpty()) {
             System.err.println("[ChromaVisuals] Could not verify restored options; optimization backup retained");
         }
 

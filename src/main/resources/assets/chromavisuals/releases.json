@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.0-beta.17-friends.24",
+    "label": "Friends.24",
+    "entries": [
+      {
+        "ru": "Optimization безопасно возвращает только те временные параметры Sodium, которые изменил ChromaVisuals, даже после сохранения настроек Sodium. Остальные параметры игрока сохраняются.",
+        "en": "Optimization restores only the temporary Sodium preferences changed by ChromaVisuals, even after Sodium saves its settings. Other player preferences are preserved."
+      },
+      {
+        "ru": "Интеграция временной оптимизации ограничена проверенными схемами Sodium 0.9.2 и 0.9.4; настройки Sodium Extra и других версий не изменяются. Если восстановление невозможно проверить, резервная копия остаётся.",
+        "en": "Temporary optimization integration uses the reviewed Sodium 0.9.2 and 0.9.4 schemas only; Sodium Extra and other versions are left unchanged. Unverified restoration retains the backup."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.23",
     "label": "Friends.23",
     "entries": [
