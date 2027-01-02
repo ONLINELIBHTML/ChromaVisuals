@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import argparse, os, subprocess
 
 SUITES = {
+    'RegionalTransportChecks': ['gate-causes','gate-refused','gate-tls','gate-html401','gate-json-type','gate-extra','gate-badjson','gate-duplicate','gate-html403','gate-intercept','gate-large','gate-redirect','gate-throttle','gate-throttle-large','gate-auth'],
     'SocialFailureChecks': ['remove','block','send403','send401','poll401','badack','send503'],
     'SocialRecoveryChecks': ['recovery','outage'],
     'SocialStatusChecks': ['store503','disablefail','sharefail'],

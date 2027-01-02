@@ -28,7 +28,7 @@ public final class SocialClient {
     // First opt-in has no session yet. Pace only deliberate attempts at the same normalized relay.
     private static final Map<String,RegistrationPause> registrationPauses=new HashMap<>();
     private static boolean transientFailure(Failure f){
-        return f.status==429||(f.status>=500&&f.status<600)||(f.status==0&&"service_offline".equals(f.code));
+        return f.status==429||(f.status>=500&&f.status<600)||f.linkProblem();
     }
     // Caller holds the client lock. Never evict a live cooldown to make room for a new origin.
     private static String registrationBlock(String origin){
@@ -224,7 +224,7 @@ public final class SocialClient {
                     penalize(s,ex);
                     if(current(s)){
                         fresh=false;
-                        if(ex instanceof Failure f && f.status==401) forgetPrivateView();
+                        if(ex instanceof Failure f && f.accountRejected()) forgetPrivateView();
                         else if(ex instanceof Failure f&&f.code.equals("not_friends"))closeChat();
                         fail(ex);
                     }
@@ -249,7 +249,7 @@ public final class SocialClient {
         if(prior!=null&&prior.uid.equals(saved.uid()))clock.respect(prior.retry,now);
         clock.failure(now,f.status,f.retryAfterSeconds);
         if(prior!=null&&prior.uid.equals(saved.uid()))clock.respect(prior.retry,now); // never shorten a live deadline
-        String reason=f.status==429?"rate_limited":"store_unavailable".equals(f.code)?f.code:"service_offline";
+        String reason=f.status==429?"rate_limited":("store_unavailable".equals(f.code)||f.linkProblem())?f.code:"service_offline";
         accountPauses.put(s.origin,new AccountPause(saved.uid(),clock.retry(),reason));
     }
     /** Used by deliberate UI navigation. Hints obey the same pacing and backoff as background polls. */
@@ -319,7 +319,7 @@ public final class SocialClient {
             if(!c.save())error="save_failed";
         }
         if(!chatPeer.isEmpty()&&!hasPeer(chatPeer))closeChat();
-        if(Set.of("service_offline","service_error","store_unavailable","invalid_response","rate_limited","unauthorized","state_refresh_pending").contains(error))error="";
+        if(SocialHttp.isLinkCode(error)||Set.of("request_cancelled","service_error","store_unavailable","invalid_response","rate_limited","unauthorized","state_refresh_pending").contains(error))error="";
     }
     // Drop access-dependent data without deleting the saved account or resetting HTTP backoff.
     private static void forgetPrivateView(){
@@ -426,7 +426,7 @@ public final class SocialClient {
                         penalize(s,ex);
                         if(current(s)){
                             fresh=false;
-                            if(ex instanceof Failure f&&f.status==401){forgetPrivateView();err("unauthorized");}
+                            if(ex instanceof Failure f&&f.accountRejected()){forgetPrivateView();err("unauthorized");}
                             else err("state_refresh_pending"); // The write succeeded; only retry the read.
                         }
                     }}
@@ -436,7 +436,7 @@ public final class SocialClient {
                 if(ex instanceof Failure f&&transientFailure(f))penalize(s,ex);
                 if(current(s)){
                     if(ex instanceof Failure f){
-                        if(f.status==401){forgetPrivateView();penalize(s,ex);}
+                        if(f.accountRejected()){forgetPrivateView();penalize(s,ex);}
                         else if(dm&&f.status==403&&"not_friends".equals(f.code)){forgetRelation(p);schedule.soon();}
                     }
                     fail(ex);

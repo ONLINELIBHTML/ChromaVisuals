@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.0.0-beta.18",
+    "label": "Beta.18",
+    "entries": [
+      {
+        "ru": "Ответ страницы входа или сетевого шлюза больше не предлагает забыть аккаунт Chroma Social. При сбоях сети профиль сохраняется; локальные ники из TAB доступны без облака.",
+        "en": "A network gateway or sign-in page no longer offers to forget your Chroma Social account. Network failures preserve the saved profile; local TAB nicknames work without cloud access."
+      },
+      {
+        "ru": "Подсказки в меню друзей различают ошибки поиска адреса, соединения, ожидания и проверки TLS. Дополнительный публичный адрес в эту сборку не включён.",
+        "en": "Friends now distinguishes name resolution, connection, timeout and secure-connection errors. No additional public endpoint is enabled in this build."
+      }
+    ]
+  },
+  {
     "version": "1.0.0-beta.17-friends.26",
     "label": "Friends.26",
     "entries": [

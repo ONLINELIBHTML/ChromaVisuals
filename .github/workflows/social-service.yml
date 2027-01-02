@@ -25,11 +25,22 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: social-service/cloudflare/package-lock.json
+      - name: Setup JDK for offline route policy checks
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
       - name: Python unit and HTTP acceptance
         run: |
           python3 -B -m unittest discover -s social-service -v
           python3 -B social-service/tests/acceptance.py social-service/server.py
           python3 -B social-service/cloudflare/test_cloud.py --python
+      - name: Verify independent ingress staging and route policy (no deployment)
+        run: |
+          node --test social-service/gateway-stage/test/*.test.mjs
+          tmp=$(mktemp -d)
+          javac -d "$tmp" social-service/route-lab/*.java
+          java -cp "$tmp" RoutePolicyChecks
       - name: Install pinned Wrangler (local runtime)
         working-directory: social-service/cloudflare
         run: npm ci --no-audit --no-fund

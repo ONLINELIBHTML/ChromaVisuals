@@ -269,8 +269,8 @@ public final class SocialScreen extends FriendsWindowScreen {
                     },t("Keep profile","Сохранить профиль"),Widgets.Button.NEUTRAL,()->{confirm="";requestRebuild();});
                 }else action(t("Forget invalid local profile…","Забыть недействительный профиль…"),
                         Widgets.Button.NEUTRAL,()->{confirm="forgetRejected";requestRebuild();});
-            }else note(t("Connecting to the selected service. Disconnect to change it if unavailable.",
-                    "Подключение к выбранному сервису. Если он недоступен, отключись и выбери другой."));
+            }else note(t("Waiting for the selected service. Keep your saved profile. Local TAB nicknames still work.",
+                    "Ожидаем ответ сервиса. Сохрани профиль: локальный список ников из TAB работает и без облака."));
         } else {
             line(new Identity(s.self(),false),32);
             if(SocialClient.validNickname(game)&&!game.equals(s.self().name())){
@@ -444,7 +444,7 @@ public final class SocialScreen extends FriendsWindowScreen {
         int w=winW-24;
         Snapshot s=SocialClient.state();
         String badge=s.self()!=null?(s.fresh()?t("CONNECTED","В СЕТИ"):t("NO SIGNAL","НЕТ СВЯЗИ")):SocialClient.enabled()?t("CONNECTING","СОЕДИНЕНИЕ"):t("OFF","ВЫКЛ");
-        if(s.error()!=null&&!s.error().isBlank()&&(s.error().equals("service_offline")||s.error().equals("unauthorized")))badge=t("UNAVAILABLE","НЕТ СВЯЗИ");
+        if(s.error()!=null&&!s.error().isBlank()&&(SocialHttp.isLinkCode(s.error())||s.error().equals("unauthorized")))badge=t("UNAVAILABLE","НЕТ СВЯЗИ");
         int bw=Math.min(w/3,Math.max(35,UiTheme.width(font,badge)+12));
         int badgeX=winX+winW-35-bw, titleX=winX+36;
         String title="Chroma Social";
@@ -494,6 +494,13 @@ public final class SocialScreen extends FriendsWindowScreen {
             case "state_refresh_pending"->t("Action saved. The list will refresh when the relay is available.","Действие сохранено. Список обновится, когда сервис ответит.");
             case "rate_limited"->t("Too many requests. Try later.","Слишком часто. Попробуй позже.");
             case "limit_reached"->t("The service's limit has been reached.","Достигнут лимит сервиса.");
+            case "network_dns"->t("Service name could not be resolved. Your saved profile is unchanged.","Не удалось определить сетевой адрес сервиса. Сохранённый профиль не изменён.");
+            case "network_connect"->t("Connection to the service failed. Local TAB nicknames are still available.","Не удалось подключиться к сервису. Локальные ники из TAB по-прежнему доступны.");
+            case "network_timeout"->t("The service did not reply in time. Check chat history before resending a message.","Истекло время ожидания. Перед повторной отправкой проверь историю чата.");
+            case "network_tls"->t("Secure connection failed. Check your clock and network. Keep certificate checks enabled.","Не удалось установить защищённое соединение. Проверь время и сеть; не отключай проверку сертификатов.");
+            case "network_gateway"->t("Unexpected reply on the path to the service. Do not reset your profile; local TAB still works.","Вместо ответа сервиса получен другой ответ. Не сбрасывай профиль: локальные ники из TAB доступны.");
+            case "invalid_response"->t("Unreadable or oversized reply. Keep your profile and check again later.","Не удалось прочитать ответ, либо он слишком большой. Сохрани профиль и проверь позже.");
+            case "request_cancelled"->t("Request interrupted. Check chat history before resending.","Запрос прерван. Перед повторной отправкой проверь историю чата.");
             case "service_offline"->t("Relay unavailable. Check the address and connection.","Нет связи. Проверь адрес сервиса и подключение.");
             default->t("Social request failed. Check your settings.","Запрос не выполнен. Проверь настройки сервиса.");
         };
